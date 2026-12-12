@@ -16,6 +16,15 @@ import kotlin.math.max
  * başlayan etiket bilinen bir ada ya da kenardan kesik parçasına %60 benziyorsa o ada düzeltilir, benzemiyorsa (yalnız tek
  * parçalı etiket) atılır (cümle kalır). Kısa gerçek adlar ("Cal", "Iao") dokunulmaz. Mac/iPhone (SpeakerLabels.swift) ve Windows
  * (SpeakerLabels.cs) aynı; ortak deneme dosyası fixtures/speaker-labels.json.
+ *
+ * İki noktasız konuşan adı ([bareLabel]): RDR2 renkli adı iki nokta koymadan yazıyor ("Arthur We have to."); etiket
+ * tanınmadığı için ad renklenmiyor, ad cümleyle birlikte çeviriye gidiyor, paket tutmuyordu (GitHub #1835, iPhone 1.0.24).
+ * Satır başındaki en çok üç büyük harfli ad sözcüğü, ardından noktalama taşıyan, büyük harfle başlayan cümle en az iki ayrı
+ * ilk sözcükle okunduysa ya da iki noktayla en az iki satırda öğrenilmiş adsa "Ad: cümle" olur. Hitap ("Arthur, that…"),
+ * sık sözcük, kısaltma ("It's"), tümü büyük harfli yazı, görev fiili ("Meet Dutch in the saloon") ve aynı sözcükle süren
+ * ad ("Lucia Caminos was…") etiket değildir. İki noktasız öğrenilmiş adın küçük harfli devamı da etikettir ("Dutch where we
+ * don't have to hide."); iki noktayla okunmuş adda değil. Ardından iki büyük harfli ad sözcüğü gelirse ("Sheriff Gray
+ * How…") uzun ad öğrenilene dek dokunulmaz.
  */
 class SpeakerLabels {
     data class Fix(val label: String, val name: String?)
@@ -24,6 +33,10 @@ class SpeakerLabels {
     private val known = HashMap<String, Int>()
     private val order = ArrayList<String>()
     private val raw = HashMap<String, Pair<String, Int>>()
+    /** İki noktasız etiket adayı → ardından okunan cümlelerin ayrı ilk sözcükleri ([bareLabel]). */
+    private val bare = HashMap<String, MutableSet<String>>()
+    /** İki noktayla okunmuş temiz etiketler: bu adların küçük harfli devamı etiket sayılmaz ("Lucia and Jason…"). */
+    private val colonNames = HashSet<String>()
 
     /** Çeviriye giden satırın temiz konuşan adı öğrenilir. */
     @Synchronized
@@ -44,8 +57,13 @@ class SpeakerLabels {
         val tokens = line.split(Regex("\\s+")).filter { it.isNotEmpty() }
         // Etiket en çok üç parça ("Dre Quan:", "IDI VQ)uan:"); ilk iki noktayla biten parçada biter.
         val end = tokens.take(3).indexOfFirst { it.endsWith(':') || it.endsWith('：') }
-        if (end < 0 || end + 1 >= tokens.size) return unchanged
+        if (end < 0) return bareLabel(tokens)?.let { Result(it, Fix(it.substringBefore(':'), it.substringBefore(':'))) } ?: unchanged
+        if (end + 1 >= tokens.size) return unchanged
         val label = tokens.take(end + 1).joinToString(" ").dropLast(1)
+        if (isClean(label) && label.length <= SpeakerPrefix.MAX_NAME_LENGTH) {
+            if (colonNames.size >= CAPACITY) colonNames.clear()
+            colonNames.add(label)
+        }
         if (label.isEmpty() || label.length > OcrNoise.GARBLED_LABEL_CHARS || label.none { it.isLetter() } || label in known) return unchanged
         val body = tokens.drop(end + 1).joinToString(" ")
         if (!startsSentence(body)) return unchanged
@@ -66,6 +84,45 @@ class SpeakerLabels {
         // Atma yalnız tek parçalı etikette: çok parçalı olan ("you know what:", "Wait, listen:") cümlenin kendisi olabilir.
         if (end != 0 || (!marked && !lowerStart)) return unchanged
         return Result(body, Fix(label, null))
+    }
+
+    /** İki noktasız konuşan etiketli satır ("Arthur We have to." → "Arthur: We have to."); etiket değilse null. */
+    private fun bareLabel(tokens: List<String>): String? {
+        if (tokens.size < 2) return null
+        val lengths = ArrayList<Int>()
+        for (length in 1..minOf(3, tokens.size - 1)) {
+            if (!isBareWord(tokens[length - 1])) break
+            lengths.add(length)
+            val body = tokens.drop(length).joinToString(" ")
+            if (!startsSentence(body) || body.none { it in ".!?…," }) continue
+            val first = tokens[length].filter { it.isLetter() }.lowercase(Locale.ROOT)
+            val name = tokens.take(length).joinToString(" ")
+            if (first.isEmpty() || name.count { it.isLetter() } < 3 || name.length > SpeakerPrefix.MAX_NAME_LENGTH) continue
+            if (name !in bare && bare.size >= CAPACITY) bare.clear()
+            val seen = bare.getOrPut(name) { HashSet() }
+            if (seen.size < 3) seen.add(first)
+        }
+        for (length in lengths.reversed()) {
+            val name = tokens.take(length).joinToString(" ")
+            val learnedBare = (bare[name]?.size ?: 0) >= 2
+            if ((known[name] ?: 0) < 2 && !learnedBare) continue
+            val body = tokens.drop(length).joinToString(" ")
+            if (!startsSentence(body)) {
+                // RDR2 adı cümlenin bölünen devamında da yazıyor ("Dutch where we don't have to hide."): yalnız iki noktasız
+                // öğrenilmiş ad (iki noktalı oyunda "Jason and Lucia…" cümledir).
+                if (!learnedBare || name in colonNames || !body[0].isLowerCase()) return null
+                return "$name: $body"
+            }
+            // Ardından iki büyük harfli ad sözcüğü ("Sheriff Gray How…"): adın devamı olabilir, uzun ad öğrenilene dek
+            // dokunulmaz. İki noktalı oyunda ardındaki ad sözcüğünün noktası iki noktanın yanlış okunuşu olabilir ("Papa
+            // Audacity. I'll…"); iki noktasız oyunda nokta cümleyi bitirir ("Archibald Idiot. Now get after…").
+            val next = if (colonNames.isEmpty()) tokens[length] else tokens[length].trim('.', ';')
+            if (length + 1 < tokens.size && isBareWord(next) && tokens[length + 1][0].isUpperCase() && tokens[length + 1] != "I") {
+                return null
+            }
+            return "$name: $body"
+        }
+        return null
     }
 
     /** Temiz bilinmeyen etiketin okunduğu ayrı cümle sayısı (bu okuma dahil). */
@@ -121,6 +178,37 @@ class SpeakerLabels {
         }
 
         private fun letters(text: String) = text.filter { it.isLetter() }.lowercase(Locale.ROOT)
+
+        /**
+         * İki noktasız etiket sayılmayan sözcükler (sık sözcük ve görev adlarının dışında): ünlem, selam, görev/tuş fiili,
+         * sıfat/unvan ("Old Archibald didn't…") ve yer adı başı.
+         */
+        internal val bareNotNames = setOf(
+            "thank", "good", "dear", "great", "fine", "sure", "hi", "ah", "uh", "um", "hmm", "huh", "whoa", "wow", "aye",
+            "yep", "nope", "mister", "miss", "lord", "hell", "excuse", "welcome", "morning", "evening", "goodbye", "bye",
+            "never", "always", "every", "some", "any", "into", "after", "before", "when", "where", "while", "because", "like",
+            "meet", "follow", "return", "find", "get", "ride", "kill", "take", "bring", "collect", "deliver", "escape",
+            "lose", "hunt", "help", "talk", "speak", "search", "chase", "catch", "defend", "protect", "rob", "loot", "hide",
+            "enter", "leave", "head", "use", "press", "hold", "tap", "select", "open", "rest", "buy", "sell", "visit",
+            "track", "escort", "board", "reach", "climb", "call", "answer", "new", "objective", "mission", "chapter",
+            "old", "young", "little", "big", "poor", "mr", "mrs", "ms", "dr", "saint", "fort", "lake", "river", "mount",
+            "port", "north", "south", "east", "west", "guess", "think", "know", "believe", "hope", "wish", "reckon", "mean",
+            "tell", "told", "said", "check", "keep", "let", "make", "give", "put", "try", "stay", "watch", "move", "hurry",
+            "nice", "cool", "thought", "maybe", "perhaps", "sounds", "looks", "seems", "feels", "liberty", "vice", "city",
+        )
+
+        private val contractions = listOf("'s", "’s", "n't", "n’t", "'re", "’re", "'ll", "’ll", "'ve", "’ve", "'d", "’d", "'m", "’m")
+
+        /**
+         * İki noktasız etiketin sözcüğü: baş harfi büyük, küçük harf de taşıyan ("Arthur"; tümü büyük harfli HUD/menü yazısı
+         * değil), yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil.
+         */
+        private fun isBareWord(word: String): Boolean {
+            val lower = word.lowercase(Locale.ROOT)
+            return isClean(word) && word.drop(1).any { it.isLowerCase() } && word.count { it.isLetter() } >= 2 &&
+                contractions.none { lower.endsWith(it) } && lower !in OcrNoise.commonWords &&
+                lower !in SubtitleSegmenter.notNames && lower !in bareNotNames
+        }
 
         private fun startsSentence(body: String): Boolean {
             val start = body.dropWhile { it in "\"'“‘¿¡" }

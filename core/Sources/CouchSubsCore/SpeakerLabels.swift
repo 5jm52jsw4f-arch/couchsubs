@@ -16,8 +16,20 @@ import Foundation
 /// - harf dışı im taşıyan ya da küçük harfle başlayan etiket (en az 3 harf) bilinen bir ada ya da kenardan kesik bir
 ///   parçasına %60 benziyorsa o ada düzeltilir, benzemiyorsa ve im taşıyor ya da küçük harfle başlıyorsa (sık sözcük
 ///   değilse) atılır (yalnız tek parçalı etiket); cümle kalır.
-/// Ardından büyük harfle başlayan, küçük harf taşıyan cümle gelmeyen satır dokunulmaz. Windows (SpeakerLabels.cs) ve
-/// Android (SpeakerLabels.kt) aynı kuralı uygular; ortak deneme dosyası Fixtures/speaker-labels.json.
+/// Ardından büyük harfle başlayan, küçük harf taşıyan cümle gelmeyen satır dokunulmaz.
+///
+/// İki noktasız konuşan adı (`bareLabel`): RDR2 renkli adı iki nokta koymadan yazıyor ("Arthur We have to.", "Sheriff Gray
+/// How are you doing, sir?"); etiket tanınmadığı için ad renklenmiyor, ad cümleyle birlikte çeviriye gidiyor, paket
+/// tutmuyordu (GitHub #1835, iPhone 1.0.24: renkli ad yalnız yapay zekâ adı "Arthur:" diye yazınca görünüyordu). Satır
+/// başındaki en çok üç büyük harfli sözcük, ardından noktalama taşıyan, büyük harfle başlayan cümle en az iki ayrı ilk
+/// sözcükle okunduysa ("Arthur We…", "Arthur Yeah, …") ya da iki noktayla en az iki satırda öğrenilmiş adsa konuşan
+/// etiketi sayılır, "Ad: cümle" olur. Virgüllü/noktalı hitap ("Arthur, that sounds…"), sık sözcük ve görev fiili ("Meet
+/// Dutch in the saloon"), aynı sözcükle süren ad ("Lucia Caminos was…") etiket değildir. İki noktasız öğrenilmiş adın
+/// ardından küçük harfle süren devam satırı da etikettir ("Dutch where we don't have to hide."); iki noktayla öğrenilmiş
+/// adda değil. Ardından iki büyük harfli ad sözcüğü gelirse ("Sheriff Gray How…") uzun ad öğrenilene dek dokunulmaz.
+///
+/// Windows (SpeakerLabels.cs) ve Android (SpeakerLabels.kt) aynı kuralı uygular; ortak deneme dosyası
+/// Fixtures/speaker-labels.json.
 public final class SpeakerLabels {
     public static let minSimilarity = 0.6
     static let capacity = 64
@@ -27,6 +39,10 @@ public final class SpeakerLabels {
     private var order: [String] = []
     /// Temiz ama bilinmeyen etiket → son cümlenin anahtarı ve okunduğu ayrı cümle sayısı.
     private var raw: [String: (key: String, sentences: Int)] = [:]
+    /// İki noktasız etiket adayı → ardından okunan cümlelerin ayrı ilk sözcükleri (`bareLabel`).
+    private var bare: [String: Set<String>] = [:]
+    /// İki noktayla okunmuş temiz etiketler: bu adların küçük harfli devamı etiket sayılmaz ("Lucia and Jason…").
+    private var colonNames: Set<String> = []
 
     public init() {}
 
@@ -34,6 +50,8 @@ public final class SpeakerLabels {
         known = [:]
         order = []
         raw = [:]
+        bare = [:]
+        colonNames = []
     }
 
     /// Çeviriye giden satırın temiz konuşan adı öğrenilir.
@@ -52,9 +70,16 @@ public final class SpeakerLabels {
     public func repair(_ line: String) -> (text: String, fix: (label: String, name: String?)?) {
         let tokens = line.split(whereSeparator: \.isWhitespace).map(String.init)
         // Etiket en çok üç parça ("Dre Quan:", "IDI VQ)uan:"); ilk iki noktayla biten parçada biter.
-        guard let end = tokens.indices.prefix(3).first(where: { tokens[$0].last == ":" || tokens[$0].last == "：" }),
-              end + 1 < tokens.count else { return (line, nil) }
+        guard let end = tokens.indices.prefix(3).first(where: { tokens[$0].last == ":" || tokens[$0].last == "：" }) else {
+            guard let found = bareLabel(tokens) else { return (line, nil) }
+            return (found.text, (found.name, found.name))
+        }
+        guard end + 1 < tokens.count else { return (line, nil) }
         let label = String(tokens[...end].joined(separator: " ").dropLast())
+        if Self.isClean(label), label.count <= SpeakerPrefix.maxNameLength {
+            if colonNames.count >= Self.capacity { colonNames = [] }
+            colonNames.insert(label)
+        }
         guard !label.isEmpty, label.count <= OcrNoise.garbledLabelChars, label.contains(where: \.isLetter),
               known[label] == nil else { return (line, nil) }
         let body = tokens[(end + 1)...].joined(separator: " ")
@@ -77,6 +102,72 @@ public final class SpeakerLabels {
         // Atma yalnız tek parçalı etikette: çok parçalı olan ("you know what:", "Wait, listen:") cümlenin kendisi olabilir.
         guard end == 0, marked || lower else { return (line, nil) }
         return (body, (label, nil))
+    }
+
+    /// İki noktasız etiket sayılmayan sözcükler (sık sözcük ve görev adlarının dışında): ünlem, selam, görev/tuş fiili,
+    /// sıfat/unvan ("Old Archibald didn't…") ve yer adı başı.
+    static let bareNotNames: Set<String> = [
+        "thank", "good", "dear", "great", "fine", "sure", "hi", "ah", "uh", "um", "hmm", "huh", "whoa", "wow", "aye",
+        "yep", "nope", "mister", "miss", "lord", "hell", "excuse", "welcome", "morning", "evening", "goodbye", "bye",
+        "never", "always", "every", "some", "any", "into", "after", "before", "when", "where", "while", "because", "like",
+        "meet", "follow", "return", "find", "get", "ride", "kill", "take", "bring", "collect", "deliver", "escape",
+        "lose", "hunt", "help", "talk", "speak", "search", "chase", "catch", "defend", "protect", "rob", "loot", "hide",
+        "enter", "leave", "head", "use", "press", "hold", "tap", "select", "open", "rest", "buy", "sell", "visit",
+        "track", "escort", "board", "reach", "climb", "call", "answer", "new", "objective", "mission", "chapter",
+        "old", "young", "little", "big", "poor", "mr", "mrs", "ms", "dr", "saint", "fort", "lake", "river", "mount",
+        "port", "north", "south", "east", "west", "guess", "think", "know", "believe", "hope", "wish", "reckon", "mean",
+        "tell", "told", "said", "check", "keep", "let", "make", "give", "put", "try", "stay", "watch", "move", "hurry",
+        "nice", "cool", "thought", "maybe", "perhaps", "sounds", "looks", "seems", "feels", "liberty", "vice", "city",
+    ]
+
+    /// İki noktasız konuşan etiketi ("Arthur We have to." → "Arthur: We have to."); etiket değilse nil.
+    private func bareLabel(_ tokens: [String]) -> (text: String, name: String)? {
+        guard tokens.count >= 2 else { return nil }
+        let longest = min(3, tokens.count - 1)
+        var lengths: [Int] = []
+        for length in 1...longest {
+            guard Self.isBareWord(tokens[length - 1]) else { break }
+            lengths.append(length)
+            let body = tokens[length...].joined(separator: " ")
+            guard Self.startsSentence(body), body.contains(where: { ".!?…,".contains($0) }) else { continue }
+            let first = tokens[length].filter(\.isLetter).lowercased()
+            let name = tokens[..<length].joined(separator: " ")
+            guard !first.isEmpty, name.filter(\.isLetter).count >= 3, name.count <= SpeakerPrefix.maxNameLength else { continue }
+            if bare[name] == nil, bare.count >= Self.capacity { bare = [:] }
+            if bare[name, default: []].count < 3 { bare[name, default: []].insert(first) }
+        }
+        for length in lengths.reversed() {
+            let name = tokens[..<length].joined(separator: " ")
+            let learnedBare = (bare[name]?.count ?? 0) >= 2
+            guard known[name, default: 0] >= 2 || learnedBare else { continue }
+            let body = tokens[length...].joined(separator: " ")
+            guard Self.startsSentence(body) else {
+                // RDR2 adı cümlenin bölünen devamında da yazıyor ("Dutch where we don't have to hide."): yalnız iki noktasız
+                // öğrenilmiş ad (iki noktalı oyunda "Jason and Lucia…" cümledir).
+                guard learnedBare, !colonNames.contains(name), body.first?.isLowercase == true else { return nil }
+                return ("\(name): \(body)", name)
+            }
+            // Ardından iki büyük harfli ad sözcüğü ("Sheriff Gray How…"): adın devamı olabilir, uzun ad öğrenilene dek
+            // dokunulmaz ("Dutch Take Archibald…", "Archibald The Grays…" adın devamı değil).
+            // İki noktalı oyunda ardındaki ad sözcüğünün noktası iki noktanın yanlış okunuşu olabilir ("Papa Audacity. I'll…");
+            // iki noktasız oyunda nokta cümleyi bitirir ("Archibald Idiot. Now get after…").
+            let next = colonNames.isEmpty ? tokens[length] : String(tokens[length].trimmingCharacters(in: CharacterSet(charactersIn: ".;")))
+            if length + 1 < tokens.count, Self.isBareWord(next), tokens[length + 1].first?.isUppercase == true,
+               tokens[length + 1] != "I" { return nil }
+            return ("\(name): \(body)", name)
+        }
+        return nil
+    }
+
+    /// İki noktasız etiketin sözcüğü: baş harfi büyük, küçük harf de taşıyan ("Arthur"; tümü büyük harfli HUD/menü yazısı değil),
+    /// yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil.
+    private static func isBareWord(_ word: String) -> Bool {
+        let lower = word.lowercased()
+        let contraction = ["'s", "’s", "n't", "n’t", "'re", "’re", "'ll", "’ll", "'ve", "’ve", "'d", "’d", "'m", "’m"]
+            .contains { lower.hasSuffix($0) }
+        return isClean(word) && word.dropFirst().contains(where: \.isLowercase)
+            && word.filter(\.isLetter).count >= 2 && !contraction && !OcrNoise.commonWords.contains(lower)
+            && !SubtitleSegmenter.notNames.contains(lower) && !bareNotNames.contains(lower)
     }
 
     private static func letters(_ text: String) -> String { text.filter(\.isLetter).lowercased() }

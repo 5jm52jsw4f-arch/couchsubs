@@ -1161,13 +1161,15 @@ public final class SubtitlePipeline {
         return true
     }
 
-    /// Bozuk okunan konuşan etiketi bilinen ada düzeltilir ya da atılır (`SpeakerLabels`, #1735). Windows
+    /// Bozuk okunan konuşan etiketi bilinen ada düzeltilir ya da atılır, iki noktasız ad etikete döner (`SpeakerLabels`,
+    /// #1735, #1835). Windows
     /// (RepairingSpeakerLabels) ve Android (repairingSpeakerLabels) aynı.
     private func repairingSpeakerLabels(_ reading: Reading) -> Reading {
         Reading(lines: reading.lines.map { line in
             let (text, fix) = speakerLabels.repair(line.text)
             guard let fix else { return line }
-            let note = fix.name.map { "konuşan adı: \"\(fix.label):\" bilinen \"\($0):\" adının bozuk okunuşu, düzeltildi" }
+            let note = fix.name == fix.label ? "konuşan adı: \"\(fix.label)\" iki noktasız okundu, konuşan etiketi sayıldı"
+                : fix.name.map { "konuşan adı: \"\(fix.label):\" bilinen \"\($0):\" adının bozuk okunuşu, düzeltildi" }
                 ?? "konuşan adı: \"\(fix.label):\" bozuk okunmuş, bilinen bir ada benzemiyor, atıldı (cümle kaldı)"
             if note != loggedLabelFix {
                 loggedLabelFix = note

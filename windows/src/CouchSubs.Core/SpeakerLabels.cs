@@ -13,6 +13,15 @@ namespace CouchSubs.Core;
 /// im taşıyan ya da küçük harfle başlayan etiket bilinen bir ada ya da kenardan kesik parçasına %60 benziyorsa o ada
 /// düzeltilir, benzemiyorsa (yalnız tek parçalı etiket) atılır (cümle kalır). Kısa gerçek adlar ("Cal", "Iao") dokunulmaz. Mac/iPhone
 /// (SpeakerLabels.swift) ve Android (SpeakerLabels.kt) aynı; ortak deneme dosyası speaker-labels.json.
+///
+/// İki noktasız konuşan adı (<see cref="BareLabel"/>): RDR2 renkli adı iki nokta koymadan yazıyor ("Arthur We have to.");
+/// etiket tanınmadığı için ad renklenmiyor, ad cümleyle birlikte çeviriye gidiyor, paket tutmuyordu (GitHub #1835, iPhone
+/// 1.0.24). Satır başındaki en çok üç büyük harfli ad sözcüğü, ardından noktalama taşıyan, büyük harfle başlayan cümle en az
+/// iki ayrı ilk sözcükle okunduysa ya da iki noktayla en az iki satırda öğrenilmiş adsa "Ad: cümle" olur. Hitap ("Arthur,
+/// that…"), sık sözcük, kısaltma ("It's"), tümü büyük harfli yazı, görev fiili ("Meet Dutch in the saloon") ve aynı sözcükle
+/// süren ad ("Lucia Caminos was…") etiket değildir. İki noktasız öğrenilmiş adın küçük harfli devamı da etikettir ("Dutch
+/// where we don't have to hide."); iki noktayla okunmuş adda değil. Ardından iki büyük harfli ad sözcüğü gelirse ("Sheriff
+/// Gray How…") uzun ad öğrenilene dek dokunulmaz.
 /// </summary>
 public sealed class SpeakerLabels
 {
@@ -22,6 +31,10 @@ public sealed class SpeakerLabels
     private readonly Dictionary<string, int> known = new(StringComparer.Ordinal);
     private readonly List<string> order = [];
     private readonly Dictionary<string, (string Key, int Sentences)> raw = new(StringComparer.Ordinal);
+    /// <summary>İki noktasız etiket adayı → ardından okunan cümlelerin ayrı ilk sözcükleri (<see cref="BareLabel"/>).</summary>
+    private readonly Dictionary<string, HashSet<string>> bare = new(StringComparer.Ordinal);
+    /// <summary>İki noktayla okunmuş temiz etiketler: bu adların küçük harfli devamı etiket sayılmaz ("Lucia and Jason…").</summary>
+    private readonly HashSet<string> colonNames = new(StringComparer.Ordinal);
 
     public sealed record Fix(string Label, string? Name);
 
@@ -49,8 +62,18 @@ public sealed class SpeakerLabels
         var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         // Etiket en çok üç parça ("Dre Quan:", "IDI VQ)uan:"); ilk iki noktayla biten parçada biter.
         var end = Array.FindIndex(tokens, 0, Math.Min(3, tokens.Length), t => t.EndsWith(':') || t.EndsWith('：'));
-        if (end < 0 || end + 1 >= tokens.Length) return (line, null);
+        if (end < 0)
+        {
+            if (BareLabel(tokens) is not { } labelled) return (line, null);
+            return (labelled.Text, new Fix(labelled.Name, labelled.Name));
+        }
+        if (end + 1 >= tokens.Length) return (line, null);
         var label = string.Join(' ', tokens[..(end + 1)])[..^1];
+        if (IsClean(label) && label.Length <= SpeakerPrefix.MaxNameLength)
+        {
+            if (colonNames.Count >= Capacity) colonNames.Clear();
+            colonNames.Add(label);
+        }
         if (label.Length == 0 || label.Length > OcrNoise.GarbledLabelChars || !label.Any(char.IsLetter) || known.ContainsKey(label))
             return (line, null);
         var body = string.Join(' ', tokens[(end + 1)..]);
@@ -73,6 +96,82 @@ public sealed class SpeakerLabels
         // Atma yalnız tek parçalı etikette: çok parçalı olan ("you know what:", "Wait, listen:") cümlenin kendisi olabilir.
         if (end != 0 || (!marked && !lowerStart)) return (line, null);
         return (body, new Fix(label, null));
+    }
+
+    /// <summary>
+    /// İki noktasız etiket sayılmayan sözcükler (sık sözcük ve görev adlarının dışında): ünlem, selam, görev/tuş fiili,
+    /// sıfat/unvan ("Old Archibald didn't…") ve yer adı başı.
+    /// </summary>
+    internal static readonly HashSet<string> BareNotNames =
+    [
+        "thank", "good", "dear", "great", "fine", "sure", "hi", "ah", "uh", "um", "hmm", "huh", "whoa", "wow", "aye",
+        "yep", "nope", "mister", "miss", "lord", "hell", "excuse", "welcome", "morning", "evening", "goodbye", "bye",
+        "never", "always", "every", "some", "any", "into", "after", "before", "when", "where", "while", "because", "like",
+        "meet", "follow", "return", "find", "get", "ride", "kill", "take", "bring", "collect", "deliver", "escape",
+        "lose", "hunt", "help", "talk", "speak", "search", "chase", "catch", "defend", "protect", "rob", "loot", "hide",
+        "enter", "leave", "head", "use", "press", "hold", "tap", "select", "open", "rest", "buy", "sell", "visit",
+        "track", "escort", "board", "reach", "climb", "call", "answer", "new", "objective", "mission", "chapter",
+        "old", "young", "little", "big", "poor", "mr", "mrs", "ms", "dr", "saint", "fort", "lake", "river", "mount",
+        "port", "north", "south", "east", "west", "guess", "think", "know", "believe", "hope", "wish", "reckon", "mean",
+        "tell", "told", "said", "check", "keep", "let", "make", "give", "put", "try", "stay", "watch", "move", "hurry",
+        "nice", "cool", "thought", "maybe", "perhaps", "sounds", "looks", "seems", "feels", "liberty", "vice", "city",
+    ];
+
+    private static readonly string[] Contractions = ["'s", "’s", "n't", "n’t", "'re", "’re", "'ll", "’ll", "'ve", "’ve", "'d", "’d", "'m", "’m"];
+
+    /// <summary>İki noktasız konuşan etiketli satır ("Arthur We have to." → "Arthur: We have to."); etiket değilse null.</summary>
+    private (string Text, string Name)? BareLabel(string[] tokens)
+    {
+        if (tokens.Length < 2) return null;
+        var lengths = new List<int>();
+        for (var length = 1; length <= Math.Min(3, tokens.Length - 1); length++)
+        {
+            if (!IsBareWord(tokens[length - 1])) break;
+            lengths.Add(length);
+            var body = string.Join(' ', tokens[length..]);
+            if (!StartsSentence(body) || !body.Any(c => ".!?…,".Contains(c))) continue;
+            var first = new string(tokens[length].Where(char.IsLetter).ToArray()).ToLowerInvariant();
+            var name = string.Join(' ', tokens[..length]);
+            if (first.Length == 0 || name.Count(char.IsLetter) < 3 || name.Length > SpeakerPrefix.MaxNameLength) continue;
+            if (!bare.ContainsKey(name) && bare.Count >= Capacity) bare.Clear();
+            if (!bare.TryGetValue(name, out var seen)) bare[name] = seen = new HashSet<string>(StringComparer.Ordinal);
+            if (seen.Count < 3) seen.Add(first);
+        }
+        for (var i = lengths.Count - 1; i >= 0; i--)
+        {
+            var length = lengths[i];
+            var name = string.Join(' ', tokens[..length]);
+            var learnedBare = bare.TryGetValue(name, out var seen) && seen.Count >= 2;
+            if (known.GetValueOrDefault(name) < 2 && !learnedBare) continue;
+            var body = string.Join(' ', tokens[length..]);
+            if (!StartsSentence(body))
+            {
+                // RDR2 adı cümlenin bölünen devamında da yazıyor ("Dutch where we don't have to hide."): yalnız iki noktasız
+                // öğrenilmiş ad (iki noktalı oyunda "Jason and Lucia…" cümledir).
+                if (!learnedBare || colonNames.Contains(name) || !char.IsLower(body[0])) return null;
+                return ($"{name}: {body}", name);
+            }
+            // Ardından iki büyük harfli ad sözcüğü ("Sheriff Gray How…"): adın devamı olabilir, uzun ad öğrenilene dek
+            // dokunulmaz. İki noktalı oyunda ardındaki ad sözcüğünün noktası iki noktanın yanlış okunuşu olabilir ("Papa
+            // Audacity. I'll…"); iki noktasız oyunda nokta cümleyi bitirir ("Archibald Idiot. Now get after…").
+            var next = colonNames.Count == 0 ? tokens[length] : tokens[length].Trim('.', ';');
+            if (length + 1 < tokens.Length && IsBareWord(next) && char.IsUpper(tokens[length + 1][0]) && tokens[length + 1] != "I")
+                return null;
+            return ($"{name}: {body}", name);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// İki noktasız etiketin sözcüğü: baş harfi büyük, küçük harf de taşıyan ("Arthur"; tümü büyük harfli HUD/menü yazısı
+    /// değil), yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil.
+    /// </summary>
+    private static bool IsBareWord(string word)
+    {
+        var lower = word.ToLowerInvariant();
+        return IsClean(word) && word.Skip(1).Any(char.IsLower) && word.Count(char.IsLetter) >= 2
+            && !Contractions.Any(c => lower.EndsWith(c, StringComparison.Ordinal)) && !OcrNoise.CommonWords.Contains(lower)
+            && !SpeakerPrefix.NotNames.Contains(lower) && !BareNotNames.Contains(lower);
     }
 
     private static string Letters(string text) => new string(text.Where(char.IsLetter).ToArray()).ToLowerInvariant();

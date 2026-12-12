@@ -1081,13 +1081,15 @@ class SubtitlePipeline(
     }
 
     /**
-     * Bozuk okunan konuşan etiketi bilinen ada düzeltilir ya da atılır ([SpeakerLabels], #1735). Mac/iPhone
+     * Bozuk okunan konuşan etiketi bilinen ada düzeltilir ya da atılır, iki noktasız ad etikete döner ([SpeakerLabels],
+     * #1735, #1835). Mac/iPhone
      * (repairingSpeakerLabels) ve Windows (RepairingSpeakerLabels) aynı.
      */
     private fun repairingSpeakerLabels(reading: Reading): Reading = Reading(reading.lines.map { line ->
         val (text, fix) = speakerLabels.repair(line.text)
         if (fix == null) return@map line
-        val note = fix.name?.let { "konuşan adı: \"${fix.label}:\" bilinen \"$it:\" adının bozuk okunuşu, düzeltildi" }
+        val note = if (fix.name == fix.label) "konuşan adı: \"${fix.label}\" iki noktasız okundu, konuşan etiketi sayıldı"
+        else fix.name?.let { "konuşan adı: \"${fix.label}:\" bilinen \"$it:\" adının bozuk okunuşu, düzeltildi" }
             ?: "konuşan adı: \"${fix.label}:\" bozuk okunmuş, bilinen bir ada benzemiyor, atıldı (cümle kaldı)"
         val fresh = synchronized(lock) { (note != loggedLabelFix).also { loggedLabelFix = note } }
         if (fresh) onLog?.invoke(note)

@@ -208,5 +208,144 @@
         "expect": "Wait, listen: Go now."
       }
     ]
+  },
+  {
+    "name": "1835 RDR2: iki noktasız ad iki ayrı cümleden sonra konuşan etiketi olur (küçük harfli devam da), hitap dokunulmaz",
+    "learn": [],
+    "steps": [
+      {
+        "line": "Arthur Find a new spot to camp. We're packing up and moving on.",
+        "expect": "Arthur Find a new spot to camp. We're packing up and moving on."
+      },
+      {
+        "line": "Arthur We have to. And fast. We'd already pushed our luck too far",
+        "expect": "Arthur: We have to. And fast. We'd already pushed our luck too far"
+      },
+      {
+        "line": "Charles Again?",
+        "expect": "Charles Again?"
+      },
+      {
+        "line": "Arthur They must know where we are by now.",
+        "expect": "Arthur: They must know where we are by now."
+      },
+      {
+        "line": "Arthur make sure it's clear and a good place to lie low for a while.",
+        "expect": "Arthur: make sure it's clear and a good place to lie low for a while."
+      },
+      {
+        "line": "Arthur Dutch wants us to give it a look,",
+        "expect": "Arthur: Dutch wants us to give it a look,"
+      },
+      {
+        "line": "Arthur, cover us!",
+        "expect": "Arthur, cover us!"
+      },
+      {
+        "line": "Arthur. Get behind the wagon.",
+        "expect": "Arthur. Get behind the wagon."
+      },
+      {
+        "line": "Charles Ah, that didn't sound good.",
+        "expect": "Charles: Ah, that didn't sound good."
+      },
+      {
+        "line": "Arthur Take Charles with ya.",
+        "expect": "Arthur: Take Charles with ya."
+      }
+    ]
+  },
+  {
+    "name": "1835: iki noktayla öğrenilmiş ad iki noktasız okununca etiket olur",
+    "learn": [
+      "Lucia: Hey.",
+      "Lucia: Let's go."
+    ],
+    "steps": [
+      {
+        "line": "Lucia We need to move.",
+        "expect": "Lucia: We need to move."
+      },
+      {
+        "line": "Lucia and Jason are wanted.",
+        "expect": "Lucia and Jason are wanted."
+      }
+    ]
+  },
+  {
+    "name": "1835: görev yazısı, sık sözcük ve aynı sözcükle süren ad etiket değil",
+    "learn": [],
+    "steps": [
+      {
+        "line": "Meet Dutch in the saloon",
+        "expect": "Meet Dutch in the saloon"
+      },
+      {
+        "line": "Meet Hosea at the camp.",
+        "expect": "Meet Hosea at the camp."
+      },
+      {
+        "line": "Meet Dutch in the saloon",
+        "expect": "Meet Dutch in the saloon"
+      },
+      {
+        "line": "Lucia Caminos was here.",
+        "expect": "Lucia Caminos was here."
+      },
+      {
+        "line": "Lucia Caminos is wanted.",
+        "expect": "Lucia Caminos is wanted."
+      },
+      {
+        "line": "Lucia Caminos is wanted.",
+        "expect": "Lucia Caminos is wanted."
+      },
+      {
+        "line": "Well I think so.",
+        "expect": "Well I think so."
+      },
+      {
+        "line": "Well We can try.",
+        "expect": "Well We can try."
+      },
+      {
+        "line": "Well I think so.",
+        "expect": "Well I think so."
+      },
+      {
+        "line": "John Marston said so.",
+        "expect": "John Marston said so."
+      }
+    ]
+  },
+  {
+    "name": "1835: iki sözcüklü ad öğrenilene dek ardından iki büyük harfli ad sözcüğü gelen satır dokunulmaz",
+    "learn": [],
+    "steps": [
+      {
+        "line": "Sheriff Quiet back there.",
+        "expect": "Sheriff Quiet back there."
+      },
+      {
+        "line": "Sheriff Fine.",
+        "expect": "Sheriff: Fine."
+      },
+      {
+        "line": "Sheriff Gray How are you doing, sir?",
+        "expect": "Sheriff Gray How are you doing, sir?"
+      },
+      {
+        "line": "Sheriff Gray And make your friend behave.",
+        "expect": "Sheriff Gray: And make your friend behave."
+      },
+      {
+        "line": "Sheriff Gray life can be tough.",
+        "expect": "Sheriff Gray: life can be tough."
+      },
+      {
+        "line": "Sheriff We like it well enough.",
+        "expect": "Sheriff: We like it well enough."
+      }
+    ]
   }
 ]

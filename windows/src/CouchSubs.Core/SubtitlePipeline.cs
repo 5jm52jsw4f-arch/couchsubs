@@ -1507,14 +1507,16 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     }
 
     /// <summary>
-    /// Bozuk okunan konuşan etiketi bilinen ada düzeltilir ya da atılır (SpeakerLabels, #1735). Mac/iPhone
+    /// Bozuk okunan konuşan etiketi bilinen ada düzeltilir ya da atılır, iki noktasız ad etikete döner (SpeakerLabels,
+    /// #1735, #1835). Mac/iPhone
     /// (repairingSpeakerLabels) ve Android (repairingSpeakerLabels) aynı.
     /// </summary>
     private Reading RepairingSpeakerLabels(Reading reading) => new(reading.Lines.Select(line =>
     {
         var (text, fix) = speakerLabels.Repair(line.Text);
         if (fix is null) return line;
-        var note = fix.Name is { } name
+        var note = fix.Name == fix.Label ? $"konuşan adı: \"{fix.Label}\" iki noktasız okundu, konuşan etiketi sayıldı"
+            : fix.Name is { } name
             ? $"konuşan adı: \"{fix.Label}:\" bilinen \"{name}:\" adının bozuk okunuşu, düzeltildi"
             : $"konuşan adı: \"{fix.Label}:\" bozuk okunmuş, bilinen bir ada benzemiyor, atıldı (cümle kaldı)";
         if (note != loggedLabelFix)
