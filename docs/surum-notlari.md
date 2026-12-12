@@ -6,21 +6,19 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
 
 **Bu sürümde yeni**
 
-- **Ekranı çevir** (#1808, #1806): Çeviriler yazı ekrandayken kalkmıyor; hepsi kalkınca düğme yeniden "Ekranı çevir" oluyor.
-- **"Üstünü örtsün"** (#1800): Yeni satırın çevirisi beklenirken İngilizce yanlardan görünmüyor.
-- **Görev yazısı** (#1768): Görev yazısı her geri gelişinde yeniden altyazı olarak çıkmıyor, görev kutusunda kalıyor.
-- **Bozuk okunan satırlar** (#1793, #1798, #1799, #1805, #1764, #1807): İnce yazı tipindeki harf karışmaları onarılıyor; bozuk okunan konuşan adı bilinen ada düzeltiliyor; César, Andrés gibi aksanlı adlar ve oyunun uydurma adları altyazıyı bekletmiyor, okunur altyazı atılmıyor; satır sonuna yapışan ")" ve satır başındaki "[I" kalmıyor.
-- **GTA 6 haritası** (#1767, #1770): Harita açıkken mesaj alanı tuş çubuğunu yer adlarıyla karıştırmıyor; simgeli alt başlıklı harita kartları kart olarak tanınıyor, haritaya taşmıyor.
-- **GTA 6 telefonu ve menü** (#1778, #1771, #1812): İkiye bölünen "notifications turned off" notu "Defol!" diye çevrilmiyor; duraklatma menüsünde "Store" artık "Mağaza" ve simgesi örtülmüyor; R1 tuş simgesi ve bir harfi yanlış okunan tuş komutları doğru çevriliyor.
-- **Araç yazıları** (#1780, #1784): Araç rozeti ve taksinin arkasındaki yazı konuşma sanılıp çevrilmiyor.
-- **Lies of P** (#1781): Envanter ve seviye ekranındaki tek sözcüklü başlıklar çevriliyor.
-- **PS5 bağlantısı** (#1773): PS5 akışı kapatınca beklemeden yeniden bağlanılıyor.
-- **Yavaş telefonlar** (#1804): Görüntü çözmeye yetişemeyen telefonda oturum bir kez 720p'ye geçiyor.
-- **Android TV** (#1795, #1797, #1796): TV yeni adres ya da yeni kablosuz hata ayıklama portu alınca bulunup kayıt güncelleniyor; TV uygulaması bağlantı fırtınasına karşı korunuyor, katman kapanırsa kendiliğinden geri geliyor.
-- **LG kurulumu** (#1789): "Kur ve aç" basılamıyorsa nedeni altında yazıyor.
-- **Windows** (#1783, #1779, #1787): Yazım denetimi konuşan adını aramıyor; serbest alan çeviri balonu ekrandan taşmıyor (Mac'te de); küçük pencerede ana ekran kartları ve sürüm notları düzgün.
-- **iPad** (#1794): Alt sekme çubuğu ortada.
-- **Günlük** (#1792, #1806): Uzun oturumda bellek özeti ve "Ekranı çevir" satırları günlüğe yazılıyor.
+- **Ekranı çevir** (#1823): Çeviriler ancak yazı bir saniye boyunca bozuk kalınca kalkıyor; hızlı cihazda erkenden kaybolmuyor.
+- **GTA 6 telefonu** (#1825): Elde sallanan telefonun çevirisi gidip gelmiyor; telefon indirilince hemen kalkıyor.
+- **GTA 6 görevleri ve haritası** (#1822, #1824): Noktalamasız görev hedefleri ("Get in the van") çevriliyor; harita kartının açıklaması "Tuş ipuçlarını da çevir" kapalıyken de çevriliyor, yanındaki harita yazısı karta katılmıyor.
+- **Konuşmalar** (#1816, #1829): Konuşmanın altındaki kısa yanıt ("Here.", "My ass?") görev sanılıp kaybolmuyor; İspanyolca ve ünlemli kısa replikler atılmıyor; adı düşen satır ve sonu "0" okunan soru yeniden çevrilmiyor.
+- **Tuş simgeleri ve yazılar** (#1821): Tuş simgesine yapışık okunan "()" Türkçe kutuyu tuşun üstüne bindirmiyor; otomat sloganı altyazı sayılmıyor.
+- **Lies of P** (#1818, #1820): Siyah paneldeki soluk yazılar ve kâğıt zeminli eğitim kartları çevriliyor; envanter tuş çubuğu ("Equip", "Next", "Close") altyazı diye çevrilmiyor.
+- **Xbox** (#1827): Uzun yayında Xbox "boşta" diye oturumu kapatmıyor.
+- **Uzun oturum** (#1831): Telefonda bellek sınıra yaklaşınca okuma kendini tazeliyor, uygulama kapanmıyor.
+- **Yavaş cihazlar** (#1834): 720p rahatlatmazsa görüntü yeniden 1080p'ye dönüyor; cihaz zorlanırken ekran yazısı taraması seyrekleşiyor.
+- **Oyun paketleri** (#1819): Ortak havuz paketlerinin adları doğru oyunla ve düzgün yazımla görünüyor; kapaktaki uzun adlar sığıyor.
+- **Günlük** (#1815): Ekran yazısı okunmayınca nedeni günlüğe yazılıyor.
+
+**beta.126'da gelenler:** Ekranı çevir, "Üstünü örtsün", görev yazısı, bozuk okunan satırlar ve adlar, GTA 6 haritası, telefonu ve menüsü, araç yazıları, Lies of P, PS5 yeniden bağlanma, 720p geçişi, Android TV adres ve port, LG kurulumu, iPad sekme çubuğu.
 
 **beta.125'te gelenler:** GTA 6 mesaj kartı, harita tuş çubuğu ve yer adları, bozuk okunan konuşan adları.
 
