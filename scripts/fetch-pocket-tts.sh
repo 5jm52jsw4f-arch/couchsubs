@@ -34,7 +34,13 @@ for i in "${!ASSETS[@]}"; do
   else ACTUAL=$(shasum -a 256 "$WORK/$ASSET" | cut -d' ' -f1); fi
   [[ "$ACTUAL" == "${SHAS[$i]}" ]] || { echo "pocket-tts özeti tutmadı ($ASSET): $ACTUAL"; exit 1; }
   case "$ASSET" in
-    *.zip) unzip -q -o "$WORK/$ASSET" -d "$WORK/x$i" ;;
+    *.zip)
+      # GitHub'ın Windows koşucusunda unzip artık yok; Python'un zipfile'ı yedek.
+      if command -v unzip > /dev/null; then unzip -q -o "$WORK/$ASSET" -d "$WORK/x$i"
+      else
+        PY=$(command -v python3 || command -v python) || { echo "unzip ya da python gerekli"; exit 1; }
+        mkdir -p "$WORK/x$i" && "$PY" -m zipfile -e "$WORK/$ASSET" "$WORK/x$i"
+      fi ;;
     *) mkdir -p "$WORK/x$i" && tar xzf "$WORK/$ASSET" -C "$WORK/x$i" ;;
   esac
   FOUND=$(find "$WORK/x$i" -type f -name "$NAME" | head -1)
