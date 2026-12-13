@@ -342,6 +342,14 @@ public enum OcrNoise {
                   first.isLetter, first.isUppercase else { return nil }
             return false
         }
+        // Renkli adın tek büyük harf okunuşu ("G Yeah, good idea.", "L. I mean, we've been…", "F - Yeah, I know.",
+        // "D, I got Maleek settled."; #1735 beta.127, GTA 6): ardından (tire atlanarak) büyük harfle başlayan sık sözcük ya da
+        // zamir gelirse işarettir. Ad ("J Lucia was here.", "J. Edgar") ve başlık kalır (Windows: OcrNoise.NameMark).
+        if isLetterMark(token) {
+            var after = index + 1
+            while after < tokens.count, isLooseMark(tokens[after], afterMark: true) { after += 1 }
+            return after < tokens.count && startsSentence(tokens[after]) ? false : nil
+        }
         // Açılan parantezli "I" ("[I Whole world is just full…"; #1735 beta.125, GTA 6): satırda kapanışı yoksa renkli adın
         // okunuşudur, ardından gelen sözcük aynı koşulla (büyük harf, zamir değil) bakılır. "(I mean)", "(I Want You) is…"
         // gibi kapanan parantez korunur.
@@ -356,10 +364,31 @@ public enum OcrNoise {
         guard next < tokens.count else { return nil }
         if token == "I," && next == index + 1 { return nil }
         let word = tokens[next]
-        if word == "I" || ["I'", "I’", "I-", "I–", "I—"].contains(where: { word.hasPrefix($0) }) { return nil }
+        // "I: I'm just doing me", "I. I'm gonna try Abe" (#1735 beta.127): tek iki nokta ya da tek noktadan sonra gelen zamir
+        // kekeleme değil, adın okunuşunun ardından başlayan cümledir. "I... I'm", "I - I don't know" kalır.
+        let named = (token == "I:" || token == "I.") && next == index + 1
+            && (word == "I" || word.hasPrefix("I'") || word.hasPrefix("I’"))
+        if !named && (word == "I" || ["I'", "I’", "I-", "I–", "I—"].contains(where: { word.hasPrefix($0) })) { return nil }
         guard let letter = word.drop(while: { "\"'“‘".contains($0) }).first, letter.isLetter, letter.isUppercase else { return nil }
         return false
     }
+
+    /// Renkli adın tek büyük harf okunuşu: "G", "L.", "D,", "W:" (A, I, O, U, Y sözcük ya da başka kuralla ayrı).
+    private static func isLetterMark(_ token: String) -> Bool {
+        let chars = Array(token)
+        guard chars.count == 1 || chars.count == 2, "BCDEFGHJKLMNPQRSTVWXZ".contains(chars[0]) else { return false }
+        return chars.count == 1 || ".,:;".contains(chars[1])
+    }
+
+    /// Tek harf işaretinden sonra cümle başlatan sözcük: büyük harfli sık sözcük ya da zamir ("Yeah", "I", "He's", "In").
+    private static func startsSentence(_ word: String) -> Bool {
+        let core = word.drop(while: { "\"'“‘".contains($0) })
+        guard let first = core.first, first.isUppercase else { return false }
+        let stem = String(core.prefix(while: { $0.isLetter })).lowercased()
+        return commonWords.contains(stem) || sentencePronouns.contains(stem)
+    }
+
+    private static let sentencePronouns: Set<String> = ["i", "he", "she", "we", "they", "let", "nah", "uh"]
 
     /// Bir okumanın ne kadar sözcük gibi göründüğü: düzgün sözcüklerin harfleri artı, çöp ve karışık büyük-küçük
     /// harfli parçalar ("CESAREiVJütt'h") eksi sayılır (Windows: OcrNoise.Score).

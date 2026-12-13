@@ -369,6 +369,15 @@ public static partial class OcrNoise
         if (token is "It:" or "lt:")
             return index + 1 < tokens.Length && tokens[index + 1].TrimStart('"', '\'', '“', '‘').FirstOrDefault() is var first
                    && char.IsLetter(first) && char.IsUpper(first) ? false : null;
+        // Renkli adın tek büyük harf okunuşu ("G Yeah, good idea.", "L. I mean, we've been…", "F - Yeah, I know.",
+        // "D, I got Maleek settled."; #1735 beta.127, GTA 6): ardından (tire atlanarak) büyük harfle başlayan sık sözcük ya da
+        // zamir gelirse işarettir. Ad ("J Lucia was here.", "J. Edgar") ve başlık kalır; TV'de cümlenin başında harf görünüyordu.
+        if (IsLetterMark(token))
+        {
+            var after = index + 1;
+            while (after < tokens.Length && IsLooseMark(tokens[after], true)) after++;
+            return after < tokens.Length && StartsSentence(tokens[after]) ? false : null;
+        }
         // Açılan parantezli "I" ("[I Whole world is just full…"; #1735 beta.125, GTA 6): satırda kapanışı yoksa renkli adın
         // okunuşudur, ardından gelen sözcük aynı koşulla (büyük harf, zamir değil) bakılır. "(I mean)", "(I Want You) is…"
         // gibi kapanan parantez korunur.
@@ -384,10 +393,28 @@ public static partial class OcrNoise
         if (next >= tokens.Length) return null;
         if (token == "I," && next == index + 1) return null;
         var word = tokens[next];
-        if (word == "I" || new[] { "I'", "I’", "I-", "I–", "I—" }.Any(word.StartsWith)) return null;
+        // "I: I'm just doing me", "I. I'm gonna try Abe" (#1735 beta.127): tek iki nokta ya da tek noktadan sonra gelen zamir
+        // kekeleme değil, adın okunuşunun ardından başlayan cümledir. "I... I'm", "I - I don't know" kalır.
+        var named = token is "I:" or "I." && next == index + 1 && (word == "I" || word.StartsWith("I'") || word.StartsWith("I’"));
+        if (!named && (word == "I" || new[] { "I'", "I’", "I-", "I–", "I—" }.Any(word.StartsWith))) return null;
         var letter = word.TrimStart('"', '\'', '“', '‘').FirstOrDefault();
         return char.IsLetter(letter) && char.IsUpper(letter) ? false : null;
     }
+
+    /// <summary>Renkli adın tek büyük harf okunuşu: "G", "L.", "D,", "W:" (A, I, O, U, Y sözcük ya da başka kuralla ayrı).</summary>
+    private static bool IsLetterMark(string token) =>
+        token.Length is 1 or 2 && "BCDEFGHJKLMNPQRSTVWXZ".Contains(token[0]) && (token.Length == 1 || token[1] is '.' or ',' or ':' or ';');
+
+    /// <summary>Tek harf işaretinden sonra cümle başlatan sözcük: büyük harfli sık sözcük ya da zamir ("Yeah", "I", "He's", "In").</summary>
+    private static bool StartsSentence(string word)
+    {
+        var core = word.TrimStart('"', '\'', '“', '‘');
+        if (core.Length == 0 || !char.IsUpper(core[0])) return false;
+        var stem = new string(core.TakeWhile(char.IsLetter).ToArray()).ToLowerInvariant();
+        return CommonWords.Contains(stem) || SentencePronouns.Contains(stem);
+    }
+
+    private static readonly HashSet<string> SentencePronouns = ["i", "he", "she", "we", "they", "let", "nah", "uh"];
 
     [GeneratedRegex(@"^\d+(?:m|km|ft|yd)?[.?!:;]?$")]
     private static partial Regex LeadingNumber();

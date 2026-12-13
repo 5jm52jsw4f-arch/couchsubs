@@ -347,6 +347,14 @@ object OcrNoise {
             val first = tokens.getOrNull(index + 1)?.trimStart('"', '\'', '“', '‘')?.firstOrNull() ?: return null
             return if (first.isLetter() && first.isUpperCase()) false else null
         }
+        // Renkli adın tek büyük harf okunuşu ("G Yeah, good idea.", "L. I mean, we've been…", "F - Yeah, I know.",
+        // "D, I got Maleek settled."; #1735 beta.127, GTA 6): ardından (tire atlanarak) büyük harfle başlayan sık sözcük ya da
+        // zamir gelirse işarettir. Ad ("J Lucia was here.", "J. Edgar") ve başlık kalır (Windows: OcrNoise.NameMark).
+        if (isLetterMark(token)) {
+            var after = index + 1
+            while (after < tokens.size && isLooseMark(tokens[after], true)) after++
+            return if (after < tokens.size && startsSentence(tokens[after])) false else null
+        }
         // Açılan parantezli "I" ("[I Whole world is just full…"; #1735 beta.125, GTA 6): satırda kapanışı yoksa renkli adın
         // okunuşudur, ardından gelen sözcük aynı koşulla (büyük harf, zamir değil) bakılır. "(I mean)", "(I Want You) is…"
         // gibi kapanan parantez korunur.
@@ -361,10 +369,29 @@ object OcrNoise {
         if (next >= tokens.size) return null
         if (token == "I," && next == index + 1) return null
         val word = tokens[next]
-        if (word == "I" || listOf("I'", "I’", "I-", "I–", "I—").any { word.startsWith(it) }) return null
+        // "I: I'm just doing me", "I. I'm gonna try Abe" (#1735 beta.127): tek iki nokta ya da tek noktadan sonra gelen zamir
+        // kekeleme değil, adın okunuşunun ardından başlayan cümledir. "I... I'm", "I - I don't know" kalır.
+        val named = (token == "I:" || token == "I.") && next == index + 1 &&
+            (word == "I" || word.startsWith("I'") || word.startsWith("I’"))
+        if (!named && (word == "I" || listOf("I'", "I’", "I-", "I–", "I—").any { word.startsWith(it) })) return null
         val letter = word.trimStart('"', '\'', '“', '‘').firstOrNull() ?: return null
         return if (letter.isLetter() && letter.isUpperCase()) false else null
     }
+
+    /** Renkli adın tek büyük harf okunuşu: "G", "L.", "D,", "W:" (A, I, O, U, Y sözcük ya da başka kuralla ayrı). */
+    private fun isLetterMark(token: String): Boolean =
+        (token.length == 1 || token.length == 2) && token[0] in "BCDEFGHJKLMNPQRSTVWXZ" &&
+            (token.length == 1 || token[1] in ".,:;")
+
+    /** Tek harf işaretinden sonra cümle başlatan sözcük: büyük harfli sık sözcük ya da zamir ("Yeah", "I", "He's", "In"). */
+    private fun startsSentence(word: String): Boolean {
+        val core = word.trimStart('"', '\'', '“', '‘')
+        if (core.isEmpty() || !core[0].isUpperCase()) return false
+        val stem = core.takeWhile { it.isLetter() }.lowercase()
+        return stem in commonWords || stem in SENTENCE_PRONOUNS
+    }
+
+    private val SENTENCE_PRONOUNS = setOf("i", "he", "she", "we", "they", "let", "nah", "uh")
 
     /** Bir okumanın ne kadar sözcük gibi göründüğü; aynı karenin iki okumasından iyisini seçmek için. */
     fun score(text: String): Int {
