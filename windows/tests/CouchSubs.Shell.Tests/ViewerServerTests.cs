@@ -11,7 +11,7 @@ namespace CouchSubs.Shell.Tests;
 /// </summary>
 public class ViewerServerTests
 {
-    private static int FreePort()
+    internal static int FreePort()
     {
         using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         probe.Start();
