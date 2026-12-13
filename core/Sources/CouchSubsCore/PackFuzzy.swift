@@ -409,6 +409,12 @@ public enum PackFuzzy {
     /// olmayan satır büyük olasılıkla başka bir satırdır.
     static func damaged(_ text: String) -> Bool { damaged(text, strays: 0) }
 
+    /// Bulanık paket aramasının eşiği için iz (`Fuzzy.nearest`): küçük harfli sözcükteki aksan da iz sayılır. OCR İngilizce
+    /// sözcüğün harfini aksanlı okuyor ("issüés", "beliéte", "afléft"); #1816 bunları okunur yabancı sözcük sayınca bulanık
+    /// arama temiz satır eşiğine çıktı ve beta.126'da paketten gelen satırlar beta.127'de motora gitti. Okunurluk
+    /// (`damaged`, `readable`) değişmedi (Windows: PackFuzzy.SearchDamaged, Android: PackFuzzy.searchDamaged).
+    static func searchDamaged(_ text: String) -> Bool { damaged(text, strays: 0, foreignWords: false) }
+
     /// Bozuk sayılan (bekletilen) okuma yine de okunur bir cümle mi: konuşan adları dışında OCR izi yok, en çok bir tek
     /// harfli garip sözcük var ("Y 'know, officer"). Adlardaki ASCII dışı harf ("Andrés:") iz sayılmaz. Bekleyen okuma
     /// yerine başka satır gelince ya da bölge boşalınca atılmaz, çevrilir (#1735 g1335; Windows: PackFuzzy.Readable,
@@ -458,7 +464,7 @@ public enum PackFuzzy {
     /// Okumada işaretli Latin harfli (yabancı) sözcük var mı ("espérate", "Cabrön"; `looseAccents`).
     static func hasForeignWord(_ text: String) -> Bool { text.unicodeScalars.contains { looseAccents.contains($0) } }
 
-    private static func damaged(_ text: String, strays: Int) -> Bool {
+    private static func damaged(_ text: String, strays: Int, foreignWords: Bool = true) -> Bool {
         var stray = 0
         if text.unicodeScalars.contains(where: {
             $0.value > 127 && !typographic.contains($0) && !accents.contains($0) && !(strays > 0 && looseAccents.contains($0))
@@ -472,7 +478,7 @@ public enum PackFuzzy {
                 // Ad ("César") ya da küçük harfli yabancı sözcük ("espérate") iz değil; okunurlukta tek işaretli ad biçimli
                 // sözcük ("Cabrön") başıboş harf gibi sayılır.
                 let plain = core.filter { looseAccents.contains($0) }.allSatisfy { accents.contains($0) }
-                    && (nameAccent(core) || lowerAccent(core))
+                    && (nameAccent(core) || (foreignWords && lowerAccent(core)))
                 if !plain {
                     guard strays > 0, looseName(core) else { return true }
                     stray += 1
@@ -588,7 +594,7 @@ struct PackFuzzyIndex: Sendable {
         let scalars = PackFuzzy.folded(text)
         guard scalars.count >= PackFuzzy.minLength, !keys.isEmpty else { return nil }
         let length = min(scalars.count, 255)
-        let damaged = PackFuzzy.damaged(text)
+        let damaged = PackFuzzy.searchDamaged(text)
         let floor = PackFuzzy.required(length: length, damaged: damaged) - PackFuzzy.margin
         let need = floor + PackFuzzy.margin
         let hashes = PackFuzzy.trigramHashes(scalars)

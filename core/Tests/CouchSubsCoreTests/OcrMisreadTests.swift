@@ -24,6 +24,21 @@ final class OcrMisreadTests: XCTestCase {
         let accents: Accents
         struct Foreign: Decodable { let clean: [String]; let kept: [String]; let dropped: [String] }
         let foreign: Foreign
+        struct FuzzySearch: Decodable { let lines: [String] }
+        let fuzzySearch: FuzzySearch
+    }
+
+    /// Küçük harfli sözcükteki aksan okunurlukta iz değil (#1816) ama bulanık paket aramasında izdir: OCR'ın aksanlı okuduğu
+    /// İngilizce satır ("issüés") beta.126'daki gibi gevşek eşikle pakette bulunur (beta.127 gerilemesi).
+    func testAccentedMisreadsStayDamagedForPackSearch() throws {
+        let vectors = try vectors()
+        for line in vectors.fuzzySearch.lines {
+            XCTAssertFalse(PackFuzzy.damaged(line), line)
+            XCTAssertTrue(PackFuzzy.searchDamaged(line), line)
+        }
+        for line in vectors.foreign.clean { XCTAssertTrue(PackFuzzy.searchDamaged(line), line) }
+        for line in vectors.accents.clean { XCTAssertFalse(PackFuzzy.searchDamaged(line), line) }
+        for line in vectors.accents.damaged { XCTAssertTrue(PackFuzzy.searchDamaged(line), line) }
     }
 
     /// Küçük harfli İspanyolca sözcükteki aksan ("espérate") OCR izi değil; okunur İspanyolca karışık ya da kısa ünlemli

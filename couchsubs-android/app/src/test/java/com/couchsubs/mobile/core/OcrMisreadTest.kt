@@ -48,6 +48,22 @@ class OcrMisreadTest {
         for (i in 0 until damaged.length()) org.junit.Assert.assertTrue(damaged.getString(i), Rereads.looksMisread(damaged.getString(i)))
     }
 
+    /**
+     * Küçük harfli sözcükteki aksan okunurlukta iz değil (#1816) ama bulanık paket aramasında izdir: OCR'ın aksanlı okuduğu
+     * İngilizce satır ("issüés") beta.126'daki gibi gevşek eşikle pakette bulunur (beta.127 gerilemesi).
+     */
+    @Test fun accentedMisreadsStayDamagedForPackSearch() {
+        fun lines(section: String, name: String) =
+            root.getJSONObject(section).getJSONArray(name).let { array -> (0 until array.length()).map { array.getString(it) } }
+        for (line in lines("fuzzySearch", "lines")) {
+            org.junit.Assert.assertFalse(line, PackFuzzy.damaged(line))
+            org.junit.Assert.assertTrue(line, PackFuzzy.searchDamaged(line))
+        }
+        for (line in lines("foreign", "clean")) org.junit.Assert.assertTrue(line, PackFuzzy.searchDamaged(line))
+        for (line in lines("accents", "clean")) org.junit.Assert.assertFalse(line, PackFuzzy.searchDamaged(line))
+        for (line in lines("accents", "damaged")) org.junit.Assert.assertTrue(line, PackFuzzy.searchDamaged(line))
+    }
+
     @Test fun strayLookalikeLettersBecomeLatin() {
         for (vector in objects("latin")) {
             assertEquals(vector.getString("in"), vector.getString("out"), LatinLookalikes.fold(vector.getString("in")))

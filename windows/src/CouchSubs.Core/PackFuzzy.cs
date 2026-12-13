@@ -490,6 +490,13 @@ public static class PackFuzzy
     /// </summary>
     internal static bool Damaged(string text) => Damaged(text, strays: 0);
 
+    /// <summary>Bulanık paket aramasının eşiği için iz (<c>Fuzzy.Nearest</c>): küçük harfli sözcükteki aksan da iz sayılır.
+    /// OCR İngilizce sözcüğün harfini aksanlı okuyor ("issüés", "beliéte", "afléft"); #1816 bunları okunur yabancı sözcük
+    /// sayınca bulanık arama temiz satır eşiğine çıktı ve beta.126'da paketten gelen satırlar beta.127'de motora gitti.
+    /// Okunurluk (<see cref="Damaged(string)"/>, <see cref="Readable"/>) değişmedi (Mac: PackFuzzy.searchDamaged,
+    /// Android: PackFuzzy.searchDamaged).</summary>
+    internal static bool SearchDamaged(string text) => Damaged(text, strays: 0, foreignWords: false);
+
     /// <summary>
     /// Bozuk sayılan (bekletilen) okuma yine de okunur bir cümle mi: konuşan adları dışında OCR izi yok, en çok bir tek
     /// harfli garip sözcük var ("Y 'know, officer"). Adlardaki ASCII dışı harf ("Andrés:") iz sayılmaz. Bekleyen okuma
@@ -541,7 +548,7 @@ public static class PackFuzzy
     /// <summary>Okumada işaretli Latin harfli (yabancı) sözcük var mı ("espérate", "Cabrön"; <see cref="LooseAccents"/>).</summary>
     internal static bool HasForeignWord(string text) => text.EnumerateRunes().Any(IsLoose);
 
-    private static bool Damaged(string text, int strays)
+    private static bool Damaged(string text, int strays, bool foreignWords = true)
     {
         var stray = 0;
         foreach (var rune in text.EnumerateRunes())
@@ -557,7 +564,7 @@ public static class PackFuzzy
             {
                 // Ad ("César") ya da küçük harfli yabancı sözcük ("espérate") iz değil; okunurlukta tek işaretli ad biçimli
                 // sözcük ("Cabrön") başıboş harf gibi sayılır.
-                if (!(core.Where(IsLoose).All(IsAccent) && (NameAccent(core) || LowerAccent(core))))
+                if (!(core.Where(IsLoose).All(IsAccent) && (NameAccent(core) || (foreignWords && LowerAccent(core)))))
                 {
                     if (strays == 0 || !LooseName(core) || ++stray > strays) return true;
                 }
@@ -665,7 +672,7 @@ public sealed class PackFuzzyIndex
         var runes = PackFuzzy.Folded(text);
         if (runes.Count < PackFuzzy.MinLength || keys.Length == 0) return null;
         var length = Math.Min(runes.Count, 255);
-        var damaged = PackFuzzy.Damaged(text);
+        var damaged = PackFuzzy.SearchDamaged(text);
         var need = PackFuzzy.Required(length, damaged);
         var hashes = PackFuzzy.TrigramHashes(runes);
         // Sorgunun üç boydaki Bloom'u ve bit sayısı (64, 128, 256 bit).

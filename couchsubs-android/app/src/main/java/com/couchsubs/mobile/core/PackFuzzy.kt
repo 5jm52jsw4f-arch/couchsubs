@@ -505,6 +505,14 @@ object PackFuzzy {
     fun damaged(text: String): Boolean = damaged(text, strays = 0)
 
     /**
+     * Bulanık paket aramasının eşiği için iz (`Fuzzy.nearest`): küçük harfli sözcükteki aksan da iz sayılır. OCR İngilizce
+     * sözcüğün harfini aksanlı okuyor ("issüés", "beliéte", "afléft"); #1816 bunları okunur yabancı sözcük sayınca bulanık
+     * arama temiz satır eşiğine çıktı ve beta.126'da paketten gelen satırlar beta.127'de motora gitti. Okunurluk
+     * (`damaged`, `readable`) değişmedi (Mac: PackFuzzy.searchDamaged, Windows: PackFuzzy.SearchDamaged).
+     */
+    fun searchDamaged(text: String): Boolean = damaged(text, strays = 0, foreignWords = false)
+
+    /**
      * Bozuk sayılan (bekletilen) okuma yine de okunur bir cümle mi: konuşan adları dışında OCR izi yok, en çok bir tek
      * harfli garip sözcük var ("Y 'know, officer"). Adlardaki ASCII dışı harf ("Andrés:") iz sayılmaz. Bekleyen okuma
      * yerine başka satır gelince ya da bölge boşalınca atılmaz, çevrilir (#1735 g1335; Windows: PackFuzzy.Readable,
@@ -564,7 +572,7 @@ object PackFuzzy {
     /** Okumada işaretli Latin harfli (yabancı) sözcük var mı ("espérate", "Cabrön"; [LOOSE_ACCENTS]). */
     fun hasForeignWord(text: String): Boolean = text.codePoints().anyMatch { isLoose(it) }
 
-    private fun damaged(text: String, strays: Int): Boolean {
+    private fun damaged(text: String, strays: Int, foreignWords: Boolean = true): Boolean {
         var stray = 0
         if (text.codePoints().anyMatch {
                 it > 127 && (it > 0xffff || TYPOGRAPHIC.indexOf(it.toChar()) < 0) && !isAccent(it) && !(strays > 0 && isLoose(it))
@@ -579,7 +587,7 @@ object PackFuzzy {
             if (core.any { isLoose(it) }) {
                 // Ad ("César") ya da küçük harfli yabancı sözcük ("espérate") iz değil; okunurlukta tek işaretli ad biçimli
                 // sözcük ("Cabrön") başıboş harf gibi sayılır.
-                val plain = core.filter { isLoose(it) }.all { isAccent(it) } && (nameAccent(core) || lowerAccent(core))
+                val plain = core.filter { isLoose(it) }.all { isAccent(it) } && (nameAccent(core) || (foreignWords && lowerAccent(core)))
                 if (!plain && (strays == 0 || !looseName(core) || ++stray > strays)) return true
             }
             for (index in 1 until core.size - 1) {
@@ -674,7 +682,7 @@ class PackFuzzyIndex private constructor(
         val points = PackFuzzy.folded(text)
         if (points.size < PackFuzzy.MIN_LENGTH || keys.isEmpty()) return null
         val length = minOf(points.size, 255)
-        val damaged = PackFuzzy.damaged(text)
+        val damaged = PackFuzzy.searchDamaged(text)
         val need = PackFuzzy.required(length, damaged)
         val floor = need - PackFuzzy.MARGIN
         val hashes = PackFuzzy.trigramHashes(points)

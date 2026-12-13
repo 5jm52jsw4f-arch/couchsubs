@@ -145,6 +145,17 @@
     "kept": ["Okay, okay, one second, mi amor, espérate.", "Cabrön! What's your deal?", "Chase: Gimme a boop!", "Apex: Furrité!"],
     "dropped": ["Yasmåfii?", "Gét dovvn!", "Dre'Quan: Alight, a)ght,", "Gb tb f.he.", "IYie«t."]
   },
+  "fuzzySearch": {
+    "about": "beta.127 gerilemesi (#1816): OCR İngilizce sözcüğün harfini aksanlı okuyor; #1816 küçük harfli aksanlı sözcüğü okunur yabancı sözcük sayınca bulanık paket araması temiz satır eşiğine çıktı, beta.126'da paketten gelen bu satırlar motora gitti (gerçek GTA 6 günlükleri, gta-6 v19: 479 aksanlı satırdan 26'sı kayıp). lines: okunurlukta bozuk sayılmaz (damaged yanlış) ama bulanık arama için izdir (searchDamaged doğru); foreign.clean da bulanık aramada iz.",
+    "lines": [
+      "Locals: Lady, ypu got mental issüés.",
+      "Me have reason to beliéte you're carrying a conce",
+      "afléft after the bridge!",
+      "be a fücking funny boy.",
+      "wanna cqme 'to the stüdio?",
+      "cancelling üaxi."
+    ]
+  },
   "missionReplies": {
     "about": "#1735 g1118 (Windows beta.126, GTA 6): konuşmanın altına gelen kısa, cümle sonu imli yanıt görev yazısı sanılıp (StickyRows eklenen satır kuralı) okumadan çıkarılıyor, 3 sn dolmadan kalkınca hiç çevrilmiyordu. Her durumda dialogue 0. ms'de okunur, 1500. ms'de altına reply gelir: reply altyazıda kalmalı. objective (noktasız görev) yine çıkarılır.",
     "dialogue": "Now look, if I was to knock yo' ass out, I'm gonna be wrong, right?",

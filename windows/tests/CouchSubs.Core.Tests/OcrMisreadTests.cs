@@ -46,6 +46,24 @@ public class OcrMisreadTests
             Assert.False(PackFuzzy.Readable(line.GetString()!), line.GetString());
     }
 
+    /// <summary>Küçük harfli sözcükteki aksan okunurlukta iz değil (#1816) ama bulanık paket aramasında izdir: OCR'ın aksanlı
+    /// okuduğu İngilizce satır ("issüés") beta.126'daki gibi gevşek eşikle pakette bulunur (beta.127 gerilemesi).</summary>
+    [Fact]
+    public void AccentedMisreadsStayDamagedForPackSearch()
+    {
+        foreach (var line in Vectors("fuzzySearch").GetProperty("lines").EnumerateArray())
+        {
+            Assert.False(PackFuzzy.Damaged(line.GetString()!), line.GetString());
+            Assert.True(PackFuzzy.SearchDamaged(line.GetString()!), line.GetString());
+        }
+        foreach (var line in Vectors("foreign").GetProperty("clean").EnumerateArray())
+            Assert.True(PackFuzzy.SearchDamaged(line.GetString()!), line.GetString());
+        foreach (var line in Vectors("accents").GetProperty("clean").EnumerateArray())
+            Assert.False(PackFuzzy.SearchDamaged(line.GetString()!), line.GetString());
+        foreach (var line in Vectors("accents").GetProperty("damaged").EnumerateArray())
+            Assert.True(PackFuzzy.SearchDamaged(line.GetString()!), line.GetString());
+    }
+
     [Fact]
     public void StrayLookalikeLettersBecomeLatin()
     {
