@@ -59,6 +59,18 @@ public static partial class OcrLetters
     private static partial Regex DashedHey();
 
     /// <summary>
+    /// İspanyolca "señor" (#1782, Indiana Jones): yazı tanıma "ñ"yi "ö", "h", "fi", "fl", "ri" ya da "n" okuyor ("seöor",
+    /// "Sehor", "sefior"); çeviri motoru bozuk sözcüğü olduğu gibi taşıyordu ("seör"). İngilizcede bu biçimlerde sözcük yok;
+    /// "señora", "señorita", "señores" de. Ardından "Adi, señor" ("Adiós" sonundaki "ós" okunmamış; motor "Adi efendi"
+    /// çeviriyordu) "Adiós" olur. Mac ve Android aynı.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\p{L}'’])([Ss])e(?:ö|ő|ô|õ|ó|ò|h|fi|fl|ri|rl|ii|n)(?=or(?:a|ita|es|as)?(?![\p{L}]))")]
+    private static partial Regex Senor();
+
+    [GeneratedRegex(@"(?<![\p{L}'’])Adi(?:o|ö|ó)?s?(?=[,.!]? [Ss]eñor)")]
+    private static partial Regex Adios();
+
+    /// <summary>
     /// Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6):
     /// aynı replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. Yalnız
     /// ardından sayı gelemeyecek küçük harfli bir sözcükten ("that", "it", "you", "here"…) sonra ve satırda başka rakam
@@ -92,6 +104,11 @@ public static partial class OcrLetters
             text = SplitYo().Replace(text, "${1}Y");
         if (text.Contains("Pm ", StringComparison.Ordinal)) text = PmIm().Replace(text, m => m.Groups[1].Value + "I'm ");
         if (text.Contains("I-ley", StringComparison.Ordinal)) text = DashedHey().Replace(text, "Hey");
+        if (text.Contains("se", StringComparison.OrdinalIgnoreCase))
+        {
+            text = Senor().Replace(text, "${1}eñ");
+            if (text.Contains("Adi", StringComparison.Ordinal)) text = Adios().Replace(text, "Adiós");
+        }
         if ((text.EndsWith('0') || text.EndsWith('O')) && text.Count(char.IsDigit) <= 1)
             text = StrayQuestion().Replace(text, "$1$2?");
         if (text.Contains('\'') || text.Contains('’')) text = Exclamations(text);

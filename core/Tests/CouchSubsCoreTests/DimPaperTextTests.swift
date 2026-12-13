@@ -14,6 +14,8 @@ final class DimPaperTextTests: XCTestCase {
         struct Covered: Decodable { let file: String; let menu: Bool?; let card: Bool?; let boxes: [String: [Double]] }
         let subtitle: [Double]
         let covered: [Covered]
+        let heldMs: Int
+        let held: [String]
         let noCard: [String]
     }
 
@@ -21,13 +23,13 @@ final class DimPaperTextTests: XCTestCase {
         try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: FrameReplayTests.directory.appendingPathComponent("ocr/dim-paper-text.json")))
     }
 
-    private func detect(_ file: String, subtitle: [Double]) throws -> ScreenTextDetector {
+    private func detect(_ file: String, subtitle: [Double], samples: Int = 12) throws -> ScreenTextDetector {
         let url = FrameReplayTests.directory.appendingPathComponent(file)
         let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
         let detector = ScreenTextDetector()
         let region = CropRegion(top: subtitle[1], bottom: subtitle[3], left: subtitle[0], right: subtitle[2])
-        for step in 0..<12 { detector.sample(image, now: 1_000 + step * ScreenTextDetector.sampleIntervalMs, excluded: [region]) }
+        for step in 0..<samples { detector.sample(image, now: 1_000 + step * ScreenTextDetector.sampleIntervalMs, excluded: [region]) }
         return detector
     }
 
@@ -46,6 +48,26 @@ final class DimPaperTextTests: XCTestCase {
                 XCTAssertTrue(inside, "\(frame.file): \"\(text)\" hiçbir alanda değil: "
                     + areas.map { String(format: "[%.3f %.3f %.3f %.3f]", $0.region.left, $0.region.top, $0.region.right, $0.region.bottom) }
                         .joined(separator: " "))
+            }
+        }
+    }
+
+    /// #1774 g1035 (beta.127): kart okunurken hiçbir şey değişmiyor; menü `menuLifeMs` sonunda bitip kartın yazısı
+    /// alandan çıkıyordu. Kart göründükçe menü ve kartın alanları sürer.
+    func testPaperCardKeepsMenuWhileShown() throws {
+        let fixture = try fixture()
+        XCTAssertGreaterThan(fixture.heldMs, ScreenTextDetector.menuLifeMs)
+        for file in fixture.held {
+            let frame = try XCTUnwrap(fixture.covered.first { $0.file == file })
+            let detector = try detect(file, subtitle: fixture.subtitle, samples: fixture.heldMs / ScreenTextDetector.sampleIntervalMs)
+            XCTAssertTrue(detector.inMenu, "\(file): menü sürmeli")
+            let areas = detector.areas
+            for (text, b) in frame.boxes {
+                let inside = areas.contains { a in
+                    a.region.left <= b[0] + 0.005 && a.region.top <= b[1] + 0.005
+                        && a.region.right >= b[2] - 0.005 && a.region.bottom >= b[3] - 0.005
+                }
+                XCTAssertTrue(inside, "\(file): \"\(text)\" \(fixture.heldMs) ms sonra hiçbir alanda değil")
             }
         }
     }

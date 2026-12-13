@@ -83,6 +83,11 @@ public static class UiCommands
         // Haritanın sekme ve bölüm başlıkları (#1365 beta.105): motordan "Stick Ups" → "Soygunları mı?", çete adı
         // "Kingfishers" → "Yalıçapkınları!" dönüyordu. Çete adı olduğu gibi kalır.
         ["ROBBERIES"] = "Soygunlar", ["STICK UPS"] = "Silahlı soygunlar", ["TARGETS"] = "Hedefler", ["ACTIVITIES"] = "Etkinlikler", ["EXPLORATION"] = "Keşif", ["KINGFISHERS"] = "Kingfishers",
+        // Duraklatma menüsü (#1782, Indiana Jones): "RESUME GAME" sözcük sözcük "SÜRDÜR OYUN" çevriliyor (TranslateTabs),
+        // "QUIT GAME" ve "RESTART CHECKPOINT" motora gidiyordu. Bütün etiket olarak sabit karşılıklar.
+        ["RESUME GAME"] = "Oyunu sürdür", ["QUIT GAME"] = "Oyundan çık", ["RESTART CHECKPOINT"] = "Kontrol noktasından yeniden başla",
+        ["GAME MANUAL"] = "Oyun kılavuzu", ["NEW GAME"] = "Yeni oyun", ["LOAD GAME"] = "Oyun yükle", ["SAVE GAME"] = "Oyunu kaydet",
+        ["MAIN MENU"] = "Ana menü", ["QUIT TO MAIN MENU"] = "Ana menüye dön",
     };
 
     /// <summary>
@@ -176,8 +181,9 @@ public static class UiCommands
         var key = LatinLookalikes.Latin(words).ToUpperInvariant();
         if (!Commands.TryGetValue(key, out var turkish) && !Labels.TryGetValue(key, out turkish))
         {
-            if (NearKey(key) is not { } near) return null;
-            turkish = Commands.TryGetValue(near, out var command) ? command : Labels[near];
+            if (NearKey(key) is { } near) turkish = Commands.TryGetValue(near, out var command) ? command : Labels[near];
+            else if (SplitU(key) is { } split && (Commands.TryGetValue(split, out turkish) || Labels.TryGetValue(split, out turkish))) { }
+            else return null;
         }
         var letters = words.Where(char.IsLetter).ToList();
         if (letters.All(char.IsUpper)) return TurkishUpper(turkish);
@@ -189,6 +195,17 @@ public static class UiCommands
             return string.Join(' ', turkish.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Select(word => TurkishUpper(word[..1]) + word[1..]));
         return turkish;
+    }
+
+    /// <summary>
+    /// Büyük harfli yazıda "U" iki dikme okunur ("QUIT" → "QLIIT", "QI.IIT", "QI-IIT", "QL.IIT"; #1782 Indiana Jones
+    /// duraklatma menüsü): iki büyük harfin arasındaki "LI", "II", "L.I", "I.I", "I-I" "U" olur. Yalnız sözlükte tam
+    /// karşılığı olursa kullanılır (TranslateLabel). Değişen bir şey yoksa null (Mac/Android aynı).
+    /// </summary>
+    internal static string? SplitU(string key)
+    {
+        var fixedKey = System.Text.RegularExpressions.Regex.Replace(key, @"(?<=\p{Lu})[IL][.\-]?I(?=\p{Lu})", "U");
+        return fixedKey == key ? null : fixedKey;
     }
 
     /// <summary>

@@ -33,6 +33,15 @@
     { "read": "..Now I must bid farewell..", "requested": "...Now I must bid farewell..." }
   ],
   "letters": [
+    { "in": "Satipo: The temple is up there, seöor,", "out": "Satipo: The temple is up there, señor," },
+    { "in": "Satipo: Sehor, the Hovitos could be watching us.", "out": "Satipo: Señor, the Hovitos could be watching us." },
+    { "in": "Satipo: You first, sehor.", "out": "Satipo: You first, señor." },
+    { "in": "Have you gone crazy, sefior?", "out": "Have you gone crazy, señor?" },
+    { "in": "Thank you, seriorita.", "out": "Thank you, señorita." },
+    { "in": "Satipo: Adi, seöor.", "out": "Satipo: Adiós, señor." },
+    { "in": "Indy: Adios, Sotipo.", "out": "Indy: Adios, Sotipo." },
+    { "in": "Gracias, señora.", "out": "Gracias, señora." },
+    { "in": "The sensor is broken, senior officer.", "out": "The sensor is broken, senior officer." },
     { "in": "Freddie: Y o... listen up.", "out": "Freddie: Yo... listen up." },
     { "in": "Lucia: Y is the letter.", "out": "Lucia: Y is the letter." },
     { "in": "..Now I must bid farewell..", "out": "...Now I must bid farewell..." },

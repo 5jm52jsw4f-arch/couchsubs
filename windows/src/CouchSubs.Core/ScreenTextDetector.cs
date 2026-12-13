@@ -817,6 +817,10 @@ public sealed class ScreenTextDetector
         }
         // Kâğıt kartı (#1774) tek başına menü kanıtıdır (eğitim kartı: arka plan kararır, kart ortada).
         if ((components.Count < MenuComponents && !card) || quietShare < MenuQuietShare) return false;
+        // Kâğıt kartı yerinde (#1774 g1035, Lies of P "Use Belt"): oyuncu kartı okurken hiçbir şey değişmiyor, menü
+        // MenuLifeMs (5 sn) dolunca bitiyor, kâğıt karoları aday olmaktan çıkıp kartın yazısı çevrilmiyordu (yalnız resmi
+        // alan kalıyordu, "yazı okunmadı"). Kart göründükçe menü sürer (harita düzeni gibi). Mac/iPhone ve Android aynı.
+        if (menu && card) return true;
         if (menu && components.Any(item => item.Tiles.Count(menuAnchors.Contains) >= KeepOverlap * item.Tiles.Count))
         {
             // Menüde bir şey değişmeden (gezinme, seçim) MenuLifeMs geçti: menü sayılmaz, altyazı yeniden gösterilir. Aynı

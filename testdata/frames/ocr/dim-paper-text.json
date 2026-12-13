@@ -1,5 +1,5 @@
 {
-  "about": "#1774 (Lies of P, Windows beta.126): siyah düz panelde soluk gri ince serif yazı (silah özellikleri, eşya açıklaması, tuş çubuğu) ve orta tonlu kâğıt üstünde koyu yazılı eğitim kartı otomatik ekran yazısında hiç alan olmuyordu. Kareler PS5'in kendi ekran görüntüleri (testdata/frames/lop-1774-*.jpg). Bulucu kareyi 100 ms arayla 12 kez örnekler (altyazı alanı `subtitle` menü dışında dışlanır); `covered` kutularının her biri bir otomatik alanın içinde kalmalı, `menu` verilmişse menü durumu o olmalı. `card`: kâğıt kartı bulunmalı. `noCard` karelerinde (dünyadaki kâğıt ilan, karanlık sahne, HUD) kâğıt kartı bulunmamalı. Kutular kareye oranla [sol, üst, sağ, alt]. Mac/iPhone (DimPaperTextTests.swift), Windows (DimPaperTextTests.cs) ve Android (DimPaperTextTest.kt) aynı dosyayı okur.",
+  "about": "#1774 (Lies of P, Windows beta.126): siyah düz panelde soluk gri ince serif yazı (silah özellikleri, eşya açıklaması, tuş çubuğu) ve orta tonlu kâğıt üstünde koyu yazılı eğitim kartı otomatik ekran yazısında hiç alan olmuyordu. Kareler PS5'in kendi ekran görüntüleri (testdata/frames/lop-1774-*.jpg). Bulucu kareyi 100 ms arayla 12 kez örnekler (altyazı alanı `subtitle` menü dışında dışlanır); `covered` kutularının her biri bir otomatik alanın içinde kalmalı, `menu` verilmişse menü durumu o olmalı. `card`: kâğıt kartı bulunmalı. `noCard` karelerinde (dünyadaki kâğıt ilan, karanlık sahne, HUD) kâğıt kartı bulunmamalı. Kutular kareye oranla [sol, üst, sağ, alt]. Mac/iPhone (DimPaperTextTests.swift), Windows (DimPaperTextTests.cs) ve Android (DimPaperTextTest.kt) aynı dosyayı okur. `held` (#1774 g1035, beta.127: oyuncu kartı okurken hiçbir şey değişmiyor, menü 5 sn sonra bitip kartın yazısı çevrilmiyordu): bu karelerde bulucu `heldMs` boyunca örneklenir; menü sürmeli ve aynı karenin `covered` kutuları hâlâ bir alanın içinde olmalı.",
   "subtitle": [0.14, 0.62, 0.86, 0.97],
   "covered": [
     {
@@ -28,7 +28,27 @@
         "You can block enemy attacks by guarding.": [0.222, 0.383, 0.489, 0.528],
         "Guard Regain accumulates, but gradually decreases over time.": [0.225, 0.563, 0.486, 0.610]
       }
+    },
+    {
+      "file": "lop-1774-kemer.jpg",
+      "menu": true,
+      "card": true,
+      "boxes": {
+        "Select upper belt / Press and hold to select the first slot": [0.225, 0.383, 0.483, 0.434],
+        "Equip items and gestures on the belt to use them.": [0.225, 0.561, 0.475, 0.611]
+      }
+    },
+    {
+      "file": "lop-1774-ek-canta.jpg",
+      "menu": true,
+      "card": true,
+      "boxes": {
+        "Hold down to activate the extra bag": [0.244, 0.425, 0.434, 0.452],
+        "Equip items and gestures on the extra bag to use them.": [0.225, 0.514, 0.470, 0.570]
+      }
     }
   ],
-  "noCard": ["sentetik-1124-kagit-ilan.jpg", "elden-n1-hud.jpg", "rdr2-04-gorev.jpg", "gta6-19-gece.jpg", "gta6-20-gorev.jpg", "gta6-05-tabela.jpg"]
+  "heldMs": 10000,
+  "held": ["lop-1774-kemer.jpg", "lop-1774-ek-canta.jpg", "lop-1774-guard.jpg"],
+  "noCard": ["sentetik-1124-kagit-ilan.jpg", "lop-1774-yukleme.jpg", "elden-n1-hud.jpg", "rdr2-04-gorev.jpg", "gta6-19-gece.jpg", "gta6-20-gorev.jpg", "gta6-05-tabela.jpg"]
 }

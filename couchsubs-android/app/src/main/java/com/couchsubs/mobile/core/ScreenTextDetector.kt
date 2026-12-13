@@ -664,7 +664,10 @@ class ScreenTextDetector(private val clock: () -> Long = monotonicClock) {
         var expired = false
         // Harita düzeni yerinde: oyuncu haritaya hareketsiz baksa da menü sürer ([MENU_LIFE_MS] dolmaz); süresi dolunca
         // liste, görev kartı ve tuş çubuğu menü dışı alanlara bölünüyordu (#1365).
-        if (menu && wasMenu && mapPanelNow == null) {
+        // Kâğıt kartı yerinde (#1774 g1035, Lies of P "Use Belt"): oyuncu kartı okurken hiçbir şey değişmiyor, menü
+        // MENU_LIFE_MS (5 sn) dolunca bitiyor, kartın yazısı çevrilmiyordu. Kart göründükçe menü sürer (Mac/iPhone,
+        // Windows ile aynı).
+        if (menu && wasMenu && mapPanelNow == null && cards.isEmpty()) {
             // Menünün geçmiş listesi altyazı alanında okunuyor ([noteList]): menü yerinde, süresi dolmaz.
             val listed = listAt?.takeIf { now - it <= LIST_MS } ?: 0L
             val activity = maxOf(menuEnteredAt, menuAnchors.maxOfOrNull { tiles[it].stableSince } ?: menuEnteredAt, listed)

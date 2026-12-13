@@ -1,5 +1,5 @@
 {
-  "about": "Arayüz sözlüğü (UiCommands). Mac UiCommandsTests.swift, Windows UiCommandsTests.cs ve Android UiCommandsTest.kt aynı dosyayı okur. 'translate': tuş çubuğu; yalnız BÜYÜK HARFLİ komutlar, sözlükteki biçimiyle ('Hedef belirle'), simgeler ('￼') yerinde. 'translateLabel': menü etiketi; komutlar ve etiketler, biçim Türkçe kurallarıyla korunur (i → İ, ı → I). 'translateLabelLoosely': etiket, yazı tanımanın kattığı en çok iki harflik kırıntıyla; kırıntı tuş adıysa düzgün adıyla kalır, değilse atılır (#1809). null: sözlükte yok. 'withoutCommandGlyph': kendi ek alanda sondaki tuş simgesi harfi yalnız kalanı tuş çubuğu komutuysa atılır (#1606). 'translateCommand': kendi ek alanda tuş çubuğu, harf büyüklüğünden bağımsız; başta/sonda simgeden okunmuş tek karakter atılır, tuş adı düzgün adıyla kalır, cümle sonu imiyle biten parça sözlüğe bakılmaz (#1606); bir harfi yanlış okunmuş komut (en az beş harf, tek sözcükse yedi; tek aday) bulunur (#1809). 'buttonName': tuş adı, R1/L1/R2/L2'nin yanlış okunuşları da ('Ri', 'R|', 'Rz'; #1809). 'turkishUpper': Türkçe büyük harf, tuş adı düzgün adıyla ('Ri' → 'R1', 'Rİ' değil). 'isMapScreen': okunan paragraflar (satır başına bir paragraf) GTA 6 haritasının yazısı mı (#1385): haritanın tuş çubuğu komutu ya da iki bölüm başlığı.",
+  "about": "Arayüz sözlüğü (UiCommands). Mac UiCommandsTests.swift, Windows UiCommandsTests.cs ve Android UiCommandsTest.kt aynı dosyayı okur. 'translate': tuş çubuğu; yalnız BÜYÜK HARFLİ komutlar, sözlükteki biçimiyle ('Hedef belirle'), simgeler ('￼') yerinde. 'translateLabel': menü etiketi; komutlar ve etiketler, biçim Türkçe kurallarıyla korunur (i → İ, ı → I); büyük harfli yazıda iki dikme okunan 'U' ('QLIIT', 'QI.IIT') yalnız sözlükte tam karşılığı varsa düzelir (#1782). 'translateLabelLoosely': etiket, yazı tanımanın kattığı en çok iki harflik kırıntıyla; kırıntı tuş adıysa düzgün adıyla kalır, değilse atılır (#1809). null: sözlükte yok. 'withoutCommandGlyph': kendi ek alanda sondaki tuş simgesi harfi yalnız kalanı tuş çubuğu komutuysa atılır (#1606). 'translateCommand': kendi ek alanda tuş çubuğu, harf büyüklüğünden bağımsız; başta/sonda simgeden okunmuş tek karakter atılır, tuş adı düzgün adıyla kalır, cümle sonu imiyle biten parça sözlüğe bakılmaz (#1606); bir harfi yanlış okunmuş komut (en az beş harf, tek sözcükse yedi; tek aday) bulunur (#1809). 'buttonName': tuş adı, R1/L1/R2/L2'nin yanlış okunuşları da ('Ri', 'R|', 'Rz'; #1809). 'turkishUpper': Türkçe büyük harf, tuş adı düzgün adıyla ('Ri' → 'R1', 'Rİ' değil). 'isMapScreen': okunan paragraflar (satır başına bir paragraf) GTA 6 haritasının yazısı mı (#1385): haritanın tuş çubuğu komutu ya da iki bölüm başlığı.",
   "translate": [
     { "text": "SET DESTINATION ￼ EXIT ￼", "expected": "Hedef belirle ￼ Çık ￼" },
     { "text": "OPEN ￼", "expected": "Aç ￼" },
@@ -20,6 +20,18 @@
     { "text": "LAUNCH ROCKETS ￼ EXIT", "expected": null }
   ],
   "translateLabel": [
+    { "text": "RESUME GAME", "expected": "OYUNU SÜRDÜR" },
+    { "text": "Resume Game", "expected": "Oyunu Sürdür" },
+    { "text": "QUIT GAME", "expected": "OYUNDAN ÇIK" },
+    { "text": "QLIIT GAME", "expected": "OYUNDAN ÇIK" },
+    { "text": "QI.IIT GAME", "expected": "OYUNDAN ÇIK" },
+    { "text": "QI-IIT GAME", "expected": "OYUNDAN ÇIK" },
+    { "text": "QL.IIT GAME", "expected": "OYUNDAN ÇIK" },
+    { "text": "QLIIT", "expected": "ÇIK" },
+    { "text": "RESTART CHECKPOINT", "expected": "KONTROL NOKTASINDAN YENİDEN BAŞLA" },
+    { "text": "GAME MANUAL", "expected": "OYUN KILAVUZU" },
+    { "text": "CLIMB", "expected": "TIRMAN" },
+    { "text": "QLIIX GAME", "expected": null },
     { "text": "Stick Ups", "expected": "Silahlı Soygunlar" },
     { "text": "ROBBERIES", "expected": "SOYGUNLAR" },
     { "text": "TARGETS", "expected": "HEDEFLER" },

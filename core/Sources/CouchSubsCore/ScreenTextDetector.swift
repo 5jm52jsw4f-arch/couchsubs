@@ -718,6 +718,10 @@ public final class ScreenTextDetector: @unchecked Sendable {
             return true
         }
         guard components.count >= Self.menuComponents || card, quietShare >= Self.menuQuietShare else { return false }
+        // Kâğıt kartı yerinde (#1774 g1035, Lies of P "Use Belt"): oyuncu kartı okurken hiçbir şey değişmiyor, menü
+        // `menuLifeMs` (5 sn) dolunca bitiyor, kâğıt karoları aday olmaktan çıkıp kartın yazısı çevrilmiyordu (yalnız
+        // resmi alan kalıyordu, "yazı okunmadı"). Kart göründükçe menü sürer (harita düzeni gibi). Windows ve Android aynı.
+        if menu, card { return true }
         if menu, components.contains(where: { component in
             Double(component.tiles.filter(menuAnchors.contains).count) >= Self.keepOverlap * Double(component.tiles.count)
         }) {

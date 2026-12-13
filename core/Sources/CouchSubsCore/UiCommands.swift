@@ -191,6 +191,11 @@ enum UiCommands {
         // Haritanın sekme ve bölüm başlıkları (#1365 beta.105): motordan "Stick Ups" → "Soygunları mı?", çete adı
         // "Kingfishers" → "Yalıçapkınları!" dönüyordu. Çete adı olduğu gibi kalır.
         "ROBBERIES": "Soygunlar", "STICK UPS": "Silahlı soygunlar", "TARGETS": "Hedefler", "ACTIVITIES": "Etkinlikler", "EXPLORATION": "Keşif", "KINGFISHERS": "Kingfishers",
+        // Duraklatma menüsü (#1782, Indiana Jones): "RESUME GAME" sözcük sözcük "SÜRDÜR OYUN" çevriliyor (`translateTabs`),
+        // "QUIT GAME" ve "RESTART CHECKPOINT" motora gidiyordu. Bütün etiket olarak sabit karşılıklar.
+        "RESUME GAME": "Oyunu sürdür", "QUIT GAME": "Oyundan çık", "RESTART CHECKPOINT": "Kontrol noktasından yeniden başla",
+        "GAME MANUAL": "Oyun kılavuzu", "NEW GAME": "Yeni oyun", "LOAD GAME": "Oyun yükle", "SAVE GAME": "Oyunu kaydet",
+        "MAIN MENU": "Ana menü", "QUIT TO MAIN MENU": "Ana menüye dön",
     ]
 
     /// Görev başlığı: emir fiili ve ardında özel ad ("Hit Kingpin Bowling", "Meet Bret"). Motor özel adı görüp başlığı
@@ -329,7 +334,8 @@ enum UiCommands {
             .trimmingCharacters(in: .whitespaces)
         guard words.contains(where: \.isLetter) else { return nil }
         let key = LatinLookalikes.latin(words).uppercased(with: Locale(identifier: "en_US_POSIX"))
-        guard let turkish = commands[key] ?? labels[key] ?? commands[nearKey(key) ?? ""] ?? labels[nearKey(key) ?? ""] else { return nil }
+        guard let turkish = commands[key] ?? labels[key] ?? commands[nearKey(key) ?? ""] ?? labels[nearKey(key) ?? ""]
+            ?? splitU(key).flatMap({ commands[$0] ?? labels[$0] }) else { return nil }
         let letters = words.filter(\.isLetter)
         let turkishLocale = Locale(identifier: "tr_TR")
         if letters.allSatisfy(\.isUppercase) { return turkish.uppercased(with: turkishLocale) }
@@ -342,6 +348,14 @@ enum UiCommands {
             }.joined(separator: " ")
         }
         return turkish
+    }
+
+    /// Büyük harfli yazıda "U" iki dikme okunur ("QUIT" → "QLIIT", "QI.IIT", "QI-IIT", "QL.IIT"; #1782 Indiana Jones
+    /// duraklatma menüsü): iki büyük harfin arasındaki "LI", "II", "L.I", "I.I", "I-I" "U" olur. Yalnız sözlükte tam
+    /// karşılığı olursa kullanılır (`translateLabel`). Değişen bir şey yoksa nil (Windows/Android aynı).
+    static func splitU(_ key: String) -> String? {
+        let fixed = key.replacingOccurrences(of: #"(?<=\p{Lu})[IL][.\-]?I(?=\p{Lu})"#, with: "U", options: .regularExpression)
+        return fixed == key ? nil : fixed
     }
 
     /// Yazı tanımanın tek harfini yanlış okuduğu etiket ("SET DESTINATlON", "SETTINQS"): en az yedi harflik anahtarlardan

@@ -39,13 +39,13 @@ class DimPaperTextTest {
 
     private fun values(array: JSONArray) = DoubleArray(array.length()) { array.getDouble(it) }
 
-    private fun detect(file: String): Pair<ScreenTextDetector, List<ExtraArea>> {
+    private fun detect(file: String, samples: Int = 12): Pair<ScreenTextDetector, List<ExtraArea>> {
         val luma = load(File(directory, file))
         val s = values(fixture.getJSONArray("subtitle"))
         val subtitle = CropRegion(s[1], s[3], s[0], s[2])
         val detector = ScreenTextDetector { 0L }
         var areas = emptyList<ExtraArea>()
-        for (step in 0 until 12) {
+        for (step in 0 until samples) {
             areas = detector.update(detector.sample(luma.width, luma.height) { x, y -> luma.values[y * luma.width + x] },
                 emptyList(), 1_000L + step * ScreenTextDetector.SAMPLE_GAP_MS, subtitle)
         }
@@ -71,6 +71,34 @@ class DimPaperTextTest {
                 }
                 if (!inside) failures.add("$file: \"$text\" hiçbir alanda değil: " +
                     areas.joinToString(" ") { "[%.3f %.3f %.3f %.3f]".format(it.region.left, it.region.top, it.region.right, it.region.bottom) })
+            }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /**
+     * #1774 g1035 (beta.127): kart okunurken hiçbir şey değişmiyor; menü MENU_LIFE_MS sonunda bitip kartın yazısı alandan
+     * çıkıyordu. Kart göründükçe menü ve kartın alanları sürer.
+     */
+    @Test
+    fun paperCardKeepsMenuWhileShown() {
+        val heldMs = fixture.getInt("heldMs")
+        assertTrue(heldMs > ScreenTextDetector.MENU_LIFE_MS)
+        val covered = fixture.getJSONArray("covered")
+        val held = fixture.getJSONArray("held")
+        val failures = mutableListOf<String>()
+        for (h in 0 until held.length()) {
+            val file = held.getString(h)
+            val frame = (0 until covered.length()).map { covered.getJSONObject(it) }.single { it.getString("file") == file }
+            val (detector, areas) = detect(file, (heldMs / ScreenTextDetector.SAMPLE_GAP_MS).toInt())
+            if (!detector.menu) failures.add("$file: menü sürmeli")
+            val boxes = frame.getJSONObject("boxes")
+            for (text in boxes.keys()) {
+                val b = values(boxes.getJSONArray(text))
+                if (areas.none { a ->
+                        a.region.left <= b[0] + 0.005 && a.region.top <= b[1] + 0.005 &&
+                            a.region.right >= b[2] - 0.005 && a.region.bottom >= b[3] - 0.005
+                    }) failures.add("$file: \"$text\" $heldMs ms sonra hiçbir alanda değil")
             }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())

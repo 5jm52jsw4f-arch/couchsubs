@@ -40,6 +40,14 @@ object OcrLetters {
     private val pmIm = Regex("""(^(?:\p{Lu}\p{Ll}+: )?|[.!?] )Pm (?=\p{L})""")
     /** "Hey" "I-ley" okunur (H'nin iki dikmesi "I-l"; #1735 g1033). */
     private val dashedHey = Regex("""(?<![\p{L}'’])I-ley(?!\p{L})""")
+    /**
+     * İspanyolca "señor" (#1782, Indiana Jones): yazı tanıma "ñ"yi "ö", "h", "fi", "fl", "ri" ya da "n" okuyor ("seöor",
+     * "Sehor", "sefior"); çeviri motoru bozuk sözcüğü olduğu gibi taşıyordu ("seör"). İngilizcede bu biçimlerde sözcük yok;
+     * "señora", "señorita", "señores" de. Ardından "Adi, señor" ("Adiós" sonundaki "ós" okunmamış; motor "Adi efendi"
+     * çeviriyordu) "Adiós" olur. Windows ve Mac aynı.
+     */
+    private val senor = Regex("""(?<![\p{L}'’])([Ss])e(?:ö|ő|ô|õ|ó|ò|h|fi|fl|ri|rl|ii|n)(?=or(?:a|ita|es|as)?(?![\p{L}]))""")
+    private val adios = Regex("""(?<![\p{L}'’])Adi(?:o|ö|ó)?s?(?=[,.!]? [Ss]eñor)""")
 
     /**
      * Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6): aynı
@@ -67,6 +75,10 @@ object OcrLetters {
         if (text.startsWith("Y ") || text.contains(": Y ")) text = splitYo.replace(text, "\$1Y")
         if ("Pm " in text) text = pmIm.replace(text) { m -> m.groupValues[1] + "I'm " }
         if ("I-ley" in text) text = dashedHey.replace(text, "Hey")
+        if (text.contains("se", ignoreCase = true)) {
+            text = senor.replace(text, "\$1eñ")
+            if ("Adi" in text) text = adios.replace(text, "Adiós")
+        }
         if ((text.endsWith('0') || text.endsWith('O')) && text.count { it.isDigit() } <= 1) text = strayQuestion.replace(text, "\$1?")
         if ('\'' in text || '’' in text) text = exclamations(text)
         if (';' in text) text = semicolonName.replace(text) { m ->

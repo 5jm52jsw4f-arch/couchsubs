@@ -85,6 +85,11 @@ object UiCommands {
         // Haritanın sekme ve bölüm başlıkları (#1365 beta.105): motordan "Stick Ups" → "Soygunları mı?", çete adı
         // "Kingfishers" → "Yalıçapkınları!" dönüyordu. Çete adı olduğu gibi kalır.
         "ROBBERIES" to "Soygunlar", "STICK UPS" to "Silahlı soygunlar", "TARGETS" to "Hedefler", "ACTIVITIES" to "Etkinlikler", "EXPLORATION" to "Keşif", "KINGFISHERS" to "Kingfishers",
+        // Duraklatma menüsü (#1782, Indiana Jones): "RESUME GAME" sözcük sözcük "SÜRDÜR OYUN" çevriliyor (translateTabs),
+        // "QUIT GAME" ve "RESTART CHECKPOINT" motora gidiyordu. Bütün etiket olarak sabit karşılıklar.
+        "RESUME GAME" to "Oyunu sürdür", "QUIT GAME" to "Oyundan çık", "RESTART CHECKPOINT" to "Kontrol noktasından yeniden başla",
+        "GAME MANUAL" to "Oyun kılavuzu", "NEW GAME" to "Yeni oyun", "LOAD GAME" to "Oyun yükle", "SAVE GAME" to "Oyunu kaydet",
+        "MAIN MENU" to "Ana menü", "QUIT TO MAIN MENU" to "Ana menüye dön",
     )
 
     /**
@@ -244,7 +249,8 @@ object UiCommands {
         if (words.none { it.isLetter() }) return null
         val key = LatinLookalikes.latin(words).uppercase(Locale.ROOT)
         val near = nearKey(key) ?: ""
-        val turkishText = commands[key] ?: labels[key] ?: commands[near] ?: labels[near] ?: return null
+        val split = splitU(key) ?: ""
+        val turkishText = commands[key] ?: labels[key] ?: commands[near] ?: labels[near] ?: commands[split] ?: labels[split] ?: return null
         val letters = words.filter { it.isLetter() }
         if (letters.all { it.isUpperCase() }) return turkishText.uppercase(turkish)
         if (letters.all { it.isLowerCase() }) return turkishText.lowercase(turkish)
@@ -259,6 +265,18 @@ object UiCommands {
         }
         return turkishText
     }
+
+    /**
+     * Büyük harfli yazıda "U" iki dikme okunur ("QUIT" → "QLIIT", "QI.IIT", "QI-IIT", "QL.IIT"; #1782 Indiana Jones
+     * duraklatma menüsü): iki büyük harfin arasındaki "LI", "II", "L.I", "I.I", "I-I" "U" olur. Yalnız sözlükte tam
+     * karşılığı olursa kullanılır ([translateLabel]). Değişen bir şey yoksa null (Mac ve Windows aynı).
+     */
+    internal fun splitU(key: String): String? {
+        val fixed = splitUPattern.replace(key, "U")
+        return if (fixed == key) null else fixed
+    }
+
+    private val splitUPattern = Regex("""(?<=\p{Lu})[IL][.\-]?I(?=\p{Lu})""")
 
     /**
      * Yazı tanımanın tek harfini yanlış okuduğu etiket ("SET DESTINATlON", "SETTINQS"): en az yedi harflik anahtarlardan

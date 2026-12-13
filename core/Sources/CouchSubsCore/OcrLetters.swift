@@ -34,6 +34,12 @@ public enum OcrLetters {
     private static let pmIm = try! NSRegularExpression(pattern: #"(^(?:\p{Lu}\p{Ll}+: )?|[.!?] )Pm (?=\p{L})"#)
     /// "Hey" "I-ley" okunur (H'nin iki dikmesi "I-l"; #1735 g1033).
     private static let dashedHey = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])I-ley(?!\p{L})"#)
+    /// İspanyolca "señor" (#1782, Indiana Jones): yazı tanıma "ñ"yi "ö", "h", "fi", "fl", "ri" ya da "n" okuyor ("seöor",
+    /// "Sehor", "sefior"); çeviri motoru bozuk sözcüğü olduğu gibi taşıyordu ("seör"). İngilizcede bu biçimlerde sözcük yok;
+    /// "señora", "señorita", "señores" de. Ardından "Adi, señor" ("Adiós" sonundaki "ós" okunmamış; motor "Adi efendi"
+    /// çeviriyordu) "Adiós" olur. Windows ve Android aynı.
+    private static let senor = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])([Ss])e(?:ö|ő|ô|õ|ó|ò|h|fi|fl|ri|rl|ii|n)(?=or(?:a|ita|es|as)?(?![\p{L}]))"#)
+    private static let adios = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])Adi(?:o|ö|ó)?s?(?=[,.!]? [Ss]eñor)"#)
     /// Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6): aynı
     /// replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. Yalnız ardından
     /// sayı gelemeyecek küçük harfli bir sözcükten ("that", "it", "you", "here"…) sonra ve satırda başka rakam yoksa "?" olur;
@@ -55,6 +61,10 @@ public enum OcrLetters {
         if text.hasPrefix("Y ") || text.contains(": Y ") { text = replace(splitYo, in: text) { name in name + "Y" } }
         if text.contains("Pm ") { text = replace(pmIm, in: text) { head in head + "I'm " } }
         if text.contains("I-ley") { text = replace(dashedHey, in: text) { _ in "Hey" } }
+        if text.range(of: "se", options: .caseInsensitive) != nil {
+            text = replace(senor, in: text) { head in head + "eñ" }
+            if text.contains("Adi") { text = replace(adios, in: text) { _ in "Adiós" } }
+        }
         if text.hasSuffix("0") || text.hasSuffix("O"), text.filter(\.isNumber).count <= 1 {
             text = replace(strayQuestion, in: text) { word in word + "?" }
         }
