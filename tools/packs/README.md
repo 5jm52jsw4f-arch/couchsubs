@@ -142,3 +142,11 @@ dock.") de tekil yapıldı. Anahtarlar değişmedi; kanıt yeniden yüklendi, pa
 we lost 'em, Lu." satırı "Sanırım onları ektik, Lu." değil "Sanırım onları kaybettik, Lu."; "Find this bitch!" "Bulun bu
 orospuyu!" değil "Bulun şu orospuyu!". Anahtarlar değişmedi; kanıt yeniden yüklendi, paket dosyasına `sha256` üst verisi
 yazıldı. v17 ve eski `index.json` yerelde yedekte.
+
+11 Aralık 2026: `gta-6` v19 yayınlandı (#1606): "Locals"/"Local" ad başlıkları "Bölge sakinleri"/"Bölge sakini" değil
+"Yerliler"/"Yerli"; ayrıca önerilen 11 satır düzeltildi. Anahtarlar değişmedi; kanıt yeniden yüklendi. v18 ve eski
+`index.json` yerelde yedekte.
+
+13 Aralık 2026: `gta-6` v20 yayınlandı (#1717): harita ekranındaki "STUDY" tuş eylemi "Çalışma Odası" değil "İncele"
+(paketteki "Examine"/"Inspect" ile aynı). Anahtarlar değişmedi; kanıt yeniden yüklendi. v19 ve eski `index.json`
+yerelde yedekte.
