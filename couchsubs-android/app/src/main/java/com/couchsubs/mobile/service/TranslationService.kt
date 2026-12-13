@@ -557,6 +557,15 @@ class TranslationService : Service() {
         Log.i(TAG, line)
         diagnostics.accept(line, com.couchsubs.mobile.core.monotonicClock())?.let { com.couchsubs.mobile.translation.TranslationLog.write(it) }
     }
+    /**
+     * Altyazı hattının telefon aramasının aralık katsayısı: bellek sınırdayken ([com.couchsubs.mobile.core.MemoryGuard.phoneFactor])
+     * ya da ısı yüksekken telefon ve aday yokken ([com.couchsubs.mobile.core.ReadPace.phoneSearchFactor], CS-3KAQR6) seyrek.
+     * İzleyicinin near'sız aramasının ([com.couchsubs.mobile.core.GamePhoneTracker.unaided]) en çok bu aralık kadar eski
+     * sonucu kullanılır.
+     */
+    private fun subtitlePhoneFactor(now: Long): Int = maxOf(memoryGuard.phoneFactor(now),
+        com.couchsubs.mobile.core.ReadPace.phoneSearchFactor(thermal, subtitlePhone != null || subtitlePhoneCandidate != null))
+
     /** Altyazı okumasının gördüğü telefon (ekranındaki satırlar altyazı sayılmaz) ve en son ne zaman arandığı. */
     @Volatile private var subtitlePhone: com.couchsubs.mobile.core.ScreenPhoneCard.Handset? = null
     private var subtitlePhoneAt = Long.MIN_VALUE / 2
@@ -1207,6 +1216,9 @@ class TranslationService : Service() {
                 null -> Unit
             }
             phoneTracker.slowdown = memoryGuard.phoneFactor(now)
+            // Isı yüksekken telefon kapalıyken GTA 6 telefon araması seyrekleşir ([com.couchsubs.mobile.core.ReadPace.phoneSearchFactor],
+            // CS-3KAQR6; iPhone ile aynı).
+            phoneTracker.thermal = thermal
             if (!memory.takes) return@onFrame
             if (screenRequested.compareAndSet(true, false)) startScreen(frame)
             else if (screenRefreshRequested.compareAndSet(true, false)) startScreen(frame, refresh = true)
@@ -1247,14 +1259,14 @@ class TranslationService : Service() {
                     subtitlePhoneMisses = 0
                     subtitlePhoneGlow.reset()
                     subtitlePhoneCandidate = null
-                } else if (now - subtitlePhoneAt >= com.couchsubs.mobile.core.GamePhoneTracker.INTERVAL_MS * memoryGuard.phoneFactor(now) ||
+                } else if (now - subtitlePhoneAt >= com.couchsubs.mobile.core.GamePhoneTracker.INTERVAL_MS * subtitlePhoneFactor(now) ||
                     now < subtitlePhoneAt) {
                     subtitlePhoneAt = now
                     // Doğrulanmamış adayın yerinde de gevşek doğrulama denenir (#1251).
                     val near = subtitlePhone ?: subtitlePhoneCandidate
                     // Telefon ve aday yokken izleyicinin bu aralıktaki near'sız araması kullanılır (aynı kare, aynı arama).
                     val unaided = if (near == null) phoneTracker.unaided(com.couchsubs.mobile.core.monotonicClock(),
-                        com.couchsubs.mobile.core.GamePhoneTracker.INTERVAL_MS * memoryGuard.phoneFactor(now))
+                        com.couchsubs.mobile.core.GamePhoneTracker.INTERVAL_MS * subtitlePhoneFactor(now))
                         ?.takeIf { it.width == frame.width && it.height == frame.height } else null
                     val looked = if (unaided != null) {
                         com.couchsubs.mobile.core.ScreenPhoneCard.search(unaided.search, unaided.width, unaided.height)

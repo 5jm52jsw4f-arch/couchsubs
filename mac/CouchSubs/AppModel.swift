@@ -4439,6 +4439,11 @@ final class AppModel: ObservableObject {
         // Ek alanlar altyazıyla aynı OCR kuyruğunu kullanır; saniyede bir tur yeterlidir.
         // Kullanıcının ek alanı yoksa bilinen oyunun hazır alanları (GameAreaPresets; ör. GTA 6 yardım kutusu ve mesajlar).
         // Telefon görünüyorsa (`seen`) ekran yazısı ve kenar bildirimi telefona çizilmez; telefonun okunması ayarla (`pose`).
+        // Isı yüksekken telefon kapalıyken GTA 6 telefon araması seyrekleşir (`ReadPace.phoneSearchFactor`, CS-3KAQR6;
+        // iPhone ve Android aynı).
+        let thermal = ReadPace.thermalLevel()
+        gamePhoneTracker?.thermal = thermal
+        pipeline?.thermal = thermal
         let tracking = DispatchTime.now().uptimeNanoseconds
         let tracked = autoreleasepool { gamePhoneTracker?.sample(frame, now: capturedAt) }
         // Telefon izlemenin süresi ek alanların aşama süreleri satırına (StageTiming; Android ve Windows aynı).

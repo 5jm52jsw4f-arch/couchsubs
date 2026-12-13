@@ -2140,6 +2140,10 @@ final class PhoneModel: ObservableObject {
         let slowdown = memoryGuard.phoneFactor(now: capturedAt)
         gamePhoneTracker?.slowdown = slowdown
         pipeline?.phoneSlowdown = slowdown
+        // Isı yüksekken telefon kapalıyken GTA 6 telefon araması seyrekleşir (`ReadPace.phoneSearchFactor`, CS-3KAQR6).
+        let thermal = ReadPace.thermalLevel()
+        gamePhoneTracker?.thermal = thermal
+        pipeline?.thermal = thermal
         guard memory.takes else { return }
         // Çevirisi gösterilen ekran yazıları hâlâ yerinde mi: özgün yazı kalkınca çevirisi de bu karede kalkar
         // (`ScreenPresence`; Mac/Windows/Android aynı).

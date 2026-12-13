@@ -8,6 +8,11 @@ public final class GamePhoneTracker {
     public static let intervalMs = 330
     /// Aramanın aralık katsayısı: bellek sınırdayken birkaç saniye seyrekleşir (`MemoryGuard.phoneFactor`; 1 olağan).
     public var slowdown = 1
+    /// Isı basamağı (`ReadPace.thermalLevel`; 0 normal … 3 kritik). Isı yüksekken telefon kapalıyken arama seyrekleşir
+    /// (`ReadPace.phoneSearchFactor`); telefon açıkken ya da doğrulanmayı bekleyen gözlem varken her zamanki aralık.
+    public var thermal = 0
+    /// Isıdan seyrekleşme günlüğe yazıldı (ısı düşünce yeniden yazılabilir).
+    private var loggedHotSearch = false
     /// Gözlem: bulunan yer, sıkı aramayla mı bulundu ve sıkı aramanın sonucu (gerçek aramada; denemelerde nil).
     typealias Sighting = (pose: GamePhoneGeometry.Pose?, strict: Bool, probe: GamePhoneGeometry.Probe?)
     private let sight: (CGImage, GamePhoneGeometry.Pose?) -> Sighting
@@ -94,9 +99,19 @@ public final class GamePhoneTracker {
     private let status = PhoneSearchStatus()
 
     public func sample(_ image: CGImage, now: Int) -> (sampled: Bool, pose: GamePhoneGeometry.Pose?) {
-        if let lastTime, now >= lastTime, now - lastTime < Self.intervalMs * max(1, slowdown) { return (false, shown) }
+        // Isı yüksekken telefon kapalıyken (açık telefon ve taze bekleyen gözlem yok) arama seyrekleşir; telefon görülünce
+        // sonraki örnekten itibaren her zamanki aralık (CS-3KAQR6).
+        let idle = shown == nil && !pendingFresh(now)
+        let factor = max(1, slowdown, ReadPace.phoneSearchFactor(thermal: thermal, phoneOpen: !idle))
+        if let lastTime, now >= lastTime, now - lastTime < Self.intervalMs * factor { return (false, shown) }
         lastTime = now
         clock = now
+        if thermal < 2 {
+            loggedHotSearch = false
+        } else if idle, !loggedHotSearch {
+            loggedHotSearch = true
+            (onLog ?? SubtitleLog.write)(ReadPace.phoneSearchLine(thermal: thermal, intervalMs: Self.intervalMs))
+        }
         let wasShown = shown != nil
         // Açık telefonun ya da doğrulanmayı bekleyen gözlemin yerinde gevşek doğrulama da denenir
         // (`GamePhoneGeometry.locate(near:)`): beyaz ya da mavi ekranlı uygulamada (haber, ayarlar, hava) telefonun yanları

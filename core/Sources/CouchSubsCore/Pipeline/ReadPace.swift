@@ -46,6 +46,24 @@ public enum ReadPace {
         return text + "; oturum \(max(0, sessionMinutes)) dk"
     }
 
+    /// Isı yüksek ya da kritikken, telefon kapalıyken GTA 6 telefon aramasının aralık katsayısı: 330 ms × 3 ≈ 1 sn, telefonun
+    /// açılması en çok ~1 sn geç yakalanır. CS-3KAQR6 (Android beta.126, realme RMX3630): ısı sürekli yüksekken telefon
+    /// kapalıyken saniyede ~3 arama yapılıyor, hepsi ıskalıyor, çekirdeğin ~%8'i; yavaş telefonda bir arama ~104 ms
+    /// (CS-5KWE5M). Telefon açıkken (ya da doğrulanmayı bekleyen gözlem varken) izleme değişmez; ısı normal ya da ortayken 1.
+    public static let hotPhoneSearchFactor = 3
+
+    /// Telefon aramasının ısıya göre aralık katsayısı (`GamePhoneTracker`, `SubtitlePipeline`; Android ReadPace.kt aynı).
+    public static func phoneSearchFactor(thermal: Int, phoneOpen: Bool) -> Int {
+        !phoneOpen && thermal >= 2 ? hotPhoneSearchFactor : 1
+    }
+
+    /// Telefon araması ısı yüzünden seyrekleşti: günlükte bir kez (ısı düşüp yeniden yükselene dek).
+    /// "telefon araması seyrek (ısı yüksek): telefon kapalıyken 990 ms arayla"
+    public static func phoneSearchLine(thermal: Int, intervalMs: Int) -> String {
+        "telefon araması seyrek (ısı \(SessionHealth.thermalName(thermal))): telefon kapalıyken "
+            + "\(intervalMs * hotPhoneSearchFactor) ms arayla"
+    }
+
     #if canImport(Darwin)
     /// `ProcessInfo.ThermalState` → ısı basamağı (rawValue zaten 0 nominal … 3 kritik).
     public static func thermalLevel(_ state: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState) -> Int {

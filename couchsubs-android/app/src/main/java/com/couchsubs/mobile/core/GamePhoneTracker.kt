@@ -137,12 +137,31 @@ class GamePhoneTracker internal constructor(
      */
     /** Aramanın aralık katsayısı: bellek sınırdayken birkaç saniye seyrekleşir ([MemoryGuard.phoneFactor]; 1 olağan). */
     @Volatile var slowdown = 1
+    /**
+     * Isı basamağı (SessionHealth.thermalLevel; 0 normal … 3 kritik). Isı yüksekken telefon kapalıyken arama seyrekleşir
+     * ([ReadPace.phoneSearchFactor]); telefon açıkken ya da doğrulanmayı bekleyen gözlem varken her zamanki aralık.
+     */
+    @Volatile var thermal = 0
+    /** Isıdan seyrekleşme günlüğe yazıldı (ısı düşünce yeniden yazılabilir). */
+    private var loggedHotSearch = false
 
     @Synchronized
     fun sample(image: PhoneImage, now: Long, frame: (() -> String)? = null): Sample {
-        lastTime?.let { if (now >= it && now - it < INTERVAL_MS * maxOf(1, slowdown)) return Sample(false, shown) }
+        // Isı yüksekken telefon kapalıyken (açık telefon ve taze bekleyen gözlem yok) arama seyrekleşir; telefon görülünce
+        // sonraki örnekten itibaren her zamanki aralık (CS-3KAQR6).
+        val idle = shown == null && !pendingFresh(now)
+        val heat = thermal
+        val factor = maxOf(1, slowdown, ReadPace.phoneSearchFactor(heat, !idle))
+        lastTime?.let { if (now >= it && now - it < INTERVAL_MS * factor) return Sample(false, shown) }
         lastTime = now
         clock = now
+        if (heat < 2) {
+            loggedHotSearch = false
+        } else if (idle && !loggedHotSearch) {
+            loggedHotSearch = true
+            val line = ReadPace.phoneSearchLine(heat, INTERVAL_MS)
+            (onLog ?: DropLog.sink)?.invoke(line)
+        }
         val wasShown = shown != null
         // Açık telefonun ya da doğrulanmayı bekleyen gözlemin yerinde gevşek doğrulama da denenir ([GamePhoneGeometry.locate]
         // near): beyaz ya da mavi ekranlı uygulamada (haber, ayarlar, hava) telefonun yanları zemine karışıyor, sıkı arama

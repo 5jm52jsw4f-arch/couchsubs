@@ -265,6 +265,9 @@ public final class SubtitlePipeline {
     public var findsNoticeCards = false
     /// Telefon aramasının aralık katsayısı: bellek sınırdayken birkaç saniye seyrekleşir (`MemoryGuard.phoneFactor`).
     public var phoneSlowdown = 1
+    /// Isı basamağı (`ReadPace.thermalLevel`; 0 normal … 3 kritik): ısı yüksekken telefon ve aday yokken telefon araması
+    /// seyrekleşir (`ReadPace.phoneSearchFactor`, CS-3KAQR6); `GamePhoneTracker.thermal` ile aynı.
+    public var thermal = 0
     /// Günlüğe yazılmış son bildirim kartı (her karede yeniden yazılmasın).
     private var loggedCard = ""
     /// Telefon arandı (bulundu mu); `findsPhone` açıkken `GamePhoneTracker.intervalMs` arayla. Telefon çevirisi kapalıyken
@@ -429,8 +432,10 @@ public final class SubtitlePipeline {
         let reader = self.reader
         // Karede GTA 6 telefonu açıksa ekranındaki satırlar altyazı değildir (`findsPhone`); telefon seyrek aranır
         // (`GamePhoneTracker.intervalMs`), bulunan yer sonraki karelere de geçerlidir.
+        let phoneFactor = max(1, phoneSlowdown,
+                              ReadPace.phoneSearchFactor(thermal: thermal, phoneOpen: phone != nil || phoneCandidate != nil))
         let looks = findsPhone && phoneLookedAt.map {
-            captured < $0 || captured - $0 >= GamePhoneTracker.intervalMs * max(1, phoneSlowdown)
+            captured < $0 || captured - $0 >= GamePhoneTracker.intervalMs * phoneFactor
         } ?? findsPhone
         if looks { phoneLookedAt = captured }
         let near = phone ?? phoneCandidate

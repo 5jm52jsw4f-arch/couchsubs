@@ -28,18 +28,38 @@ object ReadPace {
     }
 
     /**
+     * Isı yüksek ya da kritikken, telefon kapalıyken GTA 6 telefon aramasının aralık katsayısı: 330 ms × 3 ≈ 1 sn, telefonun
+     * açılması en çok ~1 sn geç yakalanır. CS-3KAQR6 (beta.126, realme RMX3630): ısı sürekli yüksekken telefon kapalıyken
+     * saniyede ~3 arama yapılıyor, hepsi ıskalıyor, çekirdeğin ~%8'i; yavaş telefonda bir arama ~104 ms (CS-5KWE5M). Telefon
+     * açıkken (ya da doğrulanmayı bekleyen gözlem varken) izleme değişmez; ısı normal ya da ortayken 1. Mac/iPhone aynı.
+     */
+    const val HOT_PHONE_SEARCH_FACTOR = 3
+
+    /** Telefon aramasının ısıya göre aralık katsayısı ([GamePhoneTracker], altyazı hattının telefon araması). */
+    fun phoneSearchFactor(thermal: Int, phoneOpen: Boolean): Int = if (!phoneOpen && thermal >= 2) HOT_PHONE_SEARCH_FACTOR else 1
+
+    /**
+     * Telefon araması ısı yüzünden seyrekleşti: günlükte bir kez (ısı düşüp yeniden yükselene dek).
+     * "telefon araması seyrek (ısı yüksek): telefon kapalıyken 990 ms arayla"
+     */
+    fun phoneSearchLine(thermal: Int, intervalMs: Long): String =
+        "telefon araması seyrek (ısı ${thermalName(thermal)}): telefon kapalıyken ${intervalMs * HOT_PHONE_SEARCH_FACTOR} ms arayla"
+
+    private fun thermalName(thermal: Int): String = when {
+        thermal < 1 -> "normal"
+        thermal == 1 -> "orta"
+        thermal == 2 -> "yüksek"
+        else -> "kritik"
+    }
+
+    /**
      * Isı basamağı değişti ya da uygulama öne döndü: günlükteki tanı satırı. [backgroundSeconds]: uygulama şu an (ya da az önce)
      * bu kadar süredir arka planda; null ise önde.
      * "ısı yüksek; okuma saniyede en çok 2; arka planda 12 dk 5 sn; oturum 40 dk"
      */
     fun thermalLine(thermal: Int, backgroundSeconds: Long?, sessionMinutes: Long): String {
         val perSecond = 1000 / intervalMs(thermal)
-        val name = when {
-            thermal < 1 -> "normal"
-            thermal == 1 -> "orta"
-            thermal == 2 -> "yüksek"
-            else -> "kritik"
-        }
+        val name = thermalName(thermal)
         val away = if (backgroundSeconds == null) "uygulama önde" else {
             val seconds = maxOf(0L, backgroundSeconds)
             "arka planda " + if (seconds >= 60) "${seconds / 60} dk ${seconds % 60} sn" else "$seconds sn"
