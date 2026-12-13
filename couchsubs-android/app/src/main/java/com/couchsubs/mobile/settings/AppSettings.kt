@@ -717,7 +717,12 @@ class AppSettings(context: Context) : AreaStore {
     /** Oyunun dili (Mac/iPhone sourceLanguage): en, ja, de, fr, es. Çevrimiçi motorlar yalnız İngilizceyi çevirir. */
     var sourceLanguage: String
         get() = prefs.getString("sourceLanguage", null)?.takeIf { it in GAME_LANGUAGES } ?: "en"
-        set(value) = prefs.edit().putString("sourceLanguage", value).apply()
+        set(value) {
+            // Kim değiştirirse değiştirsin kalıcı günlükte görünsün (CS-23K2TN: "o ayara dokunmadım" bildirimi).
+            com.couchsubs.mobile.core.PackLogSummary.languageChange(sourceLanguage, value)
+                ?.let { com.couchsubs.mobile.translation.TranslationLog.write(it) }
+            prefs.edit().putString("sourceLanguage", value).apply()
+        }
 
     /** Çeviri dili (Mac/iPhone targetLanguage): bu sürümde yalnız Türkçe. */
     val targetLanguage: String get() = "tr"

@@ -44,4 +44,11 @@ class PackLogSummaryTest {
                 sources.record(item.getString("origin"), item.text("engine"), item.getString("source"), item.getLong("at")))
         }
     }
+
+    /** Oyun dili değişince günlüğe satır gider (Mac/iPhone ve Windows ile aynı metin). */
+    @Test fun languageChange() {
+        assertEquals("ayar: oyun dili İngilizce (en) → Japonca (ja)", PackLogSummary.languageChange("en", "ja"))
+        assertEquals("ayar: oyun dili Japonca (ja) → xx", PackLogSummary.languageChange("ja", "xx"))
+        assertEquals(null, PackLogSummary.languageChange("en", "en"))
+    }
 }

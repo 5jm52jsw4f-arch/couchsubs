@@ -817,6 +817,10 @@ final class AppModel: ObservableObject {
         didSet {
             // Sıradan tercih; her kaydırıcı hareketinde Anahtarlık'a yazılmasın.
             if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: StoreKey.settings) }
+            // Oyun dili kim değiştirirse değiştirsin günlükte görünsün (CS-23K2TN).
+            if let change = PackLogSummary.languageChange(from: oldValue.sourceLanguage, to: settings.sourceLanguage) {
+                SubtitleLog.write(change)
+            }
             server.sendStyle(settings.style)
             if settings.output != oldValue.output { outputChanged() }
             if settings.dubbing != oldValue.dubbing { dubbingSettingsChanged(from: oldValue.dubbing) }

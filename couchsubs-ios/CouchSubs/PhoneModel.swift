@@ -65,6 +65,10 @@ final class PhoneModel: ObservableObject {
     @Published var settings: UserSettings {
         didSet {
             if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: StoreKey.settings) }
+            // Oyun dili kim değiştirirse değiştirsin günlükte görünsün (CS-23K2TN).
+            if let change = PackLogSummary.languageChange(from: oldValue.sourceLanguage, to: settings.sourceLanguage) {
+                SubtitleLog.write(change)
+            }
             server.sendStyle(settings.style)
             if settings.output != oldValue.output { outputChanged() }
             if settings.gamePacks != oldValue.gamePacks, let pipeline { connectPacks(to: pipeline) }

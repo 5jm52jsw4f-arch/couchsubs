@@ -1086,6 +1086,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             var old = settings;
             if (!Set(ref settings, value, [nameof(UsesFreeGemini)])) return;
             settingsStore.Save(value);
+            // Oyun dili kim değiştirirse değiştirsin günlükte görünsün (CS-23K2TN).
+            if (PackLogSummary.LanguageChange(old.SourceLanguage, value.SourceLanguage) is { } languageChange) SubtitleLog.Write(languageChange);
             server.SetApart = value.SetTextApart;
             server.SendStyle(value.Style);
             if (old.Output != value.Output) OutputChanged();

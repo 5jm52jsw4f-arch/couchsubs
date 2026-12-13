@@ -45,4 +45,13 @@ public class PackLogSummaryTests
             Assert.True(Text(item, "line") == line, $"{item}\n{line}");
         }
     }
+
+    /// <summary>Oyun dili değişince günlüğe satır gider (Mac/iPhone ve Android ile aynı metin).</summary>
+    [Fact]
+    public void LanguageChange()
+    {
+        Assert.Equal("ayar: oyun dili İngilizce (en) → Japonca (ja)", PackLogSummary.LanguageChange("en", "ja"));
+        Assert.Equal("ayar: oyun dili Japonca (ja) → xx", PackLogSummary.LanguageChange("ja", "xx"));
+        Assert.Null(PackLogSummary.LanguageChange("en", "en"));
+    }
 }

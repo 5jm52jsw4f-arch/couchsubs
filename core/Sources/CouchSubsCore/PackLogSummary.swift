@@ -32,6 +32,14 @@ public enum PackLogSummary {
         ["en": "İngilizce", "ja": "Japonca", "de": "Almanca", "fr": "Fransızca", "es": "İspanyolca"][code]
     }
 
+    /// Oyun dili değişince günlüğe giden satır; aynıysa nil (CS-23K2TN: kullanıcı "o ayara dokunmadım" diyordu, günlükte dilin
+    /// ne zaman değiştiği görünmüyordu). Windows ve Android aynı: `ayar: oyun dili İngilizce (en) → Japonca (ja)`.
+    public static func languageChange(from old: String, to new: String) -> String? {
+        guard old != new else { return nil }
+        func named(_ code: String) -> String { languageName(code).map { "\($0) (\(code))" } ?? code }
+        return "ayar: oyun dili \(named(old)) → \(named(new))"
+    }
+
     /// Özet satırı. `installed` nil: paketler henüz okunmadı.
     public static func line(sourceLanguage: String, packsEnabled: Bool, installed: Int?, gta6Version: Int64?,
                             game: String?, limit: String?) -> String {

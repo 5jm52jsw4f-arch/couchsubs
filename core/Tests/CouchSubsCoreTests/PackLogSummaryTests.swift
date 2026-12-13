@@ -46,4 +46,11 @@ final class PackLogSummaryTests: XCTestCase {
         XCTAssertTrue(PackLogSummary.line(settings).hasPrefix("oyun dili: Japonca (ja), paketler: kapalı: oyun dili İngilizce değil, "))
         XCTAssertTrue(SubtitleLog.settingsSummary(settings).contains("oyun dili: Japonca (ja)"))
     }
+
+    /// Oyun dili değişince günlüğe satır gider (Windows ve Android ile aynı metin).
+    func testLanguageChange() {
+        XCTAssertEqual(PackLogSummary.languageChange(from: "en", to: "ja"), "ayar: oyun dili İngilizce (en) → Japonca (ja)")
+        XCTAssertEqual(PackLogSummary.languageChange(from: "ja", to: "xx"), "ayar: oyun dili Japonca (ja) → xx")
+        XCTAssertNil(PackLogSummary.languageChange(from: "en", to: "en"))
+    }
 }

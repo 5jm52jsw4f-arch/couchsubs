@@ -27,6 +27,16 @@ object PackLogSummary {
     /** Oyun dilinin Türkçe adı (Ayarlar'daki seçenekler); bilinmeyen dilde null. */
     fun languageName(code: String): String? = LANGUAGES[code]
 
+    /**
+     * Oyun dili değişince günlüğe giden satır; aynıysa null (CS-23K2TN: kullanıcı "o ayara dokunmadım" diyordu, günlükte
+     * dilin ne zaman değiştiği görünmüyordu). Mac/iPhone ve Windows aynı: `ayar: oyun dili İngilizce (en) → Japonca (ja)`.
+     */
+    fun languageChange(old: String, new: String): String? {
+        if (old == new) return null
+        fun named(code: String) = languageName(code)?.let { "$it ($code)" } ?: code
+        return "ayar: oyun dili ${named(old)} → ${named(new)}"
+    }
+
     /** Özet satırı. [installed] null: paketler henüz okunmadı. */
     fun line(sourceLanguage: String, packsEnabled: Boolean, installed: Int?, gta6Version: Long?, game: String?, limit: String?): String {
         val language = languageName(sourceLanguage)?.let { "$it ($sourceLanguage)" } ?: sourceLanguage

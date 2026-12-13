@@ -29,6 +29,17 @@ public static class PackLogSummary
     /// <summary>Oyun dilinin Türkçe adı (Ayarlar'daki seçenekler); bilinmeyen dilde null.</summary>
     public static string? LanguageName(string code) => Languages.GetValueOrDefault(code);
 
+    /// <summary>
+    /// Oyun dili değişince günlüğe giden satır; aynıysa null (CS-23K2TN: kullanıcı "o ayara dokunmadım" diyordu, günlükte dilin
+    /// ne zaman değiştiği görünmüyordu). Mac/iPhone ve Android aynı: <c>ayar: oyun dili İngilizce (en) → Japonca (ja)</c>.
+    /// </summary>
+    public static string? LanguageChange(string old, string @new)
+    {
+        if (old == @new) return null;
+        static string Named(string code) => LanguageName(code) is { } name ? $"{name} ({code})" : code;
+        return $"ayar: oyun dili {Named(old)} → {Named(@new)}";
+    }
+
     /// <summary>Özet satırı. <paramref name="installed"/> null: paketler henüz okunmadı.</summary>
     public static string Line(string sourceLanguage, bool packsEnabled, int? installed, long? gta6Version, string? game, string? limit)
     {
