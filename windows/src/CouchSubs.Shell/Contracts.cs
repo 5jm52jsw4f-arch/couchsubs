@@ -9,6 +9,9 @@ namespace CouchSubs.Shell;
 public static class StoreKeys
 {
     public const string SubtitleAccessKey = "subtitleAccessKey";
+    /// <summary>OBS katmanı ya da ikinci ekran bu kurulumda en az bir kez bağlandı: altyazı sunucusu uygulama açılınca açılır
+    /// (CS-JVARMM). Mac: StoreKey.viewerSeen.</summary>
+    public const string ViewerSeen = "viewerSeen";
     public const string ConsoleKind = "consoleKind";
     public const string ConsoleKindLocked = "consoleKindLocked";
     public const string XboxToken = "xboxToken";

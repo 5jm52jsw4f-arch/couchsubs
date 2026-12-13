@@ -2,10 +2,10 @@
 name: second-screen-tests
 on:
   pull_request:
-    paths: ['core/Sources/CouchSubsCore/Resources/second-screen.html', 'scripts/second-screen.test.js', '.github/workflows/second-screen-tests.yml']
+    paths: ['core/Sources/CouchSubsCore/Resources/second-screen.html', 'scripts/second-screen.test.js', 'scripts/viewer-reconnect.test.js', '.github/workflows/second-screen-tests.yml']
   push:
     branches: [main]
-    paths: ['core/Sources/CouchSubsCore/Resources/second-screen.html', 'scripts/second-screen.test.js', '.github/workflows/second-screen-tests.yml']
+    paths: ['core/Sources/CouchSubsCore/Resources/second-screen.html', 'scripts/second-screen.test.js', 'scripts/viewer-reconnect.test.js', '.github/workflows/second-screen-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,4 +27,4 @@ jobs:
       - name: Tarayıcıyı doğrula
         run: echo "COUCHSUBS_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Sayfa SSE akışından altyazı çizer
-        run: node --test scripts/second-screen.test.js
+        run: node --test scripts/second-screen.test.js scripts/viewer-reconnect.test.js

@@ -1296,6 +1296,7 @@ final class AppModel: ObservableObject {
         if !testing {
             startPool()
             startPackUpdates()
+            Task { await startServerForViewers() }
         }
         usage.record(.screen(step.screenName))
     }
@@ -1489,6 +1490,13 @@ final class AppModel: ObservableObject {
 
         server.onTVAppVersion = { [weak self] version, host in
             Task { @MainActor [weak self] in self?.tvAppReported(version, from: host) }
+        }
+        // OBS katmanı ya da ikinci ekran bağlandı: bir kez kaydedilir, sonraki açılışta sunucu hemen açılır (CS-JVARMM).
+        server.onViewer = { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, !self.defaults.bool(forKey: StoreKey.viewerSeen) else { return }
+                self.defaults.set(true, forKey: StoreKey.viewerSeen)
+            }
         }
         shareLatestTVAppVersion()
 
@@ -3086,9 +3094,29 @@ final class AppModel: ObservableObject {
         if let previous { ProcessInfo.processInfo.endActivity(previous) }
     }
 
+    /// Altyazı OBS'e gidiyorsa ya da OBS / ikinci ekran daha önce bağlandıysa sunucu uygulama açılınca açılır (CS-JVARMM).
+    /// Sunucu eskiden yalnız ilk "Başlat"ta ya da bir TV işleminde açılıyordu; OBS tarayıcı kaynağı ondan önce yüklenirse
+    /// `/obs` sayfası hiç gelmiyor, OBS de kendiliğinden yeniden denemiyordu: kaynak elle yenilenene dek altyazı yoktu.
+    /// Port, erişim anahtarı ve erişim süzgeçleri aynıdır (yalnız açılma anı değişti). Windows ile aynı; iPhone'da sunucu
+    /// çeviriyle açılır (pil, ısı; arka planda iOS zaten askıya alır).
+    func startServerForViewers() async {
+        guard !serverStarted,
+              ViewerLinkLog.startsServerAtLaunch(outputIsObs: settings.output == .obs,
+                                                 viewerSeen: defaults.bool(forKey: StoreKey.viewerSeen)) else { return }
+        do {
+            try await startServer()
+            SubtitleLog.write(SubtitleServer.portLogLine(listening: Int(serverPort), busy: serverPortBusy ? Int(AppIdentity.serverPort) : nil)
+                              + " (uygulama açılınca; OBS / izleyici için)")
+        } catch {
+            SubtitleLog.write("Altyazı sunucusu açılışta açılamadı (\(error)); Başlat'ta yeniden denenecek")
+        }
+    }
+
     /// Altyazının yeri değişti: TV seçildiyse TV uygulaması açılır, kaldırıldıysa artık açık tutulmaz.
     private func outputChanged() {
         server.sendsToTV = settings.output.showsOnTV
+        // OBS seçildi: OBS kaynağı çeviri başlamadan da yüklenebilsin (CS-JVARMM).
+        if settings.output == .obs { Task { await startServerForViewers() } }
         if !settings.output.showsOnComputer {
             // Yayın penceresi açıksa satırları kalır; yalnız saydam pencerenin yer ayarı biter.
             if streamWindowOpen { overlayAdjusting = false } else { overlayHide() }
@@ -4589,9 +4617,21 @@ final class AppModel: ObservableObject {
         server.latestTVAppVersion = bundledVersionForTV ?? services.bundledTVAppVersion
     }
 
+    /// Süren sunucu açılışı: açılıştaki OBS açılışı (`startServerForViewers`) ile "Başlat" üst üste gelirse ikincisi
+    /// bekler; aynı sunucu iki kez açılıp yedek porta geçmez.
+    private var serverStarting: Task<Void, Error>?
+
     private func startServer() async throws {
         shareLatestTVAppVersion()
         guard !serverStarted else { return }
+        if let running = serverStarting { return try await running.value }
+        let opening = Task { @MainActor in try await self.openServer() }
+        serverStarting = opening
+        defer { serverStarting = nil }
+        try await opening.value
+    }
+
+    private func openServer() async throws {
         do {
             // 8787 doluysa sunucu kendisi sabit yedek portlara (8790, 8791) geçer; TV uygulaması onları da arar (#1709).
             serverPort = try await server.start()

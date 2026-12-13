@@ -53,6 +53,9 @@ public static class Program
                            $"yazı tanıma: {(TesseractReader.HasLanguage("en") ? "var" : "YOK")} · LG paketi: {services.BundledTvAppVersion ?? "YOK"} · " +
                            $"Android TV paketi: {services.BundledApp(TvBrand.AndroidTv)?.Version ?? "YOK"}");
 
+        // Altyazı OBS'e gidiyorsa (ya da OBS / ikinci ekran daha önce bağlandıysa) altyazı sunucusu şimdi açılır (CS-JVARMM).
+        _ = ui.Run(async () => await controller.StartServerForViewersAsync());
+
         // Sunucu yeniden başladığında çeviri kendiliğinden sürsün istenirse. Varsayılan kapalı: açıkken dinlenme
         // modundaki PS5'i de uyandırır.
         if (Environment.GetEnvironmentVariable("COUCHSUBS_AUTOSTART") == "1")

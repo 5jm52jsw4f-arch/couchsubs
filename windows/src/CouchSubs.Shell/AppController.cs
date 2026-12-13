@@ -220,6 +220,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.TvAppVersionReported += OnTvAppVersion;
         server.PairingRequested += OnPairingRequest;
         server.TvStale += OnTvStale;
+        server.ViewerConnected += OnViewerConnected;
         server.SendsToTv = settings.Output.ShowsOnTv();
         server.SpeakerColors = settings.SpeakerColors;
         server.SetApart = settings.SetTextApart;
@@ -235,6 +236,40 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.TvAppVersionReported -= OnTvAppVersion;
         server.PairingRequested -= OnPairingRequest;
         server.TvStale -= OnTvStale;
+        server.ViewerConnected -= OnViewerConnected;
+    }
+
+    /// <summary>OBS katmanı ya da ikinci ekran bağlandı: bir kez kaydedilir, sonraki açılışta sunucu hemen açılır
+    /// (<see cref="StartServerForViewersAsync"/>).</summary>
+    private void OnViewerConnected(string kind) => post(() =>
+    {
+        if (store.Load<bool?>(StoreKeys.ViewerSeen) == true) return;
+        store.Save(StoreKeys.ViewerSeen, true);
+    });
+
+    /// <summary>
+    /// Altyazı OBS'e gidiyorsa ya da OBS / ikinci ekran daha önce bağlandıysa sunucu uygulama açılınca açılır (CS-JVARMM).
+    /// Sunucu eskiden yalnız ilk "Başlat"ta ya da bir TV işleminde açılıyordu; OBS tarayıcı kaynağı ondan önce yüklenirse
+    /// <c>/obs</c> sayfası hiç gelmiyor, OBS de kendiliğinden yeniden denemiyordu: kaynak elle yenilenene dek altyazı
+    /// yoktu. Port, erişim anahtarı ve erişim süzgeçleri aynıdır (yalnız açılma anı değişti). Mac ile aynı; telefonlarda
+    /// sunucu çeviriyle açılır (pil, ısı).
+    /// </summary>
+    /// <summary>Altyazı sunucusu açık mı (testler).</summary>
+    internal bool ServerStarted => serverStarted;
+
+    public async Task StartServerForViewersAsync()
+    {
+        if (serverStarted) return;
+        if (!ViewerLinkLog.StartsServerAtLaunch(settings.Output == SubtitleOutput.Obs, store.Load<bool?>(StoreKeys.ViewerSeen) == true)) return;
+        try
+        {
+            await StartServerAsync();
+            SubtitleLog.Write($"{PortLogLine()} (uygulama açılınca; OBS / izleyici için)");
+        }
+        catch (SocketException error)
+        {
+            SubtitleLog.Write($"Altyazı sunucusu açılışta açılamadı ({error.SocketErrorCode}); Başlat'ta yeniden denenecek");
+        }
     }
 
     public event Action<SubtitlePairing.Ticket>? TvPairingRequested;
@@ -3038,6 +3073,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private void OutputChanged()
     {
         server.SendsToTv = ShowsOnTv;
+        // OBS seçildi: OBS kaynağı çeviri başlamadan da yüklenebilsin (CS-JVARMM).
+        if (settings.Output == SubtitleOutput.Obs) _ = StartServerForViewersAsync();
         if (!ShowsOnComputer)
         {
             OverlayAdjusting = false;

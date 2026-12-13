@@ -1151,30 +1151,46 @@
   // "obs" parametresi uygulamaya bunun TV olmadığını söyler; "TV bağlı" sayısına katılmaz.
   // Sayfa herkese açık bir kabuktur; anahtar yalnız kullanıcının verdiği URL'den gelir.
   var key = new URLSearchParams(window.location.search).get('k');
-  var events = new EventSource('/events?viewer=obs' + (key !== null ? '&k=' + encodeURIComponent(key) : ''));
+  var url = '/events?viewer=obs' + (key !== null ? '&k=' + encodeURIComponent(key) : '');
   var everOpen = false;
-  events.onopen = function () { everOpen = true; };
-  events.onerror = function () { if (!everOpen) showHint(TEXTS.offline, 12); };
-  events.addEventListener('style', function (e) { try { apply(JSON.parse(e.data)); } catch (err) {} });
-  events.addEventListener('subtitle', function (e) {
-    try {
-      var d = JSON.parse(e.data);
-      if (d.paragraphs !== true) objectiveBox = validBox(d.keep);
-      show(d.text, d.duration, d.box, d.speakerNames || d.speakers);
-    } catch (err) {}
-  });
-  events.addEventListener('objective', function (e) {
-    try { objectiveBox = validBox(JSON.parse(e.data).box); avoidRegions(); } catch (err) {}
-  });
-  events.addEventListener('clear', hide);
-  // Sürekli okunan ek alanlar (Ayarlar > Altyazı alanı > Alan 1-3 > "Sürekli oku").
-  events.addEventListener('region', function (e) {
-    try { var d = JSON.parse(e.data); showRegion(d.id, d.text, d.box, d.blocks, d.keep); } catch (err) {}
-  });
-  events.addEventListener('region-clear', clearRegions);
-  events.addEventListener('region-sync', function (e) {
-    try { syncRegions(JSON.parse(e.data)); } catch (err) {}
-  });
+  // Bağlantı kapanınca yeniden bağlanma (CS-JVARMM). EventSource ağ kopmasında kendisi yeniden dener; ama uygulama
+  // kapanıp açılırken sunucu HTTP hatası verirse (ya da yanıt akış değilse) bağlantıyı tamamen kapatır (readyState 2) ve
+  // bir daha denemez: OBS kaynağı elle yenilenene dek altyazı gelmiyordu. Kapanınca 2 sn'den 30 sn'ye artan arayla
+  // yeni bağlantı açılır; açılınca ara sıfırlanır.
+  var retryMs = 2000, retryTimer = null;
+  function connect() {
+    retryTimer = null;
+    var events = new EventSource(url);
+    events.onopen = function () { everOpen = true; retryMs = 2000; };
+    events.onerror = function () {
+      if (!everOpen) showHint(TEXTS.offline, 12);
+      if (events.readyState !== 2 || retryTimer !== null) return;
+      if (events.close) events.close();
+      retryTimer = setTimeout(connect, retryMs);
+      retryMs = Math.min(retryMs * 2, 30000);
+    };
+    events.addEventListener('style', function (e) { try { apply(JSON.parse(e.data)); } catch (err) {} });
+    events.addEventListener('subtitle', function (e) {
+      try {
+        var d = JSON.parse(e.data);
+        if (d.paragraphs !== true) objectiveBox = validBox(d.keep);
+        show(d.text, d.duration, d.box, d.speakerNames || d.speakers);
+      } catch (err) {}
+    });
+    events.addEventListener('objective', function (e) {
+      try { objectiveBox = validBox(JSON.parse(e.data).box); avoidRegions(); } catch (err) {}
+    });
+    events.addEventListener('clear', hide);
+    // Sürekli okunan ek alanlar (Ayarlar > Altyazı alanı > Alan 1-3 > "Sürekli oku").
+    events.addEventListener('region', function (e) {
+      try { var d = JSON.parse(e.data); showRegion(d.id, d.text, d.box, d.blocks, d.keep); } catch (err) {}
+    });
+    events.addEventListener('region-clear', clearRegions);
+    events.addEventListener('region-sync', function (e) {
+      try { syncRegions(JSON.parse(e.data)); } catch (err) {}
+    });
+  }
+  connect();
 })();
 </script>
 </body>

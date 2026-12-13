@@ -222,23 +222,36 @@
 
   var key = new URLSearchParams(location.search).get('k') || '';
   setStatus('connecting');
-  var events = new EventSource('/events?viewer=second&k=' + encodeURIComponent(key));
-  events.onopen = function () { setStatus('live'); };
-  events.onerror = function () { setStatus('lost'); };
-  events.addEventListener('style', function (e) { try { applyStyle(JSON.parse(e.data)); } catch (err) {} });
-  events.addEventListener('subtitle', function (e) {
-    try { var d = JSON.parse(e.data); show(d.text, d.duration, d.speakerNames || d.speakers); } catch (err) {}
-  });
-  events.addEventListener('clear', hide);
-  // "Ekranı çevir" sonuçları da yazı olarak gösterilir (yerleri telefonda anlamsız).
-  events.addEventListener('screen', function (e) {
-    try {
-      var d = JSON.parse(e.data);
-      var texts = (d.items || []).map(function (item) { return item && item.text; }).filter(Boolean);
-      if (texts.length) show(texts.join('\n'), d.duration);
-    } catch (err) {}
-  });
-  events.addEventListener('screen-clear', hide);
+  // Bağlantı tamamen kapanırsa (sunucu HTTP hatası verdi; EventSource bir daha denemez) 2 sn'den 30 sn'ye artan arayla
+  // yeniden bağlanılır (CS-JVARMM; OBS katmanıyla aynı).
+  var retryMs = 2000, retryTimer = null;
+  function connect() {
+    retryTimer = null;
+    var events = new EventSource('/events?viewer=second&k=' + encodeURIComponent(key));
+    events.onopen = function () { setStatus('live'); retryMs = 2000; };
+    events.onerror = function () {
+      setStatus('lost');
+      if (events.readyState !== 2 || retryTimer !== null) return;
+      if (events.close) events.close();
+      retryTimer = setTimeout(connect, retryMs);
+      retryMs = Math.min(retryMs * 2, 30000);
+    };
+    events.addEventListener('style', function (e) { try { applyStyle(JSON.parse(e.data)); } catch (err) {} });
+    events.addEventListener('subtitle', function (e) {
+      try { var d = JSON.parse(e.data); show(d.text, d.duration, d.speakerNames || d.speakers); } catch (err) {}
+    });
+    events.addEventListener('clear', hide);
+    // "Ekranı çevir" sonuçları da yazı olarak gösterilir (yerleri telefonda anlamsız).
+    events.addEventListener('screen', function (e) {
+      try {
+        var d = JSON.parse(e.data);
+        var texts = (d.items || []).map(function (item) { return item && item.text; }).filter(Boolean);
+        if (texts.length) show(texts.join('\n'), d.duration);
+      } catch (err) {}
+    });
+    events.addEventListener('screen-clear', hide);
+  }
+  connect();
 })();
 </script>
 </body>

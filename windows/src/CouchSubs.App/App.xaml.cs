@@ -89,5 +89,8 @@ public partial class App : Application
         // Pencere çizildi: açılış başarılı, kurtarma güncellemesinin işareti silinir.
         window.ContentRendered += (_, _) => RescueUpdate.Reached();
         window.Show();
+        // Altyazı OBS'e gidiyorsa (ya da OBS / ikinci ekran daha önce bağlandıysa) sunucu şimdi açılır: OBS kaynağı çeviri
+        // başlamadan yüklenince de altyazı gelir (CS-JVARMM).
+        _ = controller.StartServerForViewersAsync();
     }
 }

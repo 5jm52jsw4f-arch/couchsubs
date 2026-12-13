@@ -543,7 +543,8 @@ class SubtitleServer(
      * [link]: `link` olayıyla TV'ye bildirilen kimlik (izleyicide boş). [ackMisses]: son alındıdan beri geçen ping turu;
      * -1 ise bu bağlantı hiç alındı göndermedi (eski TV uygulaması), alındı denetimi ona uygulanmaz.
      */
-    private class Client(val socket: Socket, val viewer: Boolean, val legacy: Boolean = false, val link: String = "") {
+    private class Client(val socket: Socket, val viewer: Boolean, val legacy: Boolean = false, val link: String = "",
+                         val viewerKind: String = "") {
         val output: OutputStream = socket.getOutputStream()
         @Volatile var ackMisses: Int = -1
         /** TV'nin adresi ([SubtitleAccess.tvHost]), akışın açıldığı ve son alındının geldiği an: kopma satırı ([tvClosedLine]). */
@@ -552,7 +553,13 @@ class SubtitleServer(
         @Volatile var ackAt: Long = -1
         /** Son yazma hatası (kopma satırı için). */
         @Volatile var writeError: String? = null
+        /** İzleyici bu cihazdan mı bağlandı, bağlanma satırı yazıldı mı ([ViewerLinkLog]; CS-JVARMM). */
+        val local: Boolean = viewer && ViewerLinkLog.isLocal(socket.inetAddress)
+        @Volatile var viewerLogged: Boolean = false
     }
+
+    /** İzleyici bağlantılarının günlük satırları (CS-JVARMM; seyreltilir). */
+    private val viewerLog = ViewerLinkLog()
 
     private val lock = Any()
     private val clients = mutableListOf<Client>()
@@ -1091,7 +1098,7 @@ class SubtitleServer(
                         unreported = version.isEmpty()
                         onTvAppVersion?.invoke(version, SubtitleAccess.tvHost(socket.inetAddress))
                     }
-                    openStream(socket, obs, cors, checkedKey, unreported)
+                    openStream(socket, obs, cors, checkedKey, unreported, ViewerLinkLog.kind(request.parameter("viewer")))
                 }
                 // TV uygulaması ağdaki CouchSubs'ı bu yanıtla tanır.
                 method == "GET" && path == "/obs" && obsOverlay.isNotEmpty() -> respondAndClose(socket, "200 OK", obsOverlay, cors, "text/html; charset=utf-8")
@@ -1149,7 +1156,8 @@ class SubtitleServer(
         closeQuietly(socket)
     }
 
-    private fun openStream(socket: Socket, viewer: Boolean, cors: String, checkedKey: String, legacy: Boolean = false) {
+    private fun openStream(socket: Socket, viewer: Boolean, cors: String, checkedKey: String, legacy: Boolean = false,
+                           viewerKind: String = "viewer") {
         val head = StringBuilder()
             .append("HTTP/1.1 200 OK\r\n")
             .append("Content-Type: text/event-stream; charset=utf-8\r\n")
@@ -1158,7 +1166,7 @@ class SubtitleServer(
             .append(cors).append("\r\n")
             .append("retry: 2000\n\n")
         val link = if (viewer) "" else makeLinkId()
-        val client = Client(socket, viewer, legacy, link)
+        val client = Client(socket, viewer, legacy, link, if (viewer) viewerKind else "")
         // Başlık, listeye girdikten sonra gelebilecek ilk olaydan önce yazılır (istemci kilidi tutulurken eklenir).
         val count = synchronized(client) {
             val count = synchronized(lock) {
@@ -1179,9 +1187,14 @@ class SubtitleServer(
         }
         // TV akışı açıldı: kalıcı günlüğe (kopma satırıyla birlikte bağlantının ne zaman kurulduğu görünsün; dört platform aynı).
         if (!viewer) logPersistent(tvOpenedLine(client.host, count))
+        else viewerLog.opened(client.viewerKind, client.local, client.openedAt)?.let {
+            // İzleyici (OBS, ikinci ekran) bağlandı: "altyazı OBS'e gitmiyor"da bağlanıp bağlanmadığı görünsün (CS-JVARMM).
+            client.viewerLogged = true
+            logPersistent(it)
+        }
         onClientsChanged?.invoke(count)
         // İstemci bağlantıyı kapatınca okuma biter ve listeden çıkarılır.
-        var why = "TV kapattı"
+        var why = if (viewer) "izleyici kapattı" else "TV kapattı"
         try {
             val input = socket.getInputStream()
             val buffer = ByteArray(1024)
@@ -1257,6 +1270,11 @@ class SubtitleServer(
             val now = monotonicMs()
             logPersistent(tvClosedLine(why, client.host, (now - client.openedAt) / 1000,
                 client.ackAt.takeIf { it >= 0 }?.let { (now - it) / 1000 }))
+        } else if (client.viewer) {
+            val open = (monotonicMs() - client.openedAt) / 1000
+            if (ViewerLinkLog.logsClose(client.viewerLogged, open)) {
+                logPersistent(ViewerLinkLog.closedLine(client.viewerKind, client.local, why ?: client.writeError ?: "kapatıldı", open))
+            }
         }
         closeQuietly(client.socket)
         onClientsChanged?.invoke(count)

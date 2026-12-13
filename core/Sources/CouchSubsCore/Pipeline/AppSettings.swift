@@ -34,6 +34,9 @@ public enum StoreKey {
     public static let localAIKey = "localAIKey"
     /// "Yayın penceresi"nin zemin rengi (`StreamBackground`).
     public static let streamBackground = "streamBackground"
+    /// OBS katmanı ya da ikinci ekran bu kurulumda en az bir kez bağlandı (UserDefaults): Mac'te altyazı sunucusu uygulama
+    /// açılınca açılır (CS-JVARMM). Windows: StoreKeys.ViewerSeen.
+    public static let viewerSeen = "viewerSeen"
 }
 
 /// Ayarlardaki çeviri motoru seçimi. Ücretsiz olan cihaz üstü çeviridir; bulut motorları kullanıcının kendi anahtarıyla
