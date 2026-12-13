@@ -459,6 +459,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     /// <summary>Satırların kaynağı (paket, önbellek, sözlük, aslı, motor) 30 sn'de bir tek satır (<see cref="TranslationSources"/>; CS-UPX35S).</summary>
     private readonly TranslationSources sources = new();
 
+    /// <summary>Paketlerin neden kullanılmadığı (<see cref="PackLogSummary.UnusedReason(string, bool, int?)"/>); kaynak özetinde paket 0 iken bir kez yazılır.</summary>
+    public string? PacksUnusedReason { get => sources.PacksUnused; set => sources.PacksUnused = value; }
+
     /// <summary>Gösterilen satırı kaynak özetine sayar; pencere dolduysa özet satırı günlüğe yazılır.</summary>
     private void CountSource(string origin, string? engine, string source)
     {

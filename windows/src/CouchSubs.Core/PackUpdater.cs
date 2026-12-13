@@ -267,12 +267,24 @@ public sealed partial class PackUpdater : IDisposable
 
     private State Load()
     {
-        try { return JsonSerializer.Deserialize<State>(File.ReadAllText(stateFile)) ?? new State(); }
+        State state;
+        try { state = JsonSerializer.Deserialize<State>(File.ReadAllText(stateFile)) ?? new State(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return new State(); }
+        NoteVersions(state);
+        return state;
+    }
+
+    /// <summary>İnen paketlerin sürümleri günlük özetine (<see cref="PackLogSummary"/>; CS-23K2TN).</summary>
+    private static void NoteVersions(State state)
+    {
+        var versions = new Dictionary<string, long>();
+        foreach (var pack in state.Packs) versions[pack.Id] = pack.Version;
+        PackLogSummary.NoteVersions(versions);
     }
 
     private void Save(State state)
     {
+        NoteVersions(state);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(stateFile)!);

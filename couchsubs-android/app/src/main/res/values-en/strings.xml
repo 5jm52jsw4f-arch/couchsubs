@@ -953,6 +953,7 @@
     <string name="ss_pace_custom_note">The wait times were changed by hand in Advanced. Pick one above to use a ready setting.</string>
     <string name="ss_game_language">Game Language</string>
     <string name="ss_translated_into">Translated into Turkish.</string>
+    <string name="ss_packs_english_only">Game packs are only used for English games.</string>
     <string name="ss_off">Off</string>
     <string name="ss_on">On</string>
     <string name="ss_pack_only">Pack Only</string>

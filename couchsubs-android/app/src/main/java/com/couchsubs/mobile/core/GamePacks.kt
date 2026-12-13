@@ -583,6 +583,8 @@ class GamePackLibrary(
         packs = list
         scope = null
         distinctive = null
+        // Günlük başlığındaki yüklü paket sayısı (PackLogSummary; CS-23K2TN).
+        PackLogSummary.noteInstalled(list.size)
     }
 
     companion object {

@@ -875,7 +875,9 @@ class TranslationService : Service() {
         // Hizmetin sınır/kota/red yanıtının özeti kalıcı ceviri.log'a da gider; logcat tamponu bunu tutmuyordu (#1461).
         com.couchsubs.mobile.translation.TranslationLog.file = File(filesDir, com.couchsubs.mobile.translation.TranslationLog.FILE_NAME)
         // Süreç ölürse sonraki açılıştaki "önceki oturum beklenmedik bitti" satırının son satırı en az bu olur.
-        com.couchsubs.mobile.translation.TranslationLog.write("oturum başladı")
+        // Ayar ve paket özeti kalıcı günlüğe de (CS-23K2TN: oyun dili ve paketlerin durumu ceviri.log'da görünmüyordu).
+        com.couchsubs.mobile.translation.TranslationLog.write("oturum başladı: " +
+            com.couchsubs.mobile.settings.SessionLogSummary.of(settings))
         // breadcrumb kalıcı ceviri.log'a da yazar.
         com.couchsubs.mobile.translation.SentenceTranslator.responseLog = Backend::breadcrumb
         startedAt = System.currentTimeMillis()
@@ -1047,6 +1049,8 @@ class TranslationService : Service() {
         pipeline =SubtitlePipeline(translator, held).apply {
             // GTA 6'nın altyazısı beyazdır: telefon bulunamasa da sohbet balonları (açık zeminde koyu yazı) altyazı olmaz.
             lightInkGame = playsGta6
+            // Paketler hiç kullanılmıyorsa nedeni kaynak özetinde bir kez (oyun dili İngilizce değil, ayar kapalı; CS-23K2TN).
+            packsUnusedReason = if (demo) null else com.couchsubs.mobile.core.PackLogSummary.unusedReason(settings.sourceLanguage, settings.packsEnabled)
             // Altyazı alanında konuşan adıyla satır okundu: ekranda menü yok (#1240).
             onDialogue = { detector.noteDialogue() }
             // Altyazı alanında menünün geçmiş listesi okundu: menü sürer, listeden bekletilen satır gönderilmez.

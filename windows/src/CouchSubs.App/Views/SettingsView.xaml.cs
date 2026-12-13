@@ -62,6 +62,7 @@ public partial class SettingsView : UserControl
             GameLanguageOnly.Visibility = Visibility.Visible;
             GameLanguageOnly.Text = GameLanguage.Items.Count == 1 ? (string)((ComboBoxItem)GameLanguage.Items[0]).Content : text["English"];
         }
+        ShowPacksLanguageNote(settings.SourceLanguage);
         (settings.FreeAreaTarget switch { ResultTarget.Pc => FreePc, ResultTarget.Both => FreeBoth, _ => FreeTv }).IsChecked = true;
         Region.Frame = controller.LastFrame;
         ObsAddress.Text = controller.ObsAddress;
@@ -1918,7 +1919,17 @@ public partial class SettingsView : UserControl
 
     private void OnLanguage(object sender, SelectionChangedEventArgs e)
     {
-        if (GameLanguage.SelectedItem is ComboBoxItem { Tag: string code }) Update(s => s with { SourceLanguage = code });
+        if (GameLanguage.SelectedItem is not ComboBoxItem { Tag: string code }) return;
+        Update(s => s with { SourceLanguage = code });
+        ShowPacksLanguageNote(code);
+    }
+
+    /// <summary>Oyun dili İngilizce değilken paketler hiç kullanılmaz; altında not (CS-23K2TN).</summary>
+    private void ShowPacksLanguageNote(string language)
+    {
+        // OnLanguage InitializeComponent sırasında (öğe seçilince) not oluşmadan çağrılabilir.
+        if (PacksEnglishOnly is null) return;
+        PacksEnglishOnly.Visibility = language == "en" ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>

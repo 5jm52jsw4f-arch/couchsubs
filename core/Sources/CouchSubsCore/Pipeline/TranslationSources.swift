@@ -25,6 +25,15 @@ public final class TranslationSources: @unchecked Sendable {
     private var engines: [(name: String, count: Int)] = []
     private var sent: [String] = []
     private var start: Int?
+    private var unused: String?
+    private var unusedNoted = false
+
+    /// Paketlerin neden kullanılmadığı (`PackLogSummary.unusedReason`); verilirse paket 0 olan ilk özetin sonuna bir kez
+    /// eklenir: `…; paketler kullanılmıyor: oyun dili Japonca (paketler yalnız İngilizce oyunda)` (CS-23K2TN).
+    public var packsUnused: String? {
+        get { lock.withLock { unused } }
+        set { lock.withLock { if newValue != unused { unused = newValue; unusedNoted = false } } }
+    }
 
     public init(windowMs: Int = TranslationSources.windowMs) {
         window = windowMs
@@ -44,7 +53,11 @@ public final class TranslationSources: @unchecked Sendable {
                 if sent.count < Self.samples { sent.append(Self.excerpt(source)) }
             }
             guard now - begun >= window else { return nil }
-            let line = summary(seconds: (now - begun) / 1000)
+            var line = summary(seconds: (now - begun) / 1000)
+            if (counts[Self.pack] ?? 0) == 0, let unused, !unusedNoted {
+                unusedNoted = true
+                line += "; " + unused
+            }
             counts.removeAll()
             engines.removeAll()
             sent.removeAll()

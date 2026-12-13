@@ -228,6 +228,8 @@ class PackStore(
             val list = (0 until (packs?.length() ?: 0)).mapNotNull { packs!!.optJSONObject(it) }.map {
                 Local(it.getString("id"), it.optString("title", it.getString("id")), it.optLong("version"), it.optString("sha256"))
             }
+            // Günlük başlığındaki paket sürümü (PackLogSummary; CS-23K2TN).
+            com.couchsubs.mobile.core.PackLogSummary.noteVersions(list.associate { it.id to it.version })
             json.optLong("checked") to list
         } catch (error: JSONException) {
             0L to emptyList()
@@ -235,6 +237,7 @@ class PackStore(
     }
 
     private fun writeManifest(checked: Long, packs: List<Local>) {
+        com.couchsubs.mobile.core.PackLogSummary.noteVersions(packs.associate { it.id to it.version })
         val json = JSONObject().put("checked", checked).put("packs", org.json.JSONArray(packs.map {
             JSONObject().put("id", it.id).put("title", it.title).put("version", it.version).put("sha256", it.sha256)
         }))

@@ -179,6 +179,8 @@ public final class GameChoice: ObservableObject {
             if let line = packs?.limitLog(forGame: limit) { onLog(line) }
         }
         let current = sense.current
+        // Günlük başlığındaki seçili oyun ve paket sınırı (PackLogSummary; CS-23K2TN).
+        PackLogSummary.noteGame(current?.name, limit: limit)
         source = sense.source
         let needs = xbox && current == nil
         if xboxNeedsGame != needs { xboxNeedsGame = needs }

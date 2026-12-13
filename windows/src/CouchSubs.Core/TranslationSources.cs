@@ -28,6 +28,26 @@ public sealed class TranslationSources(long windowMs = TranslationSources.Window
     private readonly List<(string Name, int Count)> engines = [];
     private readonly List<string> sent = [];
     private long? start;
+    private string? unused;
+    private bool unusedNoted;
+
+    /// <summary>
+    /// Paketlerin neden kullanılmadığı (<see cref="PackLogSummary"/>); verilirse paket 0 olan ilk özetin sonuna bir kez
+    /// eklenir: <c>…; paketler kullanılmıyor: oyun dili Japonca (paketler yalnız İngilizce oyunda)</c> (CS-23K2TN).
+    /// </summary>
+    public string? PacksUnused
+    {
+        get { lock (gate) return unused; }
+        set
+        {
+            lock (gate)
+            {
+                if (value == unused) return;
+                unused = value;
+                unusedNoted = false;
+            }
+        }
+    }
 
     /// <summary>Gösterilen bir satır; pencere dolduysa yazılacak özet satırı döner (içinde bu satır da vardır).</summary>
     public string? Record(string origin, string? engine, string source, long now)
@@ -48,6 +68,11 @@ public sealed class TranslationSources(long windowMs = TranslationSources.Window
             }
             if (now - begun < windowMs) return null;
             var line = Summary((now - begun) / 1000);
+            if (counts.GetValueOrDefault(Pack) == 0 && unused is not null && !unusedNoted)
+            {
+                unusedNoted = true;
+                line += "; " + unused;
+            }
             counts.Clear();
             engines.Clear();
             sent.Clear();

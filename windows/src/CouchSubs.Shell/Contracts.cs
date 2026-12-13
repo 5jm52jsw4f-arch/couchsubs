@@ -355,6 +355,16 @@ public static class SessionSummary
             + $"yardım {On(settings.ScreenTextHelp)}, menü {On(settings.ScreenTextMenus)}, diğer {On(settings.ScreenTextOther)}, "
             + $"menülerde yanına yaz: {On(settings.ScreenTextBeside)}";
     }
+
+    /// <summary>
+    /// Paket özeti (oyun dili, paketlerin durumu, yüklü paketler, seçili oyun; <see cref="PackLogSummary"/>, CS-23K2TN).
+    /// "oturum başladı" satırının ve günlük paylaşımının başlığının sonu; Mac/iPhone SubtitleLog.settingsSummary ve Android
+    /// SessionLogSummary.of aynı.
+    /// </summary>
+    public static string Packs(UserSettings settings) => PackLogSummary.Line(settings.SourceLanguage, settings.GamePacks);
+
+    /// <summary>Günlük paylaşımının ayar satırı: <see cref="ScreenText"/>, <see cref="ScreenTextKinds"/> ve <see cref="Packs"/>.</summary>
+    public static string Header(UserSettings settings) => $"{ScreenText(settings)}, {ScreenTextKinds(settings)}, {Packs(settings)}";
 }
 
 public sealed record UserSettings

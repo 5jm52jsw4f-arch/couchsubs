@@ -163,12 +163,17 @@
                                     </StackPanel>
                                 </c:Unit>
                                 <!-- Oyunun dili (yalnız çeviri modeli olan diller); altında hedef dil bilgisi. -->
-                                <c:Unit Title="{t:T 'Game Language'}" Hint="{t:T 'Translated into Turkish.'}">
-                                    <Grid>
-                                        <ComboBox x:Name="GameLanguage" SelectionChanged="OnLanguage" />
-                                        <TextBlock x:Name="GameLanguageOnly" Visibility="Collapsed" />
-                                    </Grid>
-                                </c:Unit>
+                                <!-- Oyun dili İngilizce değilken altında paket notu (CS-23K2TN; Mac, iPhone ve Android'de aynı). -->
+                                <StackPanel>
+                                    <c:Unit Title="{t:T 'Game Language'}" Hint="{t:T 'Translated into Turkish.'}">
+                                        <Grid>
+                                            <ComboBox x:Name="GameLanguage" SelectionChanged="OnLanguage" />
+                                            <TextBlock x:Name="GameLanguageOnly" Visibility="Collapsed" />
+                                        </Grid>
+                                    </c:Unit>
+                                    <TextBlock x:Name="PacksEnglishOnly" Style="{StaticResource HintText}" Margin="{t:Sp '0,unitHint,0,0'}"
+                                               Text="{t:T 'Game packs are only used for English games.'}" Visibility="Collapsed" />
+                                </StackPanel>
                             </c:SpacedStack>
                         </c:Card>
                         <c:Card Title="{t:T 'Game Packs'}">

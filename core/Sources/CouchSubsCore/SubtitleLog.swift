@@ -79,9 +79,10 @@ public enum SubtitleLog {
             + "menülerde yanına yaz: \(on(settings.screenTextBeside))"
     }
 
-    /// Günlük paylaşımının ayar satırı: `areaSummary` ve `screenTextKinds`.
+    /// Günlük paylaşımının ve "oturum başladı" satırının ayar kısmı: `areaSummary`, `screenTextKinds` ve paket özeti
+    /// (`PackLogSummary.line`: oyun dili, paketlerin durumu, yüklü paketler, seçili oyun; CS-23K2TN).
     public static func settingsSummary(_ settings: UserSettings) -> String {
-        areaSummary(settings) + ", " + screenTextKinds(settings)
+        areaSummary(settings) + ", " + screenTextKinds(settings) + ", " + PackLogSummary.line(settings)
     }
 
     /// Kayıtlı ayarların (`StoreKey.settings`; Mac ve iPhone aynı yere yazar) `settingsSummary`'si; paylaşılan günlüğün

@@ -27,6 +27,9 @@ internal fun collectLogText(app: Context): String {
     }.getOrNull()
     // Sayılıp henüz yazılmamış yinelemelerin özeti kalıcı günlüğe yazılsın.
     runCatching { com.couchsubs.mobile.translation.TranslationLog.flush() }
+    // Paket özeti güncel olsun (CS-23K2TN): yüklü paketler (önbellekten) ve inen paketlerin sürümleri.
+    runCatching { com.couchsubs.mobile.Services.installedPacks(app) }
+    runCatching { com.couchsubs.mobile.Services.packStore.installed() }
     val header = "CouchSubs Android ${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
         "${Build.MANUFACTURER} ${Build.MODEL}" +
         // Ekran yazısı ayarları (#1391).

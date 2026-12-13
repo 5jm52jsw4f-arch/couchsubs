@@ -461,9 +461,15 @@ private struct TranslationSettings: View {
                 if pace.wrappedValue == nil {
                     Text("Custom (Your Earlier Setting)").font(.dsBodyStrong).foregroundStyle(Color.dsText)
                 }
-                DSSelectRow(title: "Game Language", selection: $model.settings.sourceLanguage,
-                            options: [("en", String(localized: "English")), ("ja", String(localized: "Japanese")), ("de", String(localized: "German")), ("fr", String(localized: "French")), ("es", String(localized: "Spanish"))],
-                            hint: "Translated into Turkish.")
+                // Oyun dili İngilizce değilken paketler hiç kullanılmaz (CS-23K2TN); iPhone, Windows ve Android'de aynı not.
+                VStack(alignment: .leading, spacing: DS.unitHintGap) {
+                    DSSelectRow(title: "Game Language", selection: $model.settings.sourceLanguage,
+                                options: [("en", String(localized: "English")), ("ja", String(localized: "Japanese")), ("de", String(localized: "German")), ("fr", String(localized: "French")), ("es", String(localized: "Spanish"))],
+                                hint: "Translated into Turkish.")
+                    if model.settings.sourceLanguage != "en" {
+                        Text("Game packs are only used for English games.").dsMuted()
+                    }
+                }
             }
             DSCard(scrolls: false) {
                 DSCardHeader("Game Packs")

@@ -487,6 +487,8 @@ public final class GamePackLibrary: @unchecked Sendable {
         limited = nil
         infos = packs.map { Info(id: $0.pack.id, title: $0.pack.title, entries: $0.pack.entries.count, builtIn: $0.builtIn) }
         files = packs.map(\.file)
+        // Günlük başlığındaki yüklü paket sayısı (PackLogSummary; CS-23K2TN).
+        PackLogSummary.noteInstalled(count: infos.count)
     }
 
     static func packFiles(in directory: URL) -> [URL] {

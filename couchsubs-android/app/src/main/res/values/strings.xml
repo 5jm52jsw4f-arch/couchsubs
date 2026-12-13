@@ -963,6 +963,7 @@
     <string name="ss_pace_custom_note">Bekleme süreleri Gelişmiş\'te elle değiştirilmiş. Hazır bir ayar için yukarıdan birini seçin.</string>
     <string name="ss_game_language">Oyunun Dili</string>
     <string name="ss_translated_into">Türkçeye çevrilir.</string>
+    <string name="ss_packs_english_only">Oyun paketleri yalnız İngilizce oyunda kullanılır.</string>
     <string name="ss_off">Kapalı</string>
     <string name="ss_on">Açık</string>
     <string name="ss_pack_only">Yalnız Paket</string>

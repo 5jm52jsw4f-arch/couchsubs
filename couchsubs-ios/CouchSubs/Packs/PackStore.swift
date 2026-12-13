@@ -91,6 +91,14 @@ actor PackStore {
     private var manifestFile: URL { directory.appendingPathComponent("manifest.json") }
     private var refreshedFile: URL { directory.appendingPathComponent("refreshed") }
 
+    /// İnen paketlerin sürümleri günlük özetine (`PackLogSummary.noteVersions`).
+    private static func noteVersions(_ manifest: PackManifest?) {
+        guard let manifest else { return }
+        var versions: [String: Int64] = [:]
+        for entry in manifest.packs { if let version = entry.version.flatMap({ Int64($0) }) { versions[entry.id] = version } }
+        PackLogSummary.noteVersions(versions)
+    }
+
     /// Önbellekteki son liste (indirilmiş paketler).
     func cachedManifest() -> PackManifest? {
         (try? Data(contentsOf: manifestFile)).flatMap { try? JSONDecoder().decode(PackManifest.self, from: $0) }
@@ -135,6 +143,8 @@ actor PackStore {
     @discardableResult
     func refresh(force: Bool = false, maxAge: TimeInterval = PackStore.refreshInterval) async throws -> Int {
         lastLogLines = []
+        // Günlük başlığındaki paket sürümü (PackLogSummary; CS-23K2TN): bakılmasa da önbellekteki liste.
+        Self.noteVersions(cachedManifest())
         guard force || needsRefresh(maxAge: maxAge) else { return 0 }
         lastDownloadCount = 0
         lastDownloaded = []
@@ -201,6 +211,7 @@ actor PackStore {
             try? manager.removeItem(at: file)
         }
         try JSONEncoder().encode(PackManifest(packs: saved)).write(to: manifestFile, options: .atomic)
+        Self.noteVersions(PackManifest(packs: saved))
         // Yenileme zamanı yalnız hepsi inince ilerler: inemeyen paket bir sonraki açılışta yeniden denenir.
         if let firstFailure { throw firstFailure }
         if !manager.createFile(atPath: refreshedFile.path, contents: Data()) { throw Failure.badResponse }

@@ -1319,6 +1319,12 @@ public final class SubtitlePipeline {
     /// Satırların kaynağı (paket, önbellek, sözlük, aslı, motor) 30 sn'de bir tek satır (`TranslationSources`; CS-UPX35S).
     private let sources = TranslationSources()
 
+    /// Paketlerin neden kullanılmadığı (`PackLogSummary.unusedReason`); kaynak özetinde paket 0 iken bir kez yazılır.
+    public var packsUnusedReason: String? {
+        get { sources.packsUnused }
+        set { sources.packsUnused = newValue }
+    }
+
     /// Gösterilen satırı kaynak özetine sayar; pencere dolduysa özet satırı günlüğe yazılır.
     private func countSource(_ origin: String, engine: String? = nil, source: String) {
         if let line = sources.record(origin: origin, engine: engine, source: source, at: now()) { log(line) }

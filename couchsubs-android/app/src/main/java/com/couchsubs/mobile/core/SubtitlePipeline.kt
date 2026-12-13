@@ -409,6 +409,11 @@ class SubtitlePipeline(
     @Volatile var onSourceSummary: ((String) -> Unit)? = null
     private val sources = TranslationSources()
 
+    /** Paketlerin neden kullanılmadığı ([PackLogSummary.unusedReason]); kaynak özetinde paket 0 iken bir kez yazılır. */
+    var packsUnusedReason: String?
+        get() = sources.packsUnused
+        set(value) { sources.packsUnused = value }
+
     /** Gösterilen satırı kaynak özetine sayar; pencere dolduysa özet satırı yazılır. */
     private fun countSource(origin: String, engine: String?, source: String) {
         sources.record(origin, engine, source, now())?.let { line -> onSourceSummary?.invoke(line) }

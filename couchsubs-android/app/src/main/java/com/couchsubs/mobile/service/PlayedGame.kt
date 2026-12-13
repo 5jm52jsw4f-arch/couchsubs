@@ -196,6 +196,8 @@ object PlayedGame {
         packs?.limitToGame(sense.packLimit)
         logLimit()
         val current = sense.current
+        // Günlük başlığındaki seçili oyun ve paket sınırı (PackLogSummary; CS-23K2TN).
+        com.couchsubs.mobile.core.PackLogSummary.noteGame(current?.name, sense.packLimit)
         val needs = xbox && current == null
         LiveState.update { it.copy(game = current?.name, xboxNeedsGame = needs) }
         areas.follow(current, sense.source)

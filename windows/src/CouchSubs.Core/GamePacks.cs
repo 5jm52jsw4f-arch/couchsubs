@@ -579,6 +579,8 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         distinctive = null;
         limited = null;
         infos = [.. packs.Select(p => new Info(p.Pack.Id, p.Pack.Title, p.Pack.Entries.Count, p.BuiltIn))];
+        // Günlük başlığındaki yüklü paket sayısı (PackLogSummary; CS-23K2TN).
+        PackLogSummary.NoteInstalled(infos.Count);
     }
 
     private static bool IsPackFile(string name) =>

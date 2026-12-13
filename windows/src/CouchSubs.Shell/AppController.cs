@@ -2928,10 +2928,10 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             MakePipeline();
             if (settings.Dubbing.Enabled && DubbingInstalled) MakeDubber()?.Prepare();
             SubtitleLog.Write($"oturum başladı: {settings.SourceLanguage}→{settings.TargetLanguage}, "
-                + $"motor: {(OnlineTranslationActive ? settings.OnlineEngine.ToString() : "ücretsiz")}, seçilen motor: {settings.Engine}, paketler: {(settings.GamePacks ? "açık" : "kapalı")}, "
+                + $"motor: {(OnlineTranslationActive ? settings.OnlineEngine.ToString() : "ücretsiz")}, seçilen motor: {settings.Engine}, "
                 + $"yalnızca oyun paketi: {(!demoMode && settings.UsesPackOnlySubtitles() ? "açık" : "kapalı")}, "
                 + $"görüntü: {(demoMode ? "deneme modu" : readsCapture ? IsXbox ? "seçilen pencere (Xbox, bağlanılmaz)" : "seçilen pencere" : IsXbox ? "Xbox" : readsWindow ? "Remote Play penceresi" : "PS5")}"
-                + $", {SessionSummary.ScreenText(settings)}, {SessionSummary.ScreenTextKinds(settings)}");
+                + $", {SessionSummary.ScreenText(settings)}, {SessionSummary.ScreenTextKinds(settings)}, {SessionSummary.Packs(settings)}");
             // Dinlenen port her oturumda günlüğe (#1709: 8787 başka uygulamadaydı, günlükte görünmüyordu).
             SubtitleLog.Write(serverStarted ? PortLogLine() : "Altyazı sunucusu açılamadı; TV bağlanamaz");
 
@@ -3676,6 +3676,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         var limit = gameSense.PackLimit;
         services.GamePacks?.LimitToGame(limit);
+        // Günlük başlığındaki seçili oyun ve paket sınırı (PackLogSummary; CS-23K2TN).
+        PackLogSummary.NoteGame(gameSense.Current?.Name, limit);
         var key = limit is null ? null : GameName.Key(limit);
         if (key == loggedPackLimit) return;
         loggedPackLimit = key;
@@ -4101,6 +4103,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             PackOnly = !demoMode && settings.UsesPackOnlySubtitles(),
             ShowSpeakerNames = settings.ShowSpeakerNames,
             SkipsTurkish = settings.TargetLanguage == "tr",
+            // Paketler hiç kullanılmıyorsa nedeni kaynak özetinde bir kez (oyun dili İngilizce değil, ayar kapalı; CS-23K2TN).
+            PacksUnusedReason = demoMode ? null : PackLogSummary.UnusedReason(settings.SourceLanguage, settings.GamePacks),
             DropsScreenText = () => !demoMode && ScreenText.IsGta(gameSense.Current?.Name),
             Echo = SubtitleEcho,
             EchoPaused = sender.Poll,

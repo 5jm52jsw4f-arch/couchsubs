@@ -359,8 +359,7 @@ public partial class ShellWindow : Window
     {
         LogCopy.IsEnabled = false;
         LogCopyText.Text = Localizer.Current["Copying…"];
-        var zip = await LogArchive.CopyAsync(
-            $"{SessionSummary.ScreenText(controller.Settings)}, {SessionSummary.ScreenTextKinds(controller.Settings)}");
+        var zip = await LogArchive.CopyAsync(SessionSummary.Header(controller.Settings));
         LogCopy.IsEnabled = true;
         LogCopyText.Text = Localizer.Current["Copy Log"];
         LogCopiedOk.Visibility = LogShow.Visibility = zip is null ? Visibility.Collapsed : Visibility.Visible;
@@ -395,7 +394,7 @@ public partial class ShellWindow : Window
         ShowLogSend(sending: true);
         var version = AppVersion.Current(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(ShellWindow).Assembly);
         var header = $"CouchSubs {version}, Windows {Environment.OSVersion.Version}, {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
-                     $"{SessionSummary.ScreenText(controller.Settings)}, {SessionSummary.ScreenTextKinds(controller.Settings)}";
+                     SessionSummary.Header(controller.Settings);
         var outcome = await Task.Run(async () =>
         {
             string text;

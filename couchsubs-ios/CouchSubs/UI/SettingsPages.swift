@@ -245,11 +245,17 @@ private struct TranslationPage: View {
                     CustomChoiceNote(hint: "The wait times were changed by hand in Advanced. Pick one above to use a ready setting.")
                 }
             }
-            SettingUnit(title: "Game Language", hint: model.settings.translationEngine != .free
-                        ? "Online engines only translate English games. Other game languages use the free translation." : "Translated into Turkish.") {
-                DSSelect(selection: $model.settings.sourceLanguage,
-                         options: [("en", String(localized: "English")), ("ja", String(localized: "Japanese")), ("de", String(localized: "German")),
-                                   ("fr", String(localized: "French")), ("es", String(localized: "Spanish"))])
+            // Oyun dili İngilizce değilken paketler hiç kullanılmaz (CS-23K2TN); Mac, Windows ve Android'de aynı not.
+            VStack(alignment: .leading, spacing: Mobile.Space.controlToHint) {
+                SettingUnit(title: "Game Language", hint: model.settings.translationEngine != .free
+                            ? "Online engines only translate English games. Other game languages use the free translation." : "Translated into Turkish.") {
+                    DSSelect(selection: $model.settings.sourceLanguage,
+                             options: [("en", String(localized: "English")), ("ja", String(localized: "Japanese")), ("de", String(localized: "German")),
+                                       ("fr", String(localized: "French")), ("es", String(localized: "Spanish"))])
+                }
+                if model.settings.sourceLanguage != "en" {
+                    Text("Game packs are only used for English games.").dsMuted()
+                }
             }
         }
         Tile(spacing: Mobile.Space.unit) {

@@ -49,6 +49,18 @@ class TranslationSources(private val windowMs: Long = WINDOW_MS) {
     private val engines = LinkedHashMap<String, Int>()
     private val samples = mutableListOf<String>()
     private var start: Long? = null
+    private var unusedNoted = false
+
+    /**
+     * Paketlerin neden kullanılmadığı ([PackLogSummary.unusedReason]); verilirse paket 0 olan ilk özetin sonuna bir kez
+     * eklenir: `…; paketler kullanılmıyor: oyun dili Japonca (paketler yalnız İngilizce oyunda)` (CS-23K2TN).
+     */
+    @get:Synchronized @set:Synchronized
+    var packsUnused: String? = null
+        set(value) {
+            if (value != field) unusedNoted = false
+            field = value
+        }
 
     /** Gösterilen bir satır; pencere dolduysa yazılacak özet satırı döner (içinde bu satır da vardır). */
     @Synchronized
@@ -60,7 +72,12 @@ class TranslationSources(private val windowMs: Long = WINDOW_MS) {
             if (samples.size < SAMPLES) samples.add(excerpt(source))
         }
         if (nowMs - begun < windowMs) return null
-        val line = summary((nowMs - begun) / 1000)
+        var line = summary((nowMs - begun) / 1000)
+        val unused = packsUnused
+        if ((counts[PACK] ?: 0) == 0 && unused != null && !unusedNoted) {
+            unusedNoted = true
+            line += "; $unused"
+        }
         counts.clear()
         engines.clear()
         samples.clear()

@@ -234,10 +234,17 @@ public actor PackUpdater {
         guard let data = try? Data(contentsOf: stateFile), let state = try? JSONDecoder().decode(State.self, from: data) else {
             return State(checked: 0, packs: [])
         }
+        Self.noteVersions(state)
         return state
     }
 
+    /// İnen paketlerin sürümleri günlük özetine (`PackLogSummary`; CS-23K2TN).
+    private static func noteVersions(_ state: State) {
+        PackLogSummary.noteVersions(Dictionary(state.packs.map { ($0.id, $0.version) }, uniquingKeysWith: { _, last in last }))
+    }
+
     private func save(_ state: State) {
+        Self.noteVersions(state)
         try? FileManager.default.createDirectory(at: stateFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(state) { try? data.write(to: stateFile, options: .atomic) }
     }

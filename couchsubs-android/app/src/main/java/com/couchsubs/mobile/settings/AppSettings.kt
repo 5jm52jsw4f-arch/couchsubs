@@ -112,10 +112,14 @@ object SessionLogSummary {
             "diğer ${on(other)}, menülerde yanına yaz: ${on(beside)}"
     }
 
-    /** Kayıtlı ayarlardan bütün ayar kısmı: [of] ve [kinds]. */
+    /**
+     * Kayıtlı ayarlardan bütün ayar kısmı: [of], [kinds] ve paket özeti (oyun dili, paketlerin durumu, yüklü paketler,
+     * seçili oyun; [com.couchsubs.mobile.core.PackLogSummary], CS-23K2TN).
+     */
     fun of(settings: AppSettings): String =
         of(settings.autoScreenText, settings.readsGamePhone) + ", " + kinds(settings.screenTextPhone, settings.screenTextMission,
-            settings.screenTextHelp, settings.screenTextMenus, settings.screenTextOther, settings.screenTextBeside)
+            settings.screenTextHelp, settings.screenTextMenus, settings.screenTextOther, settings.screenTextBeside) + ", " +
+            com.couchsubs.mobile.core.PackLogSummary.line(settings.sourceLanguage, settings.packsEnabled)
 }
 
 /**

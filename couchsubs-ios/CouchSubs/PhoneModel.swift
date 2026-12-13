@@ -868,7 +868,7 @@ final class PhoneModel: ObservableObject {
         // Mac'teki gibi: altyazı günlüğünde oturumun dili, motoru ve alanı (günlükten teşhis için).
         SubtitleLog.write("oturum başladı: CouchSubs iOS \(AppIdentity.version), \(settings.sourceLanguage)→\(settings.targetLanguage), "
             + "motor: \(onlineTranslationActive ? settings.onlineEngine.rawValue : "ücretsiz"), "
-            + "seçilen motor: \(settings.translationEngine.rawValue), paketler: \(settings.gamePacks ? "açık" : "kapalı"), "
+            + "seçilen motor: \(settings.translationEngine.rawValue), "
             + "yalnızca oyun paketi: \(!demoMode && settings.usesPackOnlySubtitles ? "açık" : "kapalı"), "
             + "görüntü: \(demoMode ? "deneme modu" : xbox != nil ? "Xbox (Beta)" : "PS5"), " + SubtitleLog.settingsSummary(settings))
         guard let (session, consoleName) = makeSession(xbox: xbox) else { return }
@@ -2292,6 +2292,8 @@ final class PhoneModel: ObservableObject {
         // Deneme satırları paketlerde aranmaz ve havuza önerilmez.
         let active = packsActive && !demoMode
         let disabled = disabledPacks
+        // Paketler hiç kullanılmıyorsa nedeni kaynak özetinde bir kez (oyun dili İngilizce değil, ayar kapalı; CS-23K2TN).
+        pipeline.packsUnusedReason = demoMode ? nil : PackLogSummary.unusedReason(settings)
         if demoMode {
             pipeline.packLookup = nil
             pipeline.onPackMiss = nil

@@ -1,0 +1,75 @@
+{
+  "_": "Günlüğün paket özeti ve paketlerin kullanılmama nedeni (PackLogSummary; CS-23K2TN). Mac/iPhone PackLogSummaryTests, Windows PackLogSummaryTests ve Android PackLogSummaryTest aynı dosyayı okur.",
+  "cases": [
+    {
+      "sourceLanguage": "ja",
+      "packsEnabled": true,
+      "installed": 36,
+      "gta6Version": 19,
+      "game": null,
+      "limit": null,
+      "line": "oyun dili: Japonca (ja), paketler: kapalı: oyun dili İngilizce değil, yüklü paket: 36 (gta-6 v19), seçili oyun: yok, paket sınırı: yok",
+      "unused": "paketler kullanılmıyor: oyun dili Japonca (paketler yalnız İngilizce oyunda)"
+    },
+    {
+      "sourceLanguage": "en",
+      "packsEnabled": true,
+      "installed": 36,
+      "gta6Version": 19,
+      "game": "Grand Theft Auto VI",
+      "limit": "Grand Theft Auto VI",
+      "line": "oyun dili: İngilizce (en), paketler: açık, yüklü paket: 36 (gta-6 v19), seçili oyun: Grand Theft Auto VI, paket sınırı: Grand Theft Auto VI",
+      "unused": null
+    },
+    {
+      "sourceLanguage": "en",
+      "packsEnabled": false,
+      "installed": 2,
+      "gta6Version": null,
+      "game": "Red Dead Redemption 2",
+      "limit": null,
+      "line": "oyun dili: İngilizce (en), paketler: kapalı: ayar, yüklü paket: 2 (gta-6 sürümü yok), seçili oyun: Red Dead Redemption 2, paket sınırı: yok",
+      "unused": "paketler kullanılmıyor: ayarda kapalı"
+    },
+    {
+      "sourceLanguage": "de",
+      "packsEnabled": false,
+      "installed": null,
+      "gta6Version": null,
+      "game": "  ",
+      "limit": null,
+      "line": "oyun dili: Almanca (de), paketler: kapalı: ayar, yüklü paket: bilinmiyor (gta-6 sürümü yok), seçili oyun: yok, paket sınırı: yok",
+      "unused": "paketler kullanılmıyor: ayarda kapalı"
+    },
+    {
+      "sourceLanguage": "en",
+      "packsEnabled": true,
+      "installed": 0,
+      "gta6Version": null,
+      "game": null,
+      "limit": null,
+      "line": "oyun dili: İngilizce (en), paketler: açık, yüklü paket: 0 (gta-6 sürümü yok), seçili oyun: yok, paket sınırı: yok",
+      "unused": "paketler kullanılmıyor: yüklü paket yok"
+    },
+    {
+      "sourceLanguage": "ko",
+      "packsEnabled": true,
+      "installed": 5,
+      "gta6Version": 12,
+      "game": null,
+      "limit": null,
+      "line": "oyun dili: ko, paketler: kapalı: oyun dili İngilizce değil, yüklü paket: 5 (gta-6 v12), seçili oyun: yok, paket sınırı: yok",
+      "unused": "paketler kullanılmıyor: oyun dili ko (paketler yalnız İngilizce oyunda)"
+    }
+  ],
+  "sources": {
+    "windowMs": 30000,
+    "reason": "paketler kullanılmıyor: oyun dili Japonca (paketler yalnız İngilizce oyunda)",
+    "records": [
+      { "at": 0, "origin": "motor", "engine": "ücretsiz", "source": "Hello.", "line": null },
+      { "at": 30000, "origin": "motor", "engine": "ücretsiz", "source": "Bye.", "line": "çeviri kaynakları (30 sn): 2 satır; paket 0, önbellek 0, sözlük 0, aslı 0, motor 2 (ücretsiz 2); motora giden: \"Hello.\", \"Bye.\"; paketler kullanılmıyor: oyun dili Japonca (paketler yalnız İngilizce oyunda)" },
+      { "at": 31000, "origin": "önbellek", "engine": null, "source": "Hello.", "line": null },
+      { "at": 61000, "origin": "motor", "engine": "ücretsiz", "source": "Again.", "line": "çeviri kaynakları (30 sn): 2 satır; paket 0, önbellek 1, sözlük 0, aslı 0, motor 1 (ücretsiz 1); motora giden: \"Again.\"" }
+    ]
+  }
+}

@@ -36,6 +36,16 @@ public class GamePhoneReadingTests
         Assert.True(fresh.ReadsGamePhone);
     }
 
+    /// <summary>Günlük başlığı oyun dilini ve paketlerin durumunu da yazar (CS-23K2TN).</summary>
+    [Fact]
+    public void LogHeaderSaysGameLanguageAndPacks()
+    {
+        var header = SessionSummary.Header(new UserSettings { SourceLanguage = "ja" });
+        Assert.StartsWith(SessionSummary.ScreenText(new UserSettings()) + ", ekran yazısı türleri: ", header);
+        Assert.Contains(", oyun dili: Japonca (ja), paketler: kapalı: oyun dili İngilizce değil, yüklü paket: ", header);
+        Assert.Contains("paketler: kapalı: ayar", SessionSummary.Packs(new UserSettings { GamePacks = false }));
+    }
+
     [Fact]
     public void SessionLogSaysWhetherThePhoneIsRead()
     {
