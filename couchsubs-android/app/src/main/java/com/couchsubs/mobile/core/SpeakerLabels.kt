@@ -25,12 +25,21 @@ import kotlin.math.max
  * ad ("Lucia Caminos was…") etiket değildir. İki noktasız öğrenilmiş adın küçük harfli devamı da etikettir ("Dutch where we
  * don't have to hide."); iki noktayla okunmuş adda değil. Ardından iki büyük harfli ad sözcüğü gelirse ("Sheriff Gray
  * How…") uzun ad öğrenilene dek dokunulmaz.
+ *
+ * Gerçek günlüklerin benzetiminde #1837 sık sözcükleri ve OCR kırıntılarını da ad öğreniyordu ("They push in here…",
+ * "Ohr fuck!", "Yeahr well…", "Nah Get out!" GTA 6; "Parade Master"/"Parade Mastek!" ve iki noktalı reklam satırı
+ * "Experience: Toyota in Japan!" Lies of P): TV'de satır başında "They:" çıkıyordu. Artık zamir/ünlem/sık sözcük
+ * ([plainWords], SpeakerNameGuard.NOT_NAMES ile ortak), sonuna harf yapışmış sık sözcük ("Ohr", "Yeahr") ve tireyle biten
+ * okunuş ad değildir; aynı sözcüğün OCR varyantları ("Master", "Mast", "Mastek"; "Beach", "Leacher") ayrı ilk sözcük
+ * sayılmaz; iki noktayla öğrenilen ad en az iki ayrı cümlede okunmuş olmalı.
  */
 class SpeakerLabels {
     data class Fix(val label: String, val name: String?)
     data class Result(val text: String, val fix: Fix?)
 
     private val known = HashMap<String, Int>()
+    /** Ad → ardından okunan ayrı cümlelerin anahtarları (en çok iki; iki noktasız okunuşu etiket saymak için). */
+    private val knownSentences = HashMap<String, MutableSet<String>>()
     private val order = ArrayList<String>()
     private val raw = HashMap<String, Pair<String, Int>>()
     /** İki noktasız etiket adayı → ardından okunan cümlelerin ayrı ilk sözcükleri ([bareLabel]). */
@@ -41,13 +50,20 @@ class SpeakerLabels {
     /** Çeviriye giden satırın temiz konuşan adı öğrenilir. */
     @Synchronized
     fun learn(source: String) {
-        val name = SpeakerPrefix.split(source)?.name ?: return
+        val split = SpeakerPrefix.split(source) ?: return
+        val name = split.name
         if (!isClean(name) || name.count { it.isLetter() } < 3 || name.lowercase(Locale.ROOT) in OcrNoise.commonWords) return
         if (name !in known) {
             order.add(name)
-            if (order.size > CAPACITY) known.remove(order.removeAt(0))
+            if (order.size > CAPACITY) {
+                val dropped = order.removeAt(0)
+                known.remove(dropped)
+                knownSentences.remove(dropped)
+            }
         }
         known[name] = (known[name] ?: 0) + 1
+        val sentences = knownSentences.getOrPut(name) { HashSet() }
+        if (sentences.size < 2) sentences.add(sentenceKey(split.body))
     }
 
     /** Etiketi onarılmış satır ve yapılan iş (atıldıysa ad null); değişmediyse fix null. */
@@ -100,12 +116,12 @@ class SpeakerLabels {
             if (first.isEmpty() || name.count { it.isLetter() } < 3 || name.length > SpeakerPrefix.MAX_NAME_LENGTH) continue
             if (name !in bare && bare.size >= CAPACITY) bare.clear()
             val seen = bare.getOrPut(name) { HashSet() }
-            if (seen.size < 3) seen.add(first)
+            if (seen.size < 3 && isNewFirstWord(first, seen)) seen.add(first)
         }
         for (length in lengths.reversed()) {
             val name = tokens.take(length).joinToString(" ")
             val learnedBare = (bare[name]?.size ?: 0) >= 2
-            if ((known[name] ?: 0) < 2 && !learnedBare) continue
+            if ((knownSentences[name]?.size ?: 0) < 2 && !learnedBare) continue
             val body = tokens.drop(length).joinToString(" ")
             if (!startsSentence(body)) {
                 // RDR2 adı cümlenin bölünen devamında da yazıyor ("Dutch where we don't have to hide."): yalnız iki noktasız
@@ -127,7 +143,7 @@ class SpeakerLabels {
 
     /** Temiz bilinmeyen etiketin okunduğu ayrı cümle sayısı (bu okuma dahil). */
     private fun sentences(label: String, body: String): Int {
-        val key = body.filter { it.isLetter() }.lowercase(Locale.ROOT).take(12)
+        val key = sentenceKey(body)
         if (raw.size > CAPACITY) raw.clear()
         val entry = raw[label] ?: return 1.also { raw[label] = key to 1 }
         if (entry.first == key) return entry.second
@@ -197,17 +213,57 @@ class SpeakerLabels {
             "nice", "cool", "thought", "maybe", "perhaps", "sounds", "looks", "seems", "feels", "liberty", "vice", "city",
         )
 
+        /**
+         * Zamir, ünlem ve sık sözcükler: konuşan adı değildir (#1694 "It:", #1837 benzetimi "They", "Nah").
+         * SpeakerNameGuard.NOT_NAMES bunları da içerir (cümle içinde korunmaz). Mac/iPhone SpeakerLabels.plainWords, Windows
+         * SpeakerLabels.PlainWords aynı.
+         */
+        val plainWords: Set<String> = setOf(
+            "it", "it's", "its", "he", "she", "we", "they", "him", "her", "his", "us", "them", "me", "my", "our", "your",
+            "this", "that", "these", "those", "there", "here", "what", "who", "why", "how", "when", "where", "yes", "yeah",
+            "no", "not", "oh", "hey", "ok", "okay", "so", "go", "do", "is", "are", "was", "be", "in", "on", "at", "to",
+            "up", "or", "if", "but", "now", "then", "well", "just", "with", "for", "from", "get", "got", "let's",
+            "i", "you", "their", "the", "a", "an", "and", "all", "nah", "yep", "yup", "nope", "ooh", "ohh", "ah", "uh",
+            "um", "hmm", "huh", "whoa", "wow", "hi", "hello", "alright", "right", "sure", "please", "sorry", "thanks",
+            "look", "listen", "wait", "come", "see", "say", "yo", "damn", "shit", "fuck", "god", "jesus", "man",
+            "were", "had", "has", "have", "did", "does", "can", "will", "would", "should", "could", "maybe", "anyway",
+        )
+
+        private fun sentenceKey(body: String) = body.filter { it.isLetter() }.lowercase(Locale.ROOT).take(12)
+
+        /** Sonuna "r"/"l" yapışmış zamir ya da ünlem ("ohr", "ohl", "yeahr", "theyr"). */
+        internal fun isStuckWord(lower: String): Boolean {
+            if (lower.length < 3 || lower.last() !in "rl") return false
+            val stem = lower.dropLast(1)
+            return stem in plainWords || stem in OcrNoise.commonWords
+        }
+
+        /**
+         * Adın ardından okunan yeni ilk sözcük: önceki ilk sözcüklerin OCR varyantı değil ("Master", "Mast", "Mastek";
+         * "Beach", "Leacher"). Uzun olanın baştan kısa olan kadarı karşılaştırılır.
+         */
+        private fun isNewFirstWord(word: String, seen: Set<String>): Boolean = seen.none { other ->
+            val shorter = minOf(word.length, other.length)
+            when {
+                shorter < 3 -> false
+                other.startsWith(word) || word.startsWith(other) -> true
+                else -> shorter >= 4 && similarity(word.take(shorter), other.take(shorter)) >= MIN_SIMILARITY - 1e-9
+            }
+        }
+
         private val contractions = listOf("'s", "’s", "n't", "n’t", "'re", "’re", "'ll", "’ll", "'ve", "’ve", "'d", "’d", "'m", "’m")
 
         /**
          * İki noktasız etiketin sözcüğü: baş harfi büyük, küçük harf de taşıyan ("Arthur"; tümü büyük harfli HUD/menü yazısı
-         * değil), yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil.
+         * değil), yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil. Sonuna harf
+         * yapışmış sık sözcük ("Ohr", "Ohl", "Yeahr") ve tire/kesmeyle biten okunuş ("Lucia-") da ad değil.
          */
         private fun isBareWord(word: String): Boolean {
             val lower = word.lowercase(Locale.ROOT)
             return isClean(word) && word.drop(1).any { it.isLowerCase() } && word.count { it.isLetter() } >= 2 &&
                 contractions.none { lower.endsWith(it) } && lower !in OcrNoise.commonWords &&
-                lower !in SubtitleSegmenter.notNames && lower !in bareNotNames
+                lower !in SubtitleSegmenter.notNames && lower !in bareNotNames && lower !in plainWords &&
+                !isStuckWord(lower) && word.last().isLetter()
         }
 
         private fun startsSentence(body: String): Boolean {

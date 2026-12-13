@@ -13,8 +13,11 @@ public sealed partial class SpeakerNameGuard
 {
     private readonly ConcurrentDictionary<string, byte> _kept = new(StringComparer.Ordinal);
 
-    /// <summary>Görev ve tür sözcükleri: etikette geçse de ad sayılmaz, cümle içinde korunmaz ("SOLDIER:", "OLD MAN:").</summary>
-    public static readonly IReadOnlySet<string> NotNames = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>
+    /// Görev ve tür sözcükleri: etikette geçse de ad sayılmaz, cümle içinde korunmaz ("SOLDIER:", "OLD MAN:"). Zamir, ünlem
+    /// ve sık sözcükler (<see cref="SpeakerLabels.PlainWords"/>; "It: Oh, fuck." #1677) de ad değildir.
+    /// </summary>
+    public static readonly IReadOnlySet<string> NotNames = new HashSet<string>(new[]
     {
         "soldier", "soldiers", "guard", "guards", "man", "men", "woman", "women", "boy", "girl", "kid", "child",
         "radio", "pilot", "copilot", "officer", "enemy", "enemies", "narrator", "voice", "announcer", "intercom",
@@ -25,13 +28,7 @@ public sealed partial class SpeakerNameGuard
         "squad", "leader", "hq", "command", "control", "player", "you", "the", "a", "an", "of", "and", "friendly",
         "hostile", "female", "male", "tv", "news", "reporter", "crowd", "villager", "worker", "scientist", "nurse",
         "cop", "police",
-        // Bozuk okunan renkli ad ("It: Oh, fuck."; #1677 beta.122) zamir ya da sık sözcük olur: ad değildir, korunsaydı
-        // cümle içindeki her "It" DeepL'e çevrilmeden gidiyordu ("It's fine." → "It iyi.").
-        "it", "it's", "its", "he", "she", "we", "they", "him", "her", "his", "us", "them", "me", "my", "our", "your",
-        "this", "that", "these", "those", "there", "here", "what", "who", "why", "how", "when", "where", "yes", "yeah",
-        "no", "not", "oh", "hey", "ok", "okay", "so", "go", "do", "is", "are", "was", "be", "in", "on", "at", "to",
-        "up", "or", "if", "but", "now", "then", "well", "just", "with", "for", "from", "get", "got", "let's",
-    };
+    }.Concat(SpeakerLabels.PlainWords), StringComparer.Ordinal);
 
     /// <summary>Çeviriden korunacak adlar, cümlede beklenen yazılışla ("PRICE" etiketi → "Price").</summary>
     public IReadOnlySet<string> Protected => _kept.Keys.ToHashSet(StringComparer.Ordinal);

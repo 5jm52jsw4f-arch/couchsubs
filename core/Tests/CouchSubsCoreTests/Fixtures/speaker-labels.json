@@ -347,5 +347,191 @@
         "expect": "Sheriff: We like it well enough."
       }
     ]
+  },
+  {
+    "name": "1837 benzetimi GTA 6: zamir ve ünlem ('They', 'Nah') iki noktasız ad öğrenilmez",
+    "learn": [
+      "Nah: Get out!",
+      "Nah: Come on, man."
+    ],
+    "steps": [
+      {
+        "line": "They tried to fuckin' kill me.",
+        "expect": "They tried to fuckin' kill me."
+      },
+      {
+        "line": "They like us! Do whatever you can!",
+        "expect": "They like us! Do whatever you can!"
+      },
+      {
+        "line": "They have security footage, but you can't see our faces.",
+        "expect": "They have security footage, but you can't see our faces."
+      },
+      {
+        "line": "They push in here, you push 'em right out.",
+        "expect": "They push in here, you push 'em right out."
+      },
+      {
+        "line": "Nah Get out!",
+        "expect": "Nah Get out!"
+      },
+      {
+        "line": "Nah We good.",
+        "expect": "Nah We good."
+      }
+    ]
+  },
+  {
+    "name": "1837 benzetimi GTA 6: sonuna harf yapışmış ünlem ('Ohr', 'Ohl', 'Yeahr') ve tireyle biten okunuş ad değil",
+    "learn": [],
+    "steps": [
+      {
+        "line": "Ohr Mattia.",
+        "expect": "Ohr Mattia."
+      },
+      {
+        "line": "Ohr Fuck... the lights...",
+        "expect": "Ohr Fuck... the lights..."
+      },
+      {
+        "line": "Ohr Guys, you know what? Let's do one over there.",
+        "expect": "Ohr Guys, you know what? Let's do one over there."
+      },
+      {
+        "line": "Ohr shit! More of 'em by the dock!",
+        "expect": "Ohr shit! More of 'em by the dock!"
+      },
+      {
+        "line": "Ohl That's what you think this is, huh?",
+        "expect": "Ohl That's what you think this is, huh?"
+      },
+      {
+        "line": "Ohl Wait... oh, there's a laptop back there.",
+        "expect": "Ohl Wait... oh, there's a laptop back there."
+      },
+      {
+        "line": "Yeahr It was always up when he was home.",
+        "expect": "Yeahr It was always up when he was home."
+      },
+      {
+        "line": "Yeahr Nice.",
+        "expect": "Yeahr Nice."
+      },
+      {
+        "line": "Lucia- Why?",
+        "expect": "Lucia- Why?"
+      },
+      {
+        "line": "Lucia- Come on, let's go.",
+        "expect": "Lucia- Come on, let's go."
+      }
+    ]
+  },
+  {
+    "name": "1837 benzetimi: aynı sözcüğün OCR varyantları ayrı ilk sözcük sayılmaz ('Parade Master', 'Ocean Beach')",
+    "learn": [],
+    "steps": [
+      {
+        "line": "Parade Master.",
+        "expect": "Parade Master."
+      },
+      {
+        "line": "Parade Mastek!",
+        "expect": "Parade Mastek!"
+      },
+      {
+        "line": "Parade Mast!",
+        "expect": "Parade Mast!"
+      },
+      {
+        "line": "Parade Mastct!",
+        "expect": "Parade Mastct!"
+      },
+      {
+        "line": "Ocean Beach.",
+        "expect": "Ocean Beach."
+      },
+      {
+        "line": "Ocean Leach.",
+        "expect": "Ocean Leach."
+      },
+      {
+        "line": "Ocean Leacher.",
+        "expect": "Ocean Leacher."
+      }
+    ]
+  },
+  {
+    "name": "1837 benzetimi Lies of P: iki noktayla tek cümlede okunan reklam satırı ad öğretmez",
+    "learn": [
+      "Experience: Toyota in Japan!",
+      "Experience: Toyota in Japan!",
+      "Experience: Toyota in Japan!"
+    ],
+    "steps": [
+      {
+        "line": "Experience Toyota in Japan!",
+        "expect": "Experience Toyota in Japan!"
+      }
+    ]
+  },
+  {
+    "name": "1837 benzetimi: gerçek adlar öğrenilmeye devam eder (RDR2 Dutch, Hosea, Sadie, John; GTA 6 Jason, Cal, Boobie)",
+    "learn": [
+      "Jason: Hey.",
+      "Jason: Let's go.",
+      "Boobie: What's up?",
+      "Boobie: Ay, come on."
+    ],
+    "steps": [
+      {
+        "line": "Dutch We need money.",
+        "expect": "Dutch We need money."
+      },
+      {
+        "line": "Dutch Arthur, you're back!",
+        "expect": "Dutch: Arthur, you're back!"
+      },
+      {
+        "line": "Hosea Well, well.",
+        "expect": "Hosea Well, well."
+      },
+      {
+        "line": "Hosea I'm getting too old for this.",
+        "expect": "Hosea: I'm getting too old for this."
+      },
+      {
+        "line": "Sadie Come on!",
+        "expect": "Sadie Come on!"
+      },
+      {
+        "line": "Sadie They're here!",
+        "expect": "Sadie: They're here!"
+      },
+      {
+        "line": "John Yeah, alright.",
+        "expect": "John Yeah, alright."
+      },
+      {
+        "line": "John Hey, Arthur.",
+        "expect": "John: Hey, Arthur."
+      },
+      {
+        "line": "Jason We gotta move.",
+        "expect": "Jason: We gotta move."
+      },
+      {
+        "line": "Boobie Listen, man.",
+        "expect": "Boobie: Listen, man."
+      },
+      {
+        "line": "Cal You guys are crazy.",
+        "expect": "Cal You guys are crazy."
+      },
+      {
+        "line": "Cal Okay, fine.",
+        "expect": "Cal: Okay, fine."
+      }
+    ]
   }
 ]

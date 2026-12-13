@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.couchsubs.mobile.translation
 
+import com.couchsubs.mobile.core.SpeakerLabels
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -21,7 +22,10 @@ class SpeakerNameGuard {
     }
 
     companion object {
-        /** Görev ve tür sözcükleri: etikette geçse de ad sayılmaz, cümle içinde korunmaz ("SOLDIER:", "OLD MAN:"). */
+        /**
+         * Görev ve tür sözcükleri: etikette geçse de ad sayılmaz, cümle içinde korunmaz ("SOLDIER:", "OLD MAN:"). Zamir,
+         * ünlem ve sık sözcükler ([SpeakerLabels.plainWords]; "It: Oh, fuck." #1677) de ad değildir.
+         */
         val NOT_NAMES: Set<String> = setOf(
             "soldier", "soldiers", "guard", "guards", "man", "men", "woman", "women", "boy", "girl", "kid", "child",
             "radio", "pilot", "copilot", "officer", "enemy", "enemies", "narrator", "voice", "announcer", "intercom",
@@ -32,13 +36,7 @@ class SpeakerNameGuard {
             "squad", "leader", "hq", "command", "control", "player", "you", "the", "a", "an", "of", "and", "friendly",
             "hostile", "female", "male", "tv", "news", "reporter", "crowd", "villager", "worker", "scientist", "nurse",
             "cop", "police",
-            // Bozuk okunan renkli ad ("It: Oh, fuck."; #1677 beta.122) zamir ya da sık sözcük olur: ad değildir, korunsaydı
-            // cümle içindeki her "It" DeepL'e çevrilmeden gidiyordu ("It's fine." → "It iyi.").
-            "it", "it's", "its", "he", "she", "we", "they", "him", "her", "his", "us", "them", "me", "my", "our", "your",
-            "this", "that", "these", "those", "there", "here", "what", "who", "why", "how", "when", "where", "yes", "yeah",
-            "no", "not", "oh", "hey", "ok", "okay", "so", "go", "do", "is", "are", "was", "be", "in", "on", "at", "to",
-            "up", "or", "if", "but", "now", "then", "well", "just", "with", "for", "from", "get", "got", "let's",
-        )
+        ) + SpeakerLabels.plainWords
 
         /**
          * Etiketteki addan korunacak sözcükler: en az iki harf, yalnız harf/kesme/tire, görev sözcüğü değil. Tümü büyük

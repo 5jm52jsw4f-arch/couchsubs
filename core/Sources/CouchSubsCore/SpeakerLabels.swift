@@ -28,6 +28,13 @@ import Foundation
 /// ardından küçük harfle süren devam satırı da etikettir ("Dutch where we don't have to hide."); iki noktayla öğrenilmiş
 /// adda değil. Ardından iki büyük harfli ad sözcüğü gelirse ("Sheriff Gray How…") uzun ad öğrenilene dek dokunulmaz.
 ///
+/// Gerçek günlüklerin benzetiminde #1837 sık sözcükleri ve OCR kırıntılarını da ad öğreniyordu ("They push in here…",
+/// "Ohr fuck!", "Yeahr well…", "Nah Get out!" GTA 6; "Parade Master"/"Parade Mastek!" ve iki noktalı reklam satırı
+/// "Experience: Toyota in Japan!" Lies of P): TV'de satır başında "They:" çıkıyordu. Artık zamir/ünlem/sık sözcük
+/// (`plainWords`, SpeakerNames.notNames ile ortak), sonuna harf yapışmış sık sözcük ("Ohr", "Yeahr") ve tireyle biten
+/// okunuş ad değildir; aynı sözcüğün OCR varyantları ("Master", "Mast", "Mastek"; "Beach", "Leach") ayrı ilk sözcük
+/// sayılmaz; iki noktayla öğrenilen ad en az iki ayrı cümlede okunmuş olmalı (aynı reklam satırı tekrar okununca ad olmaz).
+///
 /// Windows (SpeakerLabels.cs) ve Android (SpeakerLabels.kt) aynı kuralı uygular; ortak deneme dosyası
 /// Fixtures/speaker-labels.json.
 public final class SpeakerLabels {
@@ -36,6 +43,8 @@ public final class SpeakerLabels {
 
     /// Ad → çeviriye giden satır sayısı.
     private var known: [String: Int] = [:]
+    /// Ad → ardından okunan ayrı cümlelerin anahtarları (en çok iki; iki noktasız okunuşu etiket saymak için).
+    private var knownSentences: [String: Set<String>] = [:]
     private var order: [String] = []
     /// Temiz ama bilinmeyen etiket → son cümlenin anahtarı ve okunduğu ayrı cümle sayısı.
     private var raw: [String: (key: String, sentences: Int)] = [:]
@@ -48,6 +57,7 @@ public final class SpeakerLabels {
 
     public func reset() {
         known = [:]
+        knownSentences = [:]
         order = []
         raw = [:]
         bare = [:]
@@ -56,14 +66,22 @@ public final class SpeakerLabels {
 
     /// Çeviriye giden satırın temiz konuşan adı öğrenilir.
     public func learn(_ source: String) {
-        guard let name = SpeakerPrefix.split(source)?.name, Self.isClean(name), name.filter(\.isLetter).count >= 3,
-              !OcrNoise.commonWords.contains(name.lowercased()) else { return }
+        guard let split = SpeakerPrefix.split(source), Self.isClean(split.name), split.name.filter(\.isLetter).count >= 3,
+              !OcrNoise.commonWords.contains(split.name.lowercased()) else { return }
+        let name = split.name
         if known[name] == nil {
             order.append(name)
-            if order.count > Self.capacity { known[order.removeFirst()] = nil }
+            if order.count > Self.capacity {
+                let dropped = order.removeFirst()
+                known[dropped] = nil
+                knownSentences[dropped] = nil
+            }
         }
         known[name, default: 0] += 1
+        if knownSentences[name, default: []].count < 2 { knownSentences[name, default: []].insert(Self.sentenceKey(split.body)) }
     }
+
+    private static func sentenceKey(_ body: String) -> String { String(body.filter(\.isLetter).lowercased().prefix(12)) }
 
     /// Etiketi onarılmış satır ve yapılan iş (günlük için: eski etiket ve yerine geçen ad; atıldıysa ad nil). Değişmediyse
     /// fix nil.
@@ -134,12 +152,14 @@ public final class SpeakerLabels {
             let name = tokens[..<length].joined(separator: " ")
             guard !first.isEmpty, name.filter(\.isLetter).count >= 3, name.count <= SpeakerPrefix.maxNameLength else { continue }
             if bare[name] == nil, bare.count >= Self.capacity { bare = [:] }
-            if bare[name, default: []].count < 3 { bare[name, default: []].insert(first) }
+            if bare[name, default: []].count < 3, Self.isNewFirstWord(first, among: bare[name, default: []]) {
+                bare[name, default: []].insert(first)
+            }
         }
         for length in lengths.reversed() {
             let name = tokens[..<length].joined(separator: " ")
             let learnedBare = (bare[name]?.count ?? 0) >= 2
-            guard known[name, default: 0] >= 2 || learnedBare else { continue }
+            guard (knownSentences[name]?.count ?? 0) >= 2 || learnedBare else { continue }
             let body = tokens[length...].joined(separator: " ")
             guard Self.startsSentence(body) else {
                 // RDR2 adı cümlenin bölünen devamında da yazıyor ("Dutch where we don't have to hide."): yalnız iki noktasız
@@ -159,15 +179,49 @@ public final class SpeakerLabels {
         return nil
     }
 
+    /// Zamir, ünlem ve sık sözcükler: konuşan adı değildir (#1694 "It:", #1837 benzetimi "They", "Nah"). SpeakerNames.notNames
+    /// bunları da içerir (cümle içinde korunmaz). Windows SpeakerLabels.PlainWords, Android SpeakerLabels.plainWords aynı.
+    public static let plainWords: Set<String> = [
+        "it", "it's", "its", "he", "she", "we", "they", "him", "her", "his", "us", "them", "me", "my", "our", "your",
+        "this", "that", "these", "those", "there", "here", "what", "who", "why", "how", "when", "where", "yes", "yeah",
+        "no", "not", "oh", "hey", "ok", "okay", "so", "go", "do", "is", "are", "was", "be", "in", "on", "at", "to",
+        "up", "or", "if", "but", "now", "then", "well", "just", "with", "for", "from", "get", "got", "let's",
+        "i", "you", "their", "the", "a", "an", "and", "all", "nah", "yep", "yup", "nope", "ooh", "ohh", "ah", "uh",
+        "um", "hmm", "huh", "whoa", "wow", "hi", "hello", "alright", "right", "sure", "please", "sorry", "thanks",
+        "look", "listen", "wait", "come", "see", "say", "yo", "damn", "shit", "fuck", "god", "jesus", "man",
+        "were", "had", "has", "have", "did", "does", "can", "will", "would", "should", "could", "maybe", "anyway",
+    ]
+
     /// İki noktasız etiketin sözcüğü: baş harfi büyük, küçük harf de taşıyan ("Arthur"; tümü büyük harfli HUD/menü yazısı değil),
-    /// yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil.
+    /// yalnız harf/kesme/tire, kısaltma ("It's", "Couldn't"), sık sözcük ya da görev adı değil. Sonuna harf yapışmış sık
+    /// sözcük ("Ohr", "Ohl", "Yeahr") ve tire/kesmeyle biten okunuş ("Lucia-") da ad değil.
     private static func isBareWord(_ word: String) -> Bool {
         let lower = word.lowercased()
         let contraction = ["'s", "’s", "n't", "n’t", "'re", "’re", "'ll", "’ll", "'ve", "’ve", "'d", "’d", "'m", "’m"]
             .contains { lower.hasSuffix($0) }
         return isClean(word) && word.dropFirst().contains(where: \.isLowercase)
             && word.filter(\.isLetter).count >= 2 && !contraction && !OcrNoise.commonWords.contains(lower)
-            && !SubtitleSegmenter.notNames.contains(lower) && !bareNotNames.contains(lower)
+            && !SubtitleSegmenter.notNames.contains(lower) && !bareNotNames.contains(lower) && !plainWords.contains(lower)
+            && !isStuckWord(lower) && word.last?.isLetter == true
+    }
+
+    /// Sonuna "r"/"l" yapışmış zamir ya da ünlem ("ohr", "ohl", "yeahr", "theyr").
+    static func isStuckWord(_ lower: String) -> Bool {
+        guard lower.count >= 3, let last = lower.last, "rl".contains(last) else { return false }
+        let stem = String(lower.dropLast())
+        return plainWords.contains(stem) || OcrNoise.commonWords.contains(stem)
+    }
+
+    /// Adın ardından okunan yeni ilk sözcük: önceki ilk sözcüklerin OCR varyantı değil ("Master", "Mast", "Mastek",
+    /// "M"; "Beach", "Leach", "veach").
+    private static func isNewFirstWord(_ word: String, among seen: Set<String>) -> Bool {
+        return !seen.contains { other in
+            let shorter = min(word.count, other.count)
+            guard shorter >= 3 else { return false }
+            if other.hasPrefix(word) || word.hasPrefix(other) { return true }
+            // Sondan uzamış okunuş da varyant ("Beach" / "Leacher"): uzun olanın baştan kısa olan kadarı karşılaştırılır.
+            return shorter >= 4 && similarity(Array(word.prefix(shorter)), Array(other.prefix(shorter))) >= minSimilarity - 1e-9
+        }
     }
 
     private static func letters(_ text: String) -> String { text.filter(\.isLetter).lowercased() }
@@ -187,7 +241,7 @@ public final class SpeakerLabels {
 
     /// Temiz bilinmeyen etiketin okunduğu ayrı cümle sayısı (bu okuma dahil).
     private func sentences(_ label: String, _ body: String) -> Int {
-        let key = String(body.filter(\.isLetter).lowercased().prefix(12))
+        let key = Self.sentenceKey(body)
         if raw.count > Self.capacity { raw = [:] }
         guard var entry = raw[label] else {
             raw[label] = (key, 1)
