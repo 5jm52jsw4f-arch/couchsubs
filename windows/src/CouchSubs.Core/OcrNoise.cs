@@ -215,6 +215,10 @@ public static partial class OcrNoise
         // Konuşan adına yapışık açılan parantez ("[Billy: Holy shit."; #1576 beta.121): işaret adın önüne yapışmış.
         if (tokens.Length > 1 && IsBracketedLabel(tokens[0])) return string.Join(' ', [tokens[0][1..], .. tokens[1..]]);
         if (GarbledLabel(tokens) is > 0 and var label) return string.Join(' ', tokens[label..]);
+        // Renkli adın yalnız imden ("[:") ya da bir iki harf ve iki imden ("Fl.-") oluşan okunuşu ("[: Fuck everyone else,
+        // Lu.", "Fl.- Don't stop 'til Cuba."; #1735 g1747, Windows beta.127 GTA 6): ardından büyük harfle cümle başlıyorsa atılır.
+        if (tokens.Length > 1 && IsPunctuatedCrumb(tokens[0]) && StartsCapital(tokens[1]) && tokens[1..].Any(t => t.Any(char.IsLower)))
+            return string.Join(' ', tokens[1..]);
         if (LowercaseCrumbs(tokens) is > 0 and var crumbs) return string.Join(' ', tokens[crumbs..]);
         // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
         // ad kalır.
@@ -289,7 +293,12 @@ public static partial class OcrNoise
     /// </summary>
     internal static int GarbledLabel(string[] tokens)
     {
-        for (var count = 1; count <= 3 && count < tokens.Length; count++)
+        // Renkli adın harfleri dik çizgi okunmuşsa ("I III I I a: It's now or never, Jay!"; #1735 g1709, Windows beta.127
+        // GTA 6) etiketin önünde çizgi parçaları dizilir; TV'de çevirinin başında "| | |" gibi görünüyordu. Bu dizi etikete
+        // sayılır ve etiket bozuktur.
+        var strokes = StrokeRun(tokens);
+        var limit = Math.Max(3, strokes + 1);
+        for (var count = 1; count <= limit && count < tokens.Length; count++)
         {
             var last = tokens[count - 1];
             var bullet = last.Length > 1 && Bullets.Contains(last[^1]) && char.IsLetter(last[^2]);
@@ -312,7 +321,8 @@ public static partial class OcrNoise
                     && !(questioned && name.Count(char.IsLetter) <= 2))) return 0;
             if (label[0] == '(' && label.TrimEnd(':', '：').EndsWith(')')) return 0;
             var core = last[..^1];
-            var garbled = bullet || questioned || tokens[..count].Any(token => !char.IsLetter(token[0]))
+            var garbled = bullet || questioned || (count >= 3 && strokes >= count - 1)
+                          || tokens[..count].Any(token => !char.IsLetter(token[0]))
                           || (core.Length > 0 && char.IsLower(core[0]) && (core.Count(char.IsLetter) <= 3 || core.Contains('-'))
                               && !CommonWords.Contains(core.ToLowerInvariant()));
             if (!garbled) return 0;
@@ -323,6 +333,35 @@ public static partial class OcrNoise
             return count;
         }
         return 0;
+    }
+
+    /// <summary>
+    /// İmli ad kırıntısı: bir iki harf ve ardından en az iki farklı im ("Fl.-", "I:-"; "Oh...", "Uh--" değil) ya da harfsiz, iki nokta taşıyan im dizisi
+    /// ("[:", "(:"). Mac/iPhone (isPunctuatedCrumb) ve Android (isPunctuatedCrumb) aynı.
+    /// </summary>
+    private static bool IsPunctuatedCrumb(string token)
+    {
+        const string marks = ".-:;_–—";
+        if (token.Length is < 2 or > 5) return false;
+        if (!token.Any(char.IsLetterOrDigit))
+            return token.Contains(':') && token.All(c => marks.Contains(c) || c is '[' or ']' or '(' or ')');
+        var letters = token.TakeWhile(char.IsLetter).Count();
+        var tail = token[letters..];
+        return letters is 1 or 2 && tail.Length >= 2 && tail.All(c => marks.Contains(c)) && tail.Distinct().Count() >= 2;
+    }
+
+    private static bool StartsCapital(string token) =>
+        token.TrimStart('"', '\'', '“', '‘', '¿', '¡').FirstOrDefault() is var c && char.IsLetter(c) && char.IsUpper(c);
+
+    /// <summary>
+    /// Satır başındaki yalnız dik çizgiden ("I", "III", "l", "|", "1") oluşan parçaların sayısı; en çok beş. Mac/iPhone
+    /// (strokeRun) ve Android (strokeRun) aynı.
+    /// </summary>
+    private static int StrokeRun(string[] tokens)
+    {
+        var run = 0;
+        while (run < 5 && run < tokens.Length && tokens[run].Length is >= 1 and <= 3 && tokens[run].All(c => Strokes.Contains(c))) run++;
+        return run;
     }
 
     /// <summary>

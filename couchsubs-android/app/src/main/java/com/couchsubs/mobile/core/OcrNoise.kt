@@ -195,6 +195,11 @@ object OcrNoise {
         if (tokens.size > 1 && isBracketedLabel(tokens[0])) return (listOf(tokens[0].drop(1)) + tokens.drop(1)).joinToString(" ")
         val label = garbledLabel(tokens)
         if (label > 0) return tokens.drop(label).joinToString(" ")
+        // Renkli adın yalnız imden ("[:") ya da bir iki harf ve iki imden ("Fl.-") oluşan okunuşu ("[: Fuck everyone else,
+        // Lu.", "Fl.- Don't stop 'til Cuba."; #1735 g1747, Windows beta.127 GTA 6): ardından büyük harfle cümle başlıyorsa atılır.
+        if (tokens.size > 1 && isPunctuatedCrumb(tokens[0]) && startsCapital(tokens[1]) &&
+            tokens.drop(1).any { token -> token.any { it.isLowerCase() } }
+        ) return tokens.drop(1).joinToString(" ")
         val crumbs = lowercaseCrumbs(tokens)
         if (crumbs > 0) return tokens.drop(crumbs).joinToString(" ")
         // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
@@ -268,8 +273,13 @@ object OcrNoise {
      * Windows (OcrNoise.GarbledLabel) ve Mac/iPhone (OcrNoise.garbledLabel) aynı kuralı uygular.
      */
     internal fun garbledLabel(tokens: List<String>): Int {
+        // Renkli adın harfleri dik çizgi okunmuşsa ("I III I I a: It's now or never, Jay!"; #1735 g1709, Windows beta.127
+        // GTA 6) etiketin önünde çizgi parçaları dizilir; TV'de çevirinin başında "| | |" gibi görünüyordu. Bu dizi etikete
+        // sayılır ve etiket bozuktur.
+        val strokeCount = strokeRun(tokens)
+        val limit = maxOf(3, strokeCount + 1)
         var count = 1
-        while (count <= 3 && count < tokens.size) {
+        while (count <= limit && count < tokens.size) {
             val last = tokens[count - 1]
             val bullet = last.length > 1 && last.last() in BULLETS && last[last.length - 2].isLetter()
             val paren = isParenColon(last)
@@ -293,7 +303,8 @@ object OcrNoise {
                 }) return 0
             if (label.first() == '(' && label.trimEnd(':', '：').endsWith(")")) return 0
             val core = last.dropLast(1)
-            val garbled = bullet || questioned || tokens.take(count).any { !it.first().isLetter() } ||
+            val garbled = bullet || questioned || (count >= 3 && strokeCount >= count - 1) ||
+                tokens.take(count).any { !it.first().isLetter() } ||
                 (core.firstOrNull()?.isLowerCase() == true && (core.count { it.isLetter() } <= 3 || core.contains('-')) &&
                     core.lowercase(java.util.Locale.ROOT) !in commonWords)
             if (!garbled) return 0
@@ -305,6 +316,34 @@ object OcrNoise {
             return count
         }
         return 0
+    }
+
+    /**
+     * İmli ad kırıntısı: bir iki harf ve ardından en az iki farklı im ("Fl.-", "I:-"; "Oh...", "Uh--" değil) ya da harfsiz, iki nokta taşıyan im dizisi
+     * ("[:", "(:"). Windows (IsPunctuatedCrumb) ve Mac/iPhone (isPunctuatedCrumb) aynı.
+     */
+    private fun isPunctuatedCrumb(token: String): Boolean {
+        val marks = ".-:;_–—"
+        if (token.length !in 2..5) return false
+        if (token.none { it.isLetterOrDigit() }) return ':' in token && token.all { it in marks || it in "[]()" }
+        val letters = token.takeWhile { it.isLetter() }.length
+        val tail = token.drop(letters)
+        return letters in 1..2 && tail.length >= 2 && tail.all { it in marks } && tail.toSet().size >= 2
+    }
+
+    private fun startsCapital(token: String): Boolean {
+        val first = token.trimStart('"', '\'', '“', '‘', '¿', '¡').firstOrNull() ?: return false
+        return first.isLetter() && first.isUpperCase()
+    }
+
+    /**
+     * Satır başındaki yalnız dik çizgiden ("I", "III", "l", "|", "1") oluşan parçaların sayısı; en çok beş. Windows
+     * (StrokeRun) ve Mac/iPhone (strokeRun) aynı.
+     */
+    private fun strokeRun(tokens: List<String>): Int {
+        var run = 0
+        while (run < 5 && run < tokens.size && tokens[run].length in 1..3 && tokens[run].all { it in STROKES }) run++
+        return run
     }
 
     /**
