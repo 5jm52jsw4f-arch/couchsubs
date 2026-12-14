@@ -177,6 +177,10 @@ public static partial class OcrNoise
         if (marks > 1 && tokens[marks - 1] == "Y" && char.IsLower(tokens[marks].FirstOrDefault(char.IsLetter))) marks--;
         var rest = tokens[marks..];
         var first = rest[0];
+        // Önceki altyazının süren cümlesinin önündeki ad kırıntısı ("I. it's probably the last one…", "i; has been for
+        // nothing.", "L] it's not even…"; #1735 g1029): cümle küçük harfle sürer, yalnız kırıntı atılır.
+        if (marks == 1 && rest.Length >= 2 && IsContinuationMark(tokens[0]) && char.IsLetter(first[0]) && char.IsLower(first[0]))
+            return string.Join(' ', rest);
         var letter = first.FirstOrDefault(char.IsLetter);
         if (letter == '\0' || !char.IsUpper(letter) || first.TrimStart('"', '\'', '“', '‘', '(', '[', '¿', '¡')[0] != letter) return line;
         var speaker = first.EndsWith(':');
@@ -361,6 +365,12 @@ public static partial class OcrNoise
     {
         var token = tokens[index];
         if (IsLooseMark(token, index > 0)) return false;
+        // Noktalamalı tek harf ("I.", "I:", "L]") ardından küçük harfle süren sözcük: adın okunuşu, cümle öncekinden sürüyor.
+        if (index == 0 && IsContinuationMark(token) && index + 1 < tokens.Length && char.IsLower(tokens[index + 1][0])) return false;
+        // Küçük "i" kırıntısından sonraki en çok iki harfli küçük parça ("i if Maybe... I kill you!"; #1735 g1029, renkli
+        // "Mattia:" adının okunuşu): ardından büyük harfle cümle başlatan sık sözcük gelirse o da kırıntıdır.
+        if (index == 1 && tokens[0] == "i" && token.Length is 1 or 2 && token.All(c => char.IsLetter(c) && char.IsLower(c))
+            && index + 1 < tokens.Length && StartsSentence(tokens[index + 1]) && !IsPronounI(tokens[index + 1])) return false;
         // Konuşan adının önündeki tek büyük simge harfi ("J Lucia: All that,"; #1576 beta.121).
         if (token.Length == 1 && char.IsUpper(token[0]) && GlyphLetters.Contains(char.ToLowerInvariant(token[0]))
             && index + 1 < tokens.Length && IsBareLabel(tokens[index + 1])) return false;
@@ -400,6 +410,15 @@ public static partial class OcrNoise
         var letter = word.TrimStart('"', '\'', '“', '‘').FirstOrDefault();
         return char.IsLetter(letter) && char.IsUpper(letter) ? false : null;
     }
+
+    /// <summary>
+    /// Renkli adın noktalamalı tek harf okunuşu ("I.", "I:", "i;", "L]"): İngilizcede ardından küçük harfle süren sözcük
+    /// gelemez. Virgül yok ("I, for one"). Mac/iPhone (isContinuationMark) ve Android (isContinuationMark) aynı.
+    /// </summary>
+    internal static bool IsContinuationMark(string token) => token.Length == 2 && "IilL".Contains(token[0]) && ".:;]".Contains(token[1]);
+
+    /// <summary>Zamir "I" ve kısaltmaları ("I", "I'm", "I'll").</summary>
+    private static bool IsPronounI(string word) => word == "I" || word.StartsWith("I'") || word.StartsWith("I’");
 
     /// <summary>Renkli adın tek büyük harf okunuşu: "G", "L.", "D,", "W:" (A, I, O, U, Y sözcük ya da başka kuralla ayrı).</summary>
     private static bool IsLetterMark(string token) =>

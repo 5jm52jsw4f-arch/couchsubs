@@ -612,10 +612,13 @@ final class GameTermsTests: XCTestCase {
         XCTAssertEqual(DeepLMarkup.wrap("Return to the Stargazer.", glossary: glossary), "Return to the <x>Yıldız Gözcüsü</x>.")
         XCTAssertEqual(DeepLMarkup.wrap("SITE OF GRACE", glossary: glossary), "<x>lütuf noktası</x>")
         XCTAssertNil(DeepLMarkup.wrap("The room was lit.", glossary: glossary))
+        // "Hey" ünlemi çevrilmez: DeepL "Hey, you hear that?" satırını "Selam, duydun mu?" yapıyordu (#1735 g1255).
+        XCTAssertEqual(DeepLMarkup.wrap("Hey, you hear that?", glossary: glossary), "<x>Hey</x>, you hear that?")
+        XCTAssertNil(DeepLMarkup.wrap("They said hey to everyone.", glossary: glossary))
     }
 
     /// Windows ve Android'le aynı iz: üç platformun önbellek anahtarları aynı kalır.
     func testFingerprintMatchesTheOtherPlatforms() {
-        XCTAssertEqual(Glossary.builtIn.fingerprint, "gc973aef2")
+        XCTAssertEqual(Glossary.builtIn.fingerprint, "g98710c9a")
     }
 }

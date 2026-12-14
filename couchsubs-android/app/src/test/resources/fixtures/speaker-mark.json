@@ -152,7 +152,16 @@
     { "in": "|| Let's go.", "out": "Let's go." },
     { "in": "0 Kills remaining", "out": "0 Kills remaining" },
     { "in": "Lucia: I hear that.", "out": "Lucia: I hear that." },
-    { "in": "Mafia II", "out": "Mafia II" }
+    { "in": "Mafia II", "out": "Mafia II" },
+    { "in": "I. it's probably the last one on Earth or somethin'", "out": "it's probably the last one on Earth or somethin'" },
+    { "in": "i; has been for nothing.", "out": "has been for nothing." },
+    { "in": "L] it's not even just the cops we gotta worry about, anymore.", "out": "it's not even just the cops we gotta worry about, anymore." },
+    { "in": "i if Maybe... I kill you!", "out": "Maybe... I kill you!" },
+    { "in": "I, for one, think it's fine.", "out": "I, for one, think it's fine." },
+    { "in": "i think so.", "out": "i think so." },
+    { "in": "i do it all the time.", "out": "i do it all the time." },
+    { "in": "I. it", "out": "I. it" },
+    { "in": "i if I could.", "out": "i if I could." }
   ],
   "pool": [
     { "text": "ill .1 Nah, it's for those crazy fucking guanacos.", "accepts": false },

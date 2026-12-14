@@ -103,6 +103,9 @@ public final class SubtitlePipeline {
         var abandoned = false
         /// İsteğin çeviri sırasına (ya da pakete) verildiği an.
         let enqueuedAt: Int
+        /// Üstteki satırlar az önce tek başına gösterildi, alttakiler başka konuşanın sözü (`LateReply`): iki parça ayrı
+        /// çevrilir. Değer üstteki satır sayısıdır.
+        var replyAt: Int?
         init(number: Int, source: String, box: TextBox?, session: Int, read: ReadInfo, enqueuedAt: Int) {
             self.number = number
             self.source = source
@@ -1194,6 +1197,11 @@ public final class SubtitlePipeline {
         let request = Request(number: lastRequested, source: source, box: box, session: session, read: read ?? currentRead,
                               enqueuedAt: now())
         lineOnScreen = request.number
+        if let shown = lastSent, shown.at > lastClearAt, now() - shown.at < LateReply.withinMs,
+           let head = LateReply.headLines(source: source, shown: shown.source) {
+            request.replyAt = head
+            log(request, "alttaki satır başka konuşanın sözü (üstteki az önce tek başına gösterildi): ayrı çevrilir")
+        }
         lastSent = (source, Rereads.score(source), now())
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
@@ -1451,7 +1459,12 @@ public final class SubtitlePipeline {
             let input = request.prefix?.body ?? source
             // Ayrılan ad çevirmene gitmez; cümle içinde geçtiğinde korunsun diye ayrıca bildirilir (#287).
             if let name = request.prefix?.name { translator.noteSpeaker(name) }
-            let work = Task { try await TranslationProbe.$current.withValue(probe) { try await translator.translate(input) } }
+            let replyAt = request.replyAt
+            let work = Task {
+                try await TranslationProbe.$current.withValue(probe) {
+                    try await LateReply.translate(input, head: replyAt) { try await translator.translate($0) }
+                }
+            }
             self.work = work
             defer { self.work = nil }
             let sentence = try await work.value

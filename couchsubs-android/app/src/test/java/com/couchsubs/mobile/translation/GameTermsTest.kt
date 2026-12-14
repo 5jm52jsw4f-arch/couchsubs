@@ -119,6 +119,9 @@ class GameTermsTest {
         assertEquals("Return to the <x>Yıldız Gözcüsü</x>.", DeepLMarkup.wrap("Return to the Stargazer.", builtIn))
         assertEquals("<x>lütuf noktası</x>", DeepLMarkup.wrap("SITE OF GRACE", builtIn))
         assertEquals(null, DeepLMarkup.wrap("The room was lit.", builtIn))
+        // "Hey" ünlemi çevrilmez: DeepL "Hey, you hear that?" satırını "Selam, duydun mu?" yapıyordu (#1735 g1255).
+        assertEquals("<x>Hey</x>, you hear that?", DeepLMarkup.wrap("Hey, you hear that?", builtIn))
+        assertEquals(null, DeepLMarkup.wrap("They said hey to everyone.", builtIn))
     }
 
     /** Mac/iPhone ve Windows'la aynı iz: üç platformun önbellek anahtarları aynı kalır. */
@@ -128,6 +131,6 @@ class GameTermsTest {
     }
 
     private companion object {
-        const val EXPECTED_FINGERPRINT = "gc973aef2"
+        const val EXPECTED_FINGERPRINT = "g98710c9a"
     }
 }

@@ -158,6 +158,12 @@ public enum OcrNoise {
         if marks > 1, tokens[marks - 1] == "Y", tokens[marks].first(where: \.isLetter)?.isLowercase == true { marks -= 1 }
         let rest = Array(tokens[marks...])
         let first = rest[0]
+        // Önceki altyazının süren cümlesinin önündeki ad kırıntısı ("I. it's probably the last one…", "i; has been for
+        // nothing.", "L] it's not even…"; #1735 g1029): cümle küçük harfle sürer, yalnız kırıntı atılır.
+        if marks == 1, rest.count >= 2, isContinuationMark(tokens[0]),
+           first.first(where: \.isLetter)?.isLowercase == true, first.first?.isLetter == true {
+            return rest.joined(separator: " ")
+        }
         guard let letter = first.first(where: \.isLetter), letter.isUppercase,
               first.drop(while: { "\"'“‘([¿¡".contains($0) }).first == letter else { return line }
         let speaker = first.hasSuffix(":")
@@ -331,6 +337,13 @@ public enum OcrNoise {
     private static func nameMark(_ tokens: [String], at index: Int) -> Bool? {
         var token = tokens[index]
         if isLooseMark(token, afterMark: index > 0) { return false }
+        // Noktalamalı tek harf ("I.", "I:", "L]") ardından küçük harfle süren sözcük: adın okunuşu, cümle öncekinden sürüyor.
+        if index == 0, isContinuationMark(token), index + 1 < tokens.count,
+           tokens[index + 1].first?.isLowercase == true { return false }
+        // Küçük "i" kırıntısından sonraki en çok iki harfli küçük parça ("i if Maybe... I kill you!"; #1735 g1029, renkli
+        // "Mattia:" adının okunuşu): ardından büyük harfle cümle başlatan sık sözcük gelirse o da kırıntıdır.
+        if index == 1, tokens[0] == "i", (1...2).contains(token.count), token.allSatisfy({ $0.isLetter && $0.isLowercase }),
+           index + 1 < tokens.count, startsSentence(tokens[index + 1]), !isPronounI(tokens[index + 1]) { return false }
         // Konuşan adının önündeki tek büyük simge harfi ("J Lucia: All that,"; #1576 beta.121).
         if token.count == 1, let c = token.first, c.isUppercase, let lower = c.lowercased().first, glyphLetters.contains(lower),
            index + 1 < tokens.count, isBareLabel(tokens[index + 1]) { return false }
@@ -371,6 +384,18 @@ public enum OcrNoise {
         if !named && (word == "I" || ["I'", "I’", "I-", "I–", "I—"].contains(where: { word.hasPrefix($0) })) { return nil }
         guard let letter = word.drop(while: { "\"'“‘".contains($0) }).first, letter.isLetter, letter.isUppercase else { return nil }
         return false
+    }
+
+    /// Renkli adın noktalamalı tek harf okunuşu ("I.", "I:", "i;", "L]"): İngilizcede ardından küçük harfle süren sözcük
+    /// gelemez. Virgül yok ("I, for one"). Windows (IsContinuationMark) ve Android (isContinuationMark) aynı.
+    static func isContinuationMark(_ token: String) -> Bool {
+        let chars = Array(token)
+        return chars.count == 2 && "IilL".contains(chars[0]) && ".:;]".contains(chars[1])
+    }
+
+    /// Zamir "I" ve kısaltmaları ("I", "I'm", "I'll").
+    private static func isPronounI(_ word: String) -> Bool {
+        word == "I" || word.hasPrefix("I'") || word.hasPrefix("I’")
     }
 
     /// Renkli adın tek büyük harf okunuşu: "G", "L.", "D,", "W:" (A, I, O, U, Y sözcük ya da başka kuralla ayrı).

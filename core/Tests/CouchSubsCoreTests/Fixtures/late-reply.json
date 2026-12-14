@@ -1,0 +1,21 @@
+{
+  "about": "Ekrandaki altyazının altına sonradan gelen başka konuşanın satırı ayrı çevrilir (GitHub #1735 g1250/g1317, GTA 6). shown: tek başına çevrilip gösterilen satır, source: sonraki okuma, head: üstte kalan satır sayısı (null: ayrılmaz). Mac/iPhone LateReplyTests.swift, Windows LateReplyTests.cs, Android LateReplyTest.kt aynı dosyayı okur.",
+  "cases": [
+    { "shown": "Possible suspects spotted leaving Peacock Bay,", "source": "Possible suspects spotted leaving Peacock Bay,\nNo. But it's not like she has a lot of options.", "head": 1 },
+    { "shown": "Her and Abe were supposed to keep it all anonymous,", "source": "Her and Abe were supposed to keep it all anonymous,\nI want every road flooded and neighboring agencies\nnotified.", "head": 1 },
+    { "shown": "No clue... but, you know, knowing billionaires,", "source": "No clue... but, you know, knowing billionaires,\nOh, oh wait... look at me, I-I-I can't do anything!", "head": 1 },
+    { "shown": "Lucia: Okay, so,", "source": "Lucia: Okay, so,\nJason: Yeah.", "head": 1 },
+    { "shown": "Let's get this APB out,", "source": "Let's get this APB out,\nyou should know who we're looking for by now.", "head": null },
+    { "shown": "Two thousand years old,", "source": "Two thousand years old,\nbut they knew what they were doing, no?", "head": null },
+    { "shown": "Okay, her car's still here.", "source": "Okay, her car's still here.\nPhew, we made it.", "head": null },
+    { "shown": "Last seen firing shots at officers", "source": "Last seen firing shots at officers\nBefore fleeing northbound", "head": null },
+    { "shown": "Possible suspects spotted leaving Peacock Bay,", "source": "Possible suspects spotted leaving Peacock Bay,", "head": null },
+    { "shown": "Possible suspects spotted leaving Peacock Bay,", "source": "Suspects spotted leaving Peacock Bay,\nNo. But it's not like she has a lot of options.", "head": null },
+    { "shown": "or get out his fucking blender and make us daiquiris,", "source": "or get out his fucking blender and make us daiquiris,\n\"I don't know.\"", "head": 1 }
+  ],
+  "parts": [
+    { "input": "Possible suspects spotted leaving Peacock Bay,\nNo. But it's not like she has a lot of options.", "head": 1, "upper": "Possible suspects spotted leaving Peacock Bay,", "lower": "No. But it's not like she has a lot of options." },
+    { "input": "Her and Abe were supposed to keep it all anonymous,\nI want every road flooded and neighboring agencies\nnotified.", "head": 1, "upper": "Her and Abe were supposed to keep it all anonymous,", "lower": "I want every road flooded and neighboring agencies\nnotified." },
+    { "input": "Only one line,", "head": 1, "upper": null, "lower": null }
+  ]
+}

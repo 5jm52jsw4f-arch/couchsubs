@@ -264,6 +264,11 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         public bool Abandoned { get; set; }
         /// <summary>Satırın okunduğu kare (ölçümler için).</summary>
         public ReadInfo Read { get; init; }
+        /// <summary>
+        /// Üstteki satırlar az önce tek başına gösterildi, alttakiler başka konuşanın sözü (<see cref="LateReply"/>): iki parça
+        /// ayrı çevrilir. Değer üstteki satır sayısıdır.
+        /// </summary>
+        public int? ReplyAt { get; set; }
     }
 
     /// <summary>Süren ve sırada bekleyen istekler.</summary>
@@ -1538,6 +1543,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var request = new Request(++lastRequested, source, box, session)
             { Read = read ?? currentRead ?? new ReadInfo(now(), null, null), EnqueuedAt = now() };
         lineOnScreen = request.Number;
+        if (lastSent is { } shown && shown.At > lastClearAt && now() - shown.At < LateReply.WithinMs
+            && LateReply.HeadLines(source, shown.Source) is { } head)
+        {
+            request.ReplyAt = head;
+            Write(request, "alttaki satır başka konuşanın sözü (üstteki az önce tek başına gösterildi): ayrı çevrilir");
+        }
         lastSent = (source, ReadingScore(source), now());
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
@@ -1937,7 +1948,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         string sentence;
         try
         {
-            sentence = await translator.TranslateAsync(input, token);
+            sentence = await LateReply.TranslateAsync(input, request.ReplyAt, part => translator.TranslateAsync(part, token));
         }
         catch (Exception error)
         {

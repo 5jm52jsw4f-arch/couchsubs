@@ -160,6 +160,11 @@ object OcrNoise {
         if (marks > 1 && tokens[marks - 1] == "Y" && tokens[marks].firstOrNull { it.isLetter() }?.isLowerCase() == true) marks--
         val rest = tokens.drop(marks)
         val first = rest[0]
+        // Önceki altyazının süren cümlesinin önündeki ad kırıntısı ("I. it's probably the last one…", "i; has been for
+        // nothing.", "L] it's not even…"; #1735 g1029): cümle küçük harfle sürer, yalnız kırıntı atılır.
+        if (marks == 1 && rest.size >= 2 && isContinuationMark(tokens[0]) && first[0].isLetter() && first[0].isLowerCase()) {
+            return rest.joinToString(" ")
+        }
         val letter = first.firstOrNull { it.isLetter() } ?: return line
         if (!letter.isUpperCase() || first.trimStart('"', '\'', '“', '‘', '(', '[', '¿', '¡').firstOrNull() != letter) return line
         val speaker = first.endsWith(':')
@@ -338,6 +343,12 @@ object OcrNoise {
     private fun nameMark(tokens: List<String>, index: Int): Boolean? {
         var token = tokens[index]
         if (isLooseMark(token, index > 0)) return false
+        // Noktalamalı tek harf ("I.", "I:", "L]") ardından küçük harfle süren sözcük: adın okunuşu, cümle öncekinden sürüyor.
+        if (index == 0 && isContinuationMark(token) && index + 1 < tokens.size && tokens[index + 1][0].isLowerCase()) return false
+        // Küçük "i" kırıntısından sonraki en çok iki harfli küçük parça ("i if Maybe... I kill you!"; #1735 g1029, renkli
+        // "Mattia:" adının okunuşu): ardından büyük harfle cümle başlatan sık sözcük gelirse o da kırıntıdır.
+        if (index == 1 && tokens[0] == "i" && token.length in 1..2 && token.all { it.isLetter() && it.isLowerCase() } &&
+            index + 1 < tokens.size && startsSentence(tokens[index + 1]) && !isPronounI(tokens[index + 1])) return false
         // Konuşan adının önündeki tek büyük simge harfi ("J Lucia: All that,"; #1576 beta.121).
         if (token.length == 1 && token[0].isUpperCase() && token[0].lowercaseChar() in GLYPH_LETTERS &&
             index + 1 < tokens.size && isBareLabel(tokens[index + 1])) return false
@@ -377,6 +388,15 @@ object OcrNoise {
         val letter = word.trimStart('"', '\'', '“', '‘').firstOrNull() ?: return null
         return if (letter.isLetter() && letter.isUpperCase()) false else null
     }
+
+    /**
+     * Renkli adın noktalamalı tek harf okunuşu ("I.", "I:", "i;", "L]"): İngilizcede ardından küçük harfle süren sözcük
+     * gelemez. Virgül yok ("I, for one"). Mac/iPhone (isContinuationMark) ve Windows (IsContinuationMark) aynı.
+     */
+    internal fun isContinuationMark(token: String): Boolean = token.length == 2 && token[0] in "IilL" && token[1] in ".:;]"
+
+    /** Zamir "I" ve kısaltmaları ("I", "I'm", "I'll"). */
+    private fun isPronounI(word: String): Boolean = word == "I" || word.startsWith("I'") || word.startsWith("I’")
 
     /** Renkli adın tek büyük harf okunuşu: "G", "L.", "D,", "W:" (A, I, O, U, Y sözcük ya da başka kuralla ayrı). */
     private fun isLetterMark(token: String): Boolean =

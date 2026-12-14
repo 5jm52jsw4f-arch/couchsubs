@@ -183,6 +183,11 @@ class SubtitlePipeline(
          * motorun sonucu da gösterilmez.
          */
         @Volatile var abandoned = false
+        /**
+         * Üstteki satırlar az önce tek başına gösterildi, alttakiler başka konuşanın sözü ([LateReply]): iki parça ayrı
+         * çevrilir. Değer üstteki satır sayısıdır.
+         */
+        @Volatile var replyAt: Int? = null
     }
 
     private data class Pair3(val number: Int, val source: String, val translation: String?)
@@ -1108,6 +1113,13 @@ class SubtitlePipeline(
         speakerLabels.learn(source)
         val request = Request(source, ++lastRequested, box, session, capturedAt, ocrMs, firstSeenAt, now())
         lineOnScreen = request.number
+        val shown = lastSent
+        if (shown != null && shown.at > lastClearAt && now() - shown.at < LateReply.WITHIN_MS) {
+            LateReply.headLines(source, shown.source)?.let { head ->
+                request.replyAt = head
+                onLog?.invoke("#${request.number} alttaki satır başka konuşanın sözü (üstteki az önce tek başına gösterildi): ayrı çevrilir")
+            }
+        }
         lastSent = Sent(source, Rereads.score(source), now())
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
@@ -1324,7 +1336,7 @@ class SubtitlePipeline(
         val probe = TranslationProbe()
         TranslationProbe.current = probe
         val sentence = try {
-            translator.translate(input)
+            LateReply.translate(input, request.replyAt) { translator.translate(it) }
         } catch (error: Exception) {
             TranslationProbe.current = null
             synchronized(lock) {

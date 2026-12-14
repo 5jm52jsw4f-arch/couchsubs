@@ -106,9 +106,12 @@ public class GameTermsTests
         Assert.Equal("Return to the <x>Yıldız Gözcüsü</x>.", DeepLMarkup.Wrap("Return to the Stargazer.", glossary));
         Assert.Equal("<x>lütuf noktası</x>", DeepLMarkup.Wrap("SITE OF GRACE", glossary));
         Assert.Null(DeepLMarkup.Wrap("The room was lit.", glossary));
+        // "Hey" ünlemi çevrilmez: DeepL "Hey, you hear that?" satırını "Selam, duydun mu?" yapıyordu (#1735 g1255).
+        Assert.Equal("<x>Hey</x>, you hear that?", DeepLMarkup.Wrap("Hey, you hear that?", glossary));
+        Assert.Null(DeepLMarkup.Wrap("They said hey to everyone.", glossary));
     }
 
     /// <summary>Mac/iPhone ve Android'le aynı iz: üç platformun önbellek anahtarları aynı kalır.</summary>
     [Fact]
-    public void FingerprintMatchesTheOtherPlatforms() => Assert.Equal("gc973aef2", Glossary.BuiltIn.Fingerprint);
+    public void FingerprintMatchesTheOtherPlatforms() => Assert.Equal("g98710c9a", Glossary.BuiltIn.Fingerprint);
 }
