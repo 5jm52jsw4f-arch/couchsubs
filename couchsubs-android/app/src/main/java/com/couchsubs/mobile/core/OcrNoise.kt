@@ -145,6 +145,40 @@ object OcrNoise {
     private const val GLYPH_LETTERS = "bcdefghjkmnpqrstvwxz"
 
     /**
+     * Büyük harfle başlayan cümlenin önündeki küçük harfli kırıntı ("10 i Oh shit…", "g icy You'll see…", "o As soon we sign…",
+     * "lar Nah, I don't wanna…", "is And if anything…"; GitHub #1735 g1446, Windows beta.127 GTA 6): renkli konuşan adı ya da
+     * konuşma işareti küçük harf ve rakam parçaları olarak okunuyor, cümleyle birlikte çeviriye gidiyordu. Bir iki parça, her
+     * biri en çok dört küçük harf ya da rakam, noktalamasız, en az biri harf taşır; ardından gelen sözcük cümle başı sözcüğüdür
+     * ([sentenceOpeners]; "Oh", "Yeah", "As", "And", "You'll") ve cümle en az iki sözcük. Ad ve özel ad ("and Mia, your
+     * mamma.", "or Dardan and…", "my God.") ve "I" ("and I said") cümle başı sayılmaz; kırıntıyı yineleyen sözcük ("no No")
+     * dokunulmaz. Atılacak parça sayısı, yoksa 0. Windows (LowercaseCrumbs) ve Mac/iPhone (lowercaseCrumbs) aynı.
+     */
+    internal fun lowercaseCrumbs(tokens: List<String>): Int {
+        for (count in 1..2) {
+            if (tokens.size < count + 2) break
+            val crumbs = tokens.take(count)
+            if (!crumbs.all { t -> t.length in 1..4 && t.all { it.code < 128 && (it.isLowerCase() || it.isDigit()) } }) return 0
+            val next = tokens[count]
+            if (crumbs.none { t -> t.any { it.isLetter() } } || !next.first().isUpperCase()) continue
+            val word = next.lowercase(java.util.Locale.ROOT).replace('’', '\'').trimEnd(',', '.', '!', '?', '…')
+            if (word !in sentenceOpeners || word in crumbs) return 0
+            return count
+        }
+        return 0
+    }
+
+    /**
+     * Cümle başında büyük harfle gelen sık sözcükler ([lowercaseCrumbs]). "I", ad, "it", "the", "this", "that" yok (satır ortasında da
+     * büyük harfle yazılabilir). Windows ve Mac/iPhone aynı liste.
+     */
+    internal val sentenceOpeners: Set<String> = setOf(
+        "oh", "ah", "uh", "um", "hm", "hmm", "mm", "hey", "yeah", "yes", "yep", "no", "nah", "nope", "well", "okay", "ok",
+        "alright", "so", "and", "but", "see", "look", "listen", "maybe", "as", "you", "you're", "you'll", "you've", "we",
+        "we're", "we'll", "they", "they're", "what", "why", "how", "where", "who", "when", "come", "c'mon",
+        "let's", "please", "wait", "now", "just", "shit", "fuck", "damn", "there", "here", "don't", "can't",
+    )
+
+    /**
      * Satır başındaki konuşma işaretinin yazıya dönmüş hali atılır: GTA 6 konuşan kişinin altyazısının soluna çubuk ya da
      * daire simgesi koyuyor, yazı tanıma onu "II", "ill .1", ";I..", "I'll", "0", "•" okuyordu ("II Let's go."). Bu hali
      * ayrı çevriliyor, TV'de cümlenin başında "II" görünüyor, aynı replik iki kez çevrilip işaretli ve işaretsiz okunuşu
@@ -161,6 +195,8 @@ object OcrNoise {
         if (tokens.size > 1 && isBracketedLabel(tokens[0])) return (listOf(tokens[0].drop(1)) + tokens.drop(1)).joinToString(" ")
         val label = garbledLabel(tokens)
         if (label > 0) return tokens.drop(label).joinToString(" ")
+        val crumbs = lowercaseCrumbs(tokens)
+        if (crumbs > 0) return tokens.drop(crumbs).joinToString(" ")
         // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
         // ad kalır.
         if (tokens.size >= 3 && isBareLabel(tokens[0]) && isParenMark(tokens[1]) &&

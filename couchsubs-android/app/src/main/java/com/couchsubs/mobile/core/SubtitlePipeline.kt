@@ -1501,7 +1501,7 @@ internal fun isPrefixedReread(source: String, previous: String): Boolean {
     while (count <= 2 && count < tokens.size) {
         val extra = tokens.take(count).joinToString(" ")
         val matches = extra.length <= PREFIXED_REREAD_CHARS && sameSentence(tokens.drop(count).joinToString(" "), body)
-        if (matches && (extra.none { it.isLetter() } || extra.last() in PREFIXED_REREAD_ENDS)) {
+        if (matches && (extra.none { it.isLetter() } || extra.last() in PREFIXED_REREAD_ENDS || isLowercaseCrumb(extra, tokens[count]))) {
             val after = SpeakerPrefix.split(source)
             if (before != null && after != null
                 && !TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), 0.6)) return false
@@ -1541,6 +1541,9 @@ internal fun isShortenedReread(source: String, previous: String): Boolean {
         if (stem.isNotEmpty() && stem == TextMatch.normalize(before)) return true
     }
     val named = SpeakerPrefix.split(previous) ?: return false
+    // Adı düşen cümle kendisi dil notuyla başlıyorsa ("Giorgio: In Italian: Fine!…" ardından "In Italian: Fine!…"; #1735
+    // g1446) okuma ad taşıyor sayılır; cümlenin aynısıysa yeni satır değildir.
+    if (SpeakerPrefix.split(named.body) != null && TextMatch.normalize(trimmed) == TextMatch.normalize(named.body)) return true
     if (SpeakerPrefix.split(source) != null) return false
     val line = TextMatch.normalize(trimmed)
     val body = TextMatch.normalize(named.body)
@@ -1568,6 +1571,17 @@ private fun isNamedRow(source: String, before: SpeakerPrefix.Split?, body: Strin
     val rows = body.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
     if (rows.size < 2 || rows.none { sameSentence(after.body, it) }) return false
     return before == null || TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), 0.6)
+}
+
+/**
+ * Büyük harfle başlayan cümlenin önüne okunmuş küçük harfli çöp ("g icy You'll see…", "a I-ft Well, your pal…"; #1735 g1446):
+ * küçük harf ya da rakamla başlar, noktalama taşımaz. "Okay. Let's go." gibi başına gerçek cümle eklenen satır yenidir.
+ * Windows (IsLowercaseCrumb) ve Mac/iPhone (isLowercaseCrumb) aynı.
+ */
+private fun isLowercaseCrumb(extra: String, next: String): Boolean {
+    val first = extra.firstOrNull() ?: return false
+    if (!((first.isLetter() && first.isLowerCase()) || first.isDigit()) || extra.any { it in ".,!?;…" }) return false
+    return next.trimStart('"', '\'', '“', '‘').firstOrNull()?.isUpperCase() == true
 }
 
 /** Başa eklenen parçanın en çok uzunluğu ([isPrefixedReread]). */

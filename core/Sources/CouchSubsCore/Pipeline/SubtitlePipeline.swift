@@ -1050,7 +1050,8 @@ public final class SubtitlePipeline {
             let extra = tokens[..<count].joined(separator: " ")
             guard extra.count <= prefixedRereadChars,
                   sameSentence(tokens[count...].joined(separator: " "), body) else { continue }
-            if extra.contains(where: \.isLetter), let end = extra.last, !prefixedRereadEnds.contains(end) { continue }
+            if extra.contains(where: \.isLetter), let end = extra.last, !prefixedRereadEnds.contains(end),
+               !isLowercaseCrumb(extra, before: tokens[count]) { continue }
             if let before, let after = SpeakerPrefix.split(source),
                !TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), threshold: 0.6) {
                 return false
@@ -1090,7 +1091,11 @@ public final class SubtitlePipeline {
             let stem = TextMatch.normalize(String(trimmed.dropLast()))
             if !stem.isEmpty && stem == TextMatch.normalize(before) { return true }
         }
-        guard let named = SpeakerPrefix.split(previous), SpeakerPrefix.split(source) == nil else { return false }
+        guard let named = SpeakerPrefix.split(previous) else { return false }
+        // Adı düşen cümle kendisi dil notuyla başlıyorsa ("Giorgio: In Italian: Fine!…" ardından "In Italian: Fine!…"; #1735
+        // g1446) okuma ad taşıyor sayılır; cümlenin aynısıysa yeni satır değildir.
+        if SpeakerPrefix.split(named.body) != nil, TextMatch.normalize(trimmed) == TextMatch.normalize(named.body) { return true }
+        guard SpeakerPrefix.split(source) == nil else { return false }
         let line = TextMatch.normalize(trimmed)
         let body = TextMatch.normalize(named.body)
         guard line.filter(\.isLetter).count >= 3, !body.isEmpty, !TextMatch.addsMeaning(source, to: named.body) else { return false }
@@ -1116,6 +1121,14 @@ public final class SubtitlePipeline {
         guard rows.count >= 2, rows.contains(where: { sameSentence(after.body, $0) }) else { return false }
         guard let before else { return true }
         return TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), threshold: 0.6)
+    }
+
+    /// Büyük harfle başlayan cümlenin önüne okunmuş küçük harfli çöp ("g icy You'll see…", "a I-ft Well, your pal…"; #1735 g1446):
+    /// küçük harf ya da rakamla başlar, noktalama taşımaz. "Okay. Let's go." gibi başına gerçek cümle eklenen satır yenidir.
+    private static func isLowercaseCrumb(_ extra: String, before next: String) -> Bool {
+        guard let first = extra.first, (first.isLetter && first.isLowercase) || first.isNumber,
+              !extra.contains(where: { ".,!?;…".contains($0) }) else { return false }
+        return next.drop(while: { "\"'“‘".contains($0) }).first?.isUppercase == true
     }
 
     /// Başa eklenen parçanın en çok uzunluğu (`isPrefixedReread`).

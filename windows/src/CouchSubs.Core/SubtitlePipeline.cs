@@ -1273,7 +1273,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         {
             var extra = string.Join(' ', tokens[..count]);
             if (extra.Length > PrefixedRereadChars || !SameSentence(string.Join(' ', tokens[count..]), body)) continue;
-            if (extra.Any(char.IsLetter) && !PrefixedRereadEnds.Contains(extra[^1])) continue;
+            if (extra.Any(char.IsLetter) && !PrefixedRereadEnds.Contains(extra[^1]) && !IsLowercaseCrumb(extra, tokens[count])) continue;
             if (before is not null && SpeakerPrefix.Parse(source) is { } after
                 && !TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6)) return false;
             return true;
@@ -1307,7 +1307,11 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         if (trimmed.Length > 2 && trimmed[^1] is '0' or 'O' or 'o' && char.IsWhiteSpace(trimmed[^2])
             && before.Length > 0 && before[^1] is '?' or '.' or '!'
             && TextMatch.Normalize(trimmed[..^1]) is { Length: > 0 } stem && stem == TextMatch.Normalize(before)) return true;
-        if (SpeakerPrefix.Parse(previous) is not { } named || SpeakerPrefix.Parse(source) is not null) return false;
+        if (SpeakerPrefix.Parse(previous) is not { } named) return false;
+        // Adı düşen cümle kendisi dil notuyla başlıyorsa ("Giorgio: In Italian: Fine!…" ardından "In Italian: Fine!…"; #1735
+        // g1446) okuma ad taşıyor sayılır; cümlenin aynısıysa yeni satır değildir.
+        if (SpeakerPrefix.Parse(named.Body) is not null && TextMatch.Normalize(trimmed) == TextMatch.Normalize(named.Body)) return true;
+        if (SpeakerPrefix.Parse(source) is not null) return false;
         var line = TextMatch.Normalize(trimmed);
         var body = TextMatch.Normalize(named.Body);
         if (line.Count(char.IsLetter) < 3 || body.Length == 0 || TextMatch.AddsMeaning(source, named.Body)) return false;
@@ -1335,6 +1339,18 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         var rows = body.Split('\n').Select(row => row.Trim()).Where(row => row.Length > 0).ToList();
         if (rows.Count < 2 || !rows.Any(row => SameSentence(after.Body, row))) return false;
         return before is null || TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6);
+    }
+
+    /// <summary>
+    /// Büyük harfle başlayan cümlenin önüne okunmuş küçük harfli çöp ("g icy You'll see…", "a I-ft Well, your pal…"; #1735
+    /// g1446): küçük harf ya da rakamla başlar, noktalama taşımaz. "Okay. Let's go." gibi başına gerçek cümle eklenen satır
+    /// yenidir. Mac/iPhone ve Android (isLowercaseCrumb) aynı.
+    /// </summary>
+    private static bool IsLowercaseCrumb(string extra, string next)
+    {
+        if (extra.Length == 0 || !(char.IsLower(extra[0]) || char.IsDigit(extra[0])) || extra.IndexOfAny(['.', ',', '!', '?', ';', '…']) >= 0)
+            return false;
+        return next.TrimStart('"', '\'', '“', '‘') is { Length: > 0 } opening && char.IsUpper(opening[0]);
     }
 
     /// <summary>Başa eklenen parçanın en çok uzunluğu (<see cref="IsPrefixedReread"/>).</summary>

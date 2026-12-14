@@ -163,6 +163,42 @@ public static partial class OcrNoise
     private const string GlyphLetters = "bcdefghjkmnpqrstvwxz";
 
     /// <summary>
+    /// Büyük harfle başlayan cümlenin önündeki küçük harfli kırıntı ("10 i Oh shit…", "g icy You'll see…", "o As soon we sign…",
+    /// "lar Nah, I don't wanna…", "is And if anything…"; GitHub #1735 g1446, Windows beta.127 GTA 6): renkli konuşan adı ya da
+    /// konuşma işareti küçük harf ve rakam parçaları olarak okunuyor, cümleyle birlikte çeviriye gidiyordu. Bir iki parça, her
+    /// biri en çok dört küçük harf ya da rakam, noktalamasız, en az biri harf taşır; ardından gelen sözcük cümle başı sözcüğüdür
+    /// (<see cref="SentenceOpeners"/>; "Oh", "Yeah", "As", "And", "You'll") ve cümle en az iki sözcük. Ad ve özel ad ("and Mia,
+    /// your mamma.", "or Dardan and…", "my God.") ve "I" ("and I said") cümle başı sayılmaz; kırıntıyı yineleyen sözcük ("no
+    /// No") dokunulmaz. Atılacak parça sayısı, yoksa 0. Mac/iPhone ve Android (lowercaseCrumbs) aynı.
+    /// </summary>
+    internal static int LowercaseCrumbs(string[] tokens)
+    {
+        for (var count = 1; count <= 2 && tokens.Length >= count + 2; count++)
+        {
+            var crumbs = tokens[..count];
+            if (!crumbs.All(t => t.Length is >= 1 and <= 4 && t.All(c => c < 128 && (char.IsLower(c) || char.IsDigit(c))))) return 0;
+            var next = tokens[count];
+            if (!crumbs.Any(t => t.Any(char.IsLetter)) || !char.IsUpper(next[0])) continue;
+            var word = next.ToLowerInvariant().Replace('’', '\'').TrimEnd(',', '.', '!', '?', '…');
+            if (!SentenceOpeners.Contains(word) || crumbs.Contains(word)) return 0;
+            return count;
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Cümle başında büyük harfle gelen sık sözcükler (<see cref="LowercaseCrumbs"/>). "I", ad, "it", "the", "this", "that" yok (satır
+    /// ortasında da büyük harfle yazılabilir). Mac/iPhone ve Android aynı liste.
+    /// </summary>
+    internal static readonly HashSet<string> SentenceOpeners =
+    [
+        "oh", "ah", "uh", "um", "hm", "hmm", "mm", "hey", "yeah", "yes", "yep", "no", "nah", "nope", "well", "okay", "ok",
+        "alright", "so", "and", "but", "see", "look", "listen", "maybe", "as", "you", "you're", "you'll", "you've", "we",
+        "we're", "we'll", "they", "they're", "what", "why", "how", "where", "who", "when", "come", "c'mon",
+        "let's", "please", "wait", "now", "just", "shit", "fuck", "damn", "there", "here", "don't", "can't",
+    ];
+
+    /// <summary>
     /// Satır başındaki konuşma işaretinin yazıya dönmüş hali atılır: GTA 6 konuşan kişinin altyazısının soluna çubuk ya da
     /// daire simgesi koyuyor, yazı tanıma onu "II", "ill .1", ";I..", "I'll", "0", "•" okuyordu ("II Let's go."). Bu hali
     /// ayrı çevriliyor, TV'de cümlenin başında "II" görünüyor, aynı replik iki kez çevrilip işaretli ve işaretsiz okunuşu
@@ -179,6 +215,7 @@ public static partial class OcrNoise
         // Konuşan adına yapışık açılan parantez ("[Billy: Holy shit."; #1576 beta.121): işaret adın önüne yapışmış.
         if (tokens.Length > 1 && IsBracketedLabel(tokens[0])) return string.Join(' ', [tokens[0][1..], .. tokens[1..]]);
         if (GarbledLabel(tokens) is > 0 and var label) return string.Join(' ', tokens[label..]);
+        if (LowercaseCrumbs(tokens) is > 0 and var crumbs) return string.Join(' ', tokens[crumbs..]);
         // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
         // ad kalır.
         if (tokens.Length >= 3 && IsBareLabel(tokens[0]) && IsParenMark(tokens[1])

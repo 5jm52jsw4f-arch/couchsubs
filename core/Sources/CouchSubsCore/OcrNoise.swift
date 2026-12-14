@@ -161,6 +161,8 @@ public enum OcrNoise {
         if tokens.count > 1, isBracketedLabel(tokens[0]) { return ([String(tokens[0].dropFirst())] + tokens.dropFirst()).joined(separator: " ") }
         let label = garbledLabel(tokens)
         if label > 0 { return tokens[label...].joined(separator: " ") }
+        let crumbs = lowercaseCrumbs(tokens)
+        if crumbs > 0 { return tokens[crumbs...].joined(separator: " ") }
         // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
         // ad kalır.
         if tokens.count >= 3, isBareLabel(tokens[0]), isParenMark(tokens[1]),
@@ -202,6 +204,37 @@ public enum OcrNoise {
         if digit && !SubtitleStabilizer.endsSentence(line) { return line }
         return rest.joined(separator: " ")
     }
+
+    /// Büyük harfle başlayan cümlenin önündeki küçük harfli kırıntı ("10 i Oh shit…", "g icy You'll see…", "o As soon we sign…",
+    /// "lar Nah, I don't wanna…", "is And if anything…"; GitHub #1735 g1446, Windows beta.127 GTA 6): renkli konuşan adı ya da
+    /// konuşma işareti küçük harf ve rakam parçaları olarak okunuyor, cümleyle birlikte çeviriye gidiyordu. Bir iki parça, her biri
+    /// en çok dört küçük harf ya da rakam, noktalamasız, en az biri harf taşır; ardından gelen sözcük cümle başı sözcüğüdür
+    /// (`sentenceOpeners`; "Oh", "Yeah", "As", "And", "You'll") ve cümle en az iki sözcük. Ad ve özel ad ("and Mia, your
+    /// mamma.", "or Dardan and…", "my God.") ve "I" ("and I said") cümle başı sayılmaz; kırıntıyı yineleyen sözcük ("no No")
+    /// dokunulmaz. Atılacak parça sayısı, yoksa 0. Windows (LowercaseCrumbs) ve Android (lowercaseCrumbs) aynı.
+    static func lowercaseCrumbs(_ tokens: [String]) -> Int {
+        for count in 1...2 where tokens.count >= count + 2 {
+            let crumbs = tokens[..<count]
+            guard crumbs.allSatisfy({ (1...4).contains($0.count) && $0.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber) } })
+            else { return 0 }
+            let next = tokens[count]
+            guard crumbs.contains(where: { $0.contains(where: \.isLetter) }), next.first?.isUppercase == true else { continue }
+            var word = next.lowercased().replacingOccurrences(of: "’", with: "'")
+            while let end = word.last, ",.!?…".contains(end) { word.removeLast() }
+            guard sentenceOpeners.contains(word), !crumbs.contains(where: { $0 == word }) else { return 0 }
+            return count
+        }
+        return 0
+    }
+
+    /// Cümle başında büyük harfle gelen sık sözcükler (`lowercaseCrumbs`). "I", ad, "it", "the", "this", "that" yok (satır ortasında da
+    /// büyük harfle yazılabilir). Windows ve Android aynı liste.
+    static let sentenceOpeners: Set<String> = [
+        "oh", "ah", "uh", "um", "hm", "hmm", "mm", "hey", "yeah", "yes", "yep", "no", "nah", "nope", "well", "okay", "ok",
+        "alright", "so", "and", "but", "see", "look", "listen", "maybe", "as", "you", "you're", "you'll", "you've", "we",
+        "we're", "we'll", "they", "they're", "what", "why", "how", "where", "who", "when", "come", "c'mon",
+        "let's", "please", "wait", "now", "just", "shit", "fuck", "damn", "there", "here", "don't", "can't",
+    ]
 
     /// Parçalar arasında cümle sonu var mı ("There. That's Mile Zero."; #1735 g1110): başlık ("II Fast Furious") değil,
     /// küçük harfle başlayan sözcüğü olmayan cümlelerdir. Kısaltma ("Mr.", "Dr.") cümle sonu sayılmaz. Windows
