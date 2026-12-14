@@ -1225,7 +1225,10 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             Write(request, $"konuşan adı okundu ({SubtitleLog.Excerpt(prefix.Name)}): çeviri adla gösterilecek, yeniden çevrilmedi");
             return true;
         }
-        if (lineOnScreen is not { } shown || shown != lastShown || LastPair is not { } last || SpeakerPrefix.Parse(last.Source) is not null
+        // Önceki satır dil notuyla başlıyorsa ("In Italian: Enough! Fuck!") konuşan adı onun önüne okunur ("Giorgio: In Italian:
+        // Enough! Fuck!"; #1735 g1245): aynı nottan sonra aynı cümleyse yine adın sonradan okunmasıdır, yeniden gösterilmez.
+        if (lineOnScreen is not { } shown || shown != lastShown || LastPair is not { } last
+            || SpeakerPrefix.Parse(last.Source) is { } before && before.Name != SpeakerPrefix.Parse(prefix.Body)?.Name
             || !SameSentence(prefix.Body, last.Source)) return false;
         var translated = SpeakerPrefix.Present(last.Translation, source, ShowSpeakerNames);
         Remember(shown, source, translated);

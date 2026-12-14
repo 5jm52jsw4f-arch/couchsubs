@@ -107,6 +107,19 @@ object OcrNoise {
             tokens[tokens.size - 1] = last
             changed = true
         }
+        // Satır ortasında sözcüğe yapışık, kapanışı olmayan açılış ("so you can be (together."; #1735 g1219, Windows beta.127
+        // GTA 6): yazı tanımanın uydurmasıdır, çeviride Türkçenin ortasında "(" kalıyordu. Yalnız küçük harfle süren sözcüğe
+        // yapışık ve satırda (ya da okumanın öbür satırlarında) kapanışı yoksa atılır; "(I mean)", "(laughs)" kalır.
+        for (index in 1 until tokens.size) {
+            val token = tokens[index]
+            if (token.length < 3 || (token[0] != '(' && token[0] != '[') || !token[1].isLetter() || !token[1].isLowerCase()) continue
+            val open = token[0]
+            val close = if (open == '(') ')' else ']'
+            val text = others + " " + tokens.joinToString(" ")
+            if (text.count { it == open } <= text.count { it == close }) continue
+            tokens[index] = token.drop(1)
+            changed = true
+        }
         if (!changed || tokens.joinToString("").none { it.isLetter() }) return line
         return tokens.joinToString(" ")
     }
@@ -148,6 +161,11 @@ object OcrNoise {
         if (tokens.size > 1 && isBracketedLabel(tokens[0])) return (listOf(tokens[0].drop(1)) + tokens.drop(1)).joinToString(" ")
         val label = garbledLabel(tokens)
         if (label > 0) return tokens.drop(label).joinToString(" ")
+        // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
+        // ad kalır.
+        if (tokens.size >= 3 && isBareLabel(tokens[0]) && isParenMark(tokens[1]) &&
+            tokens[2].trimStart('"', '\'', '“', '‘').firstOrNull()?.isUpperCase() == true
+        ) return (listOf(tokens[0]) + tokens.drop(2)).joinToString(" ")
         var marks = if (tokens.size >= 3 && tokens[0] == "I" && tokens[1] == "I") 2 else 0
         var digit = false
         while (marks < 4 && marks < tokens.size - 1) {
@@ -162,6 +180,12 @@ object OcrNoise {
         val first = rest[0]
         // Önceki altyazının süren cümlesinin önündeki ad kırıntısı ("I. it's probably the last one…", "i; has been for
         // nothing.", "L] it's not even…"; #1735 g1029): cümle küçük harfle sürer, yalnız kırıntı atılır.
+        // Birden çok işaret parçasından sonra küçük harfle süren cümle ("II ill', • so we'll cross that one first."; #1735 g1245):
+        // önceki altyazının süreni, aynı cümle işaretle yeniden çevrilip TV'de tekrar ediyordu. Parçalardan biri madde imi ya da
+        // noktalama taşımalı ("Ill be there" gibi tek sözcük kalır); rakam işaretinde uygulanmaz.
+        if (marks >= 2 && !digit && rest.size >= 2 && first[0].isLetter() && first[0].isLowerCase() &&
+            tokens.take(marks).any { token -> token.any { it in BULLETS || it in MARK_PUNCTUATION || it in MARK_JUNK } }
+        ) return rest.joinToString(" ")
         if (marks == 1 && rest.size >= 2 && isContinuationMark(tokens[0]) && first[0].isLetter() && first[0].isLowerCase()) {
             return rest.joinToString(" ")
         }
@@ -212,9 +236,19 @@ object OcrNoise {
         while (count <= 3 && count < tokens.size) {
             val last = tokens[count - 1]
             val bullet = last.length > 1 && last.last() in BULLETS && last[last.length - 2].isLetter()
-            if (!bullet && last.last() != ':' && last.last() != '：') { count++; continue }
+            val paren = isParenColon(last)
+            if (!bullet && !paren && last.last() != ':' && last.last() != '：') { count++; continue }
             val label = tokens.take(count).joinToString(" ")
             if (label.length > GARBLED_LABEL_CHARS || label.none { it.isLetter() }) return 0
+            // İki noktası kapanan parantez ve kesme okunan ad ("Vimta)' Southwest. Go.", "Villi-I)' Target is below.", "Wii
+            // MI-I)' Dinghy... set... go!"; #1735 g1219, Windows beta.127 GTA 6, renkli "Vinny:"): etikette açılış yoksa bozuk
+            // addır, atılır. Ardından büyük harfle başlayan, küçük harf taşıyan cümle gelmeli.
+            if (paren) {
+                if ('(' in label || '[' in label) return 0
+                val opening = tokens[count].trimStart('"', '\'', '“', '‘', '¿', '¡')
+                return if (opening.firstOrNull()?.isUpperCase() == true &&
+                    tokens.drop(count).any { token -> token.any { it.isLowerCase() } }) count else 0
+            }
             val questioned = tokens.take(count).any(::questionedLabel)
             // Soru imli kırıntıdan sonra iki harfli "ad" ("R? II:") adın okunuşu değil, işaret kırıntısıdır.
             if (!bullet && (0 until count).any { start ->
@@ -247,6 +281,17 @@ object OcrNoise {
         val mark = core.indexOf('?')
         if (mark < 0) return false
         return mark < core.length - 1 || core.count { it.isLetter() } <= 2
+    }
+
+    /** Konuşan adının iki noktası kapanan parantez ve kesme okunmuş sonu ("Vimta)'", "MI-I)'", "I)’"; #1735 g1219). */
+    private fun isParenColon(token: String): Boolean =
+        token.length >= 3 && token.last() in "'’" && token[token.length - 2] in ")]"
+
+    /** Addan sonra kalan, iki noktanın kapanan parantezli okunuşu: en çok üç dik çizgi ya da tire ve ")'" ("I)'", "I-I)'"). */
+    private fun isParenMark(token: String): Boolean {
+        if (!isParenColon(token)) return false
+        val core = token.dropLast(2)
+        return core.length in 1..3 && core.all { it in STROKES || it in MARK_JUNK } && core.any { it in STROKES }
     }
 
     /** Bozuk ad etiketinin en çok uzunluğu ([garbledLabel]). */

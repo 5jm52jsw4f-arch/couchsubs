@@ -51,11 +51,38 @@ object OcrLetters {
 
     /**
      * Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6): aynı
-     * replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. Yalnız ardından
-     * sayı gelemeyecek küçük harfli bir sözcükten ("that", "it", "you", "here"…) sonra ve satırda başka rakam yoksa "?" olur;
-     * "level 0", "is 10", "2 or 0" dokunulmaz. Windows ve Mac/iPhone aynı.
+     * replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. İlk kural yalnız
+     * kapalı bir sözcük listesinden ("that", "it", "you"…) sonra uyguluyordu; "Rocco, the celebrity drug dog 0", "…, Jay 0",
+     * "Yo, whaddup 0" (#1735 g1219, beta.127) kaçıyordu. Artık satırın sonundaki tek "0" ardından sayı gelebilecek bir
+     * sözcükten ([numberWords]: "level", "is", "at", "room"…) sonra gelmiyorsa ve satırda başka rakam yoksa "?" olur; "O"
+     * yalnız küçük harfli sözcükten sonra ("Big O" kalır). "level 0", "is 10", "2 or 0" dokunulmaz. Windows ve Mac/iPhone aynı
+     * (ortak deneme ocr-misreads.json "letters").
      */
-    private val strayQuestion = Regex("""((?:^|\s)(?:that|this|it|you|me|him|her|them|us|there|here|now|then|right|okay|man|huh|though|too|again|anyway|really|alright|yeah))\s+[0O]$""")
+    internal fun withStrayQuestion(text: String): String {
+        if (!(text.endsWith(" 0") || text.endsWith(" O")) || text.count { it.isDigit() } > 1) return text
+        val tokens = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (tokens.size < 2) return text
+        val word = tokens[tokens.size - 2]
+        if (word.count { it.isLetter() } < 2 || !word.all { it.isLetter() || it == '\'' || it == '’' } || !word[0].isLetter() ||
+            word.lowercase(java.util.Locale.ROOT) in numberWords
+        ) return text
+        if (tokens.last() == "O" && !word[0].isLowerCase()) return text
+        return text.dropLast(1).trimEnd() + "?"
+    }
+
+    /** Ardından sayı gelebilen sözcükler: bunlardan sonraki sondaki "0" gerçek sayıdır ("level 0", "Room 0", "is 0"). */
+    internal val numberWords = setOf(
+        "level", "lvl", "chapter", "round", "wave", "floor", "page", "number", "no", "num", "score", "rank", "tier", "stage",
+        "act", "part", "episode", "ep", "mission", "room", "gate", "platform", "track", "code", "channel", "zone", "sector",
+        "area", "lap", "day", "days", "week", "year", "version", "phase", "step", "count", "counter", "countdown", "total",
+        "ammo", "health", "is", "was", "are", "were", "be", "been", "at", "to", "of", "from", "by", "plus", "minus", "times",
+        "equals", "and", "or", "than", "about", "under", "over", "below", "above", "with", "x", "agent", "player", "team",
+        "squad", "unit", "group", "box", "slot", "item", "line", "row", "column", "grade", "class", "type", "model", "mark",
+        "degree", "degrees", "percent", "point", "points", "kills", "deaths", "hits", "heat", "wanted", "star", "stars",
+        "speed", "gear", "vs", "versus", "only", "just", "exactly", "nearly", "almost", "around", "zero", "into", "down",
+        "up", "out", "back", "the", "a", "an", "dial", "press", "hit", "set", "reset", "rated", "seconds", "minutes", "hours",
+        "sec", "min", "am", "pm", "ch", "pin", "tag", "noon",
+    )
 
     /** Kesmeli sözcük sonu ve ardından satır sonu ya da büyük harfle başlayan sözcük ("hands'", "honking' You"). */
     private val closingMark = Regex("""(?<=[\p{L}.!?])['’](?=$|\s+["“]?\p{Lu})""")
@@ -79,7 +106,7 @@ object OcrLetters {
             text = senor.replace(text, "\$1eñ")
             if ("Adi" in text) text = adios.replace(text, "Adiós")
         }
-        if ((text.endsWith('0') || text.endsWith('O')) && text.count { it.isDigit() } <= 1) text = strayQuestion.replace(text, "\$1?")
+        text = withStrayQuestion(text)
         if ('\'' in text || '’' in text) text = exclamations(text)
         if (';' in text) text = semicolonName.replace(text) { m ->
             if (m.groupValues[1].lowercase() in notSpeakers) m.value else m.groupValues[1] + ": "

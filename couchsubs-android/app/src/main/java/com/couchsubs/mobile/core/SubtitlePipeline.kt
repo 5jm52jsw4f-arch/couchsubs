@@ -948,7 +948,12 @@ class SubtitlePipeline(
         }
         val shown = lineOnScreen ?: return null
         val lastSource = lastShownSource ?: return null
-        if (shown != lastShown || SpeakerPrefix.split(lastSource) != null || !sameSentence(prefix.body, lastSource)) return null
+        // Önceki satır dil notuyla başlıyorsa ("In Italian: Enough! Fuck!") konuşan adı onun önüne okunur ("Giorgio: In Italian:
+        // Enough! Fuck!"; #1735 g1245): aynı nottan sonra aynı cümleyse yine adın sonradan okunmasıdır, yeniden gösterilmez.
+        val before = SpeakerPrefix.split(lastSource)
+        if (shown != lastShown || (before != null && before.name != SpeakerPrefix.split(prefix.body)?.name) ||
+            !sameSentence(prefix.body, lastSource)
+        ) return null
         val previous = pairs.lastOrNull { it.number == shown && it.source == lastSource }?.translation ?: return null
         val translated = SpeakerPrefix.present(previous, source, showSpeakerNames())
         remember(shown, source, translated)

@@ -65,6 +65,17 @@ final class SpeakerReadLateTests: XCTestCase {
         }
     }
 
+    /// Dil notlu satırın önüne konuşan adı sonradan okunur ("In Italian: Enough! Fuck!" → "Giorgio: In Italian: Enough! Fuck!";
+    /// #1735 g1245): yeni satır değildir, yeniden çevrilmez, ekrandaki satıra ad eklenir.
+    func testNameReadBeforeLanguageNoteIsTheSameLine() async {
+        let translator = LateTranslator()
+        let sender = await replay(["In Italian: Enough! Fuck!", "Giorgio: In Italian: Enough! Fuck!"], translator: translator)
+        XCTAssertEqual(translator.requested.count, 1)
+        XCTAssertEqual(sender.sent.count, 2)
+        XCTAssertEqual(sender.sent.last?.replaces, true)
+        XCTAssertEqual(sender.sent.last.map { $0.text.hasPrefix("Giorgio: ") }, true)
+    }
+
     func testNameOnItsOwnRowIsTheSameLine() async {
         let translator = LateTranslator()
         let sender = await replay(["What the hell was that?", "JASON:\nWhat the hell was that?"], translator: translator)

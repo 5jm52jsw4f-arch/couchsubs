@@ -121,6 +121,20 @@ public static partial class OcrNoise
             tokens[^1] = last;
             changed = true;
         }
+        // Satır ortasında sözcüğe yapışık, kapanışı olmayan açılış ("so you can be (together."; #1735 g1219, Windows beta.127
+        // GTA 6): yazı tanımanın uydurmasıdır, çeviride Türkçenin ortasında "(" kalıyordu. Yalnız küçük harfle süren sözcüğe
+        // yapışık ve satırda (ya da okumanın öbür satırlarında) kapanışı yoksa atılır; "(I mean)", "(laughs)" kalır.
+        for (var index = 1; index < tokens.Count; index++)
+        {
+            var token = tokens[index];
+            if (token.Length < 3 || token[0] is not ('(' or '[') || !char.IsLetter(token[1]) || !char.IsLower(token[1])) continue;
+            var open = token[0];
+            var close = open == '(' ? ')' : ']';
+            var text = others + " " + string.Join(' ', tokens);
+            if (text.Count(c => c == open) <= text.Count(c => c == close)) continue;
+            tokens[index] = token[1..];
+            changed = true;
+        }
         if (!changed || !string.Concat(tokens).Any(char.IsLetter)) return line;
         return string.Join(' ', tokens);
     }
@@ -165,6 +179,11 @@ public static partial class OcrNoise
         // Konuşan adına yapışık açılan parantez ("[Billy: Holy shit."; #1576 beta.121): işaret adın önüne yapışmış.
         if (tokens.Length > 1 && IsBracketedLabel(tokens[0])) return string.Join(' ', [tokens[0][1..], .. tokens[1..]]);
         if (GarbledLabel(tokens) is > 0 and var label) return string.Join(' ', tokens[label..]);
+        // Konuşan adından sonra iki noktanın kapanan parantezli okunuşu ("Villi: I)' Copy that, L."; #1735 g1219): işaret atılır,
+        // ad kalır.
+        if (tokens.Length >= 3 && IsBareLabel(tokens[0]) && IsParenMark(tokens[1])
+            && tokens[2].TrimStart('"', '\'', '“', '‘') is { Length: > 0 } next && char.IsUpper(next[0]))
+            return string.Join(' ', [tokens[0], .. tokens[2..]]);
         var marks = tokens.Length >= 3 && tokens[0] == "I" && tokens[1] == "I" ? 2 : 0;
         var digit = false;
         while (marks < 4 && marks < tokens.Length - 1 && (LeadingMark(tokens[marks]) ?? NameMark(tokens, marks)) is { } kind)
@@ -179,6 +198,12 @@ public static partial class OcrNoise
         var first = rest[0];
         // Önceki altyazının süren cümlesinin önündeki ad kırıntısı ("I. it's probably the last one…", "i; has been for
         // nothing.", "L] it's not even…"; #1735 g1029): cümle küçük harfle sürer, yalnız kırıntı atılır.
+        // Birden çok işaret parçasından sonra küçük harfle süren cümle ("II ill', • so we'll cross that one first."; #1735 g1245):
+        // önceki altyazının süreni, aynı cümle işaretle yeniden çevrilip TV'de tekrar ediyordu. Parçalardan biri madde imi ya da
+        // noktalama taşımalı ("Ill be there" gibi tek sözcük kalır); rakam işaretinde uygulanmaz.
+        if (marks >= 2 && !digit && rest.Length >= 2 && char.IsLetter(first[0]) && char.IsLower(first[0])
+            && tokens[..marks].Any(token => token.Any(c => Bullets.Contains(c) || MarkPunctuation.Contains(c) || MarkJunk.Contains(c))))
+            return string.Join(' ', rest);
         if (marks == 1 && rest.Length >= 2 && IsContinuationMark(tokens[0]) && char.IsLetter(first[0]) && char.IsLower(first[0]))
             return string.Join(' ', rest);
         var letter = first.FirstOrDefault(char.IsLetter);
@@ -231,9 +256,19 @@ public static partial class OcrNoise
         {
             var last = tokens[count - 1];
             var bullet = last.Length > 1 && Bullets.Contains(last[^1]) && char.IsLetter(last[^2]);
-            if (!bullet && last[^1] is not (':' or '：')) continue;
+            var paren = IsParenColon(last);
+            if (!bullet && !paren && last[^1] is not (':' or '：')) continue;
             var label = string.Join(' ', tokens[..count]);
             if (label.Length > GarbledLabelChars || !label.Any(char.IsLetter)) return 0;
+            // İki noktası kapanan parantez ve kesme okunan ad ("Vimta)' Southwest. Go.", "Villi-I)' Target is below.", "Wii
+            // MI-I)' Dinghy... set... go!"; #1735 g1219, Windows beta.127 GTA 6, renkli "Vinny:"): etikette açılış yoksa bozuk
+            // addır, atılır. Ardından büyük harfle başlayan, küçük harf taşıyan cümle gelmeli.
+            if (paren)
+            {
+                if (label.Contains('(') || label.Contains('[')) return 0;
+                var opening = tokens[count].TrimStart('"', '\'', '“', '‘', '¿', '¡');
+                return opening.Length > 0 && char.IsUpper(opening[0]) && tokens[count..].Any(token => token.Any(char.IsLower)) ? count : 0;
+            }
             var questioned = tokens[..count].Any(QuestionedLabel);
             // Soru imli kırıntıdan sonra iki harfli "ad" ("R? II:") adın okunuşu değil, işaret kırıntısıdır.
             if (!bullet && Enumerable.Range(0, count).Any(start => SpeakerPrefix.NameOnly(string.Join(' ', tokens[start..count])) is { } name
@@ -264,6 +299,18 @@ public static partial class OcrNoise
         var mark = core.IndexOf('?');
         if (mark < 0) return false;
         return mark < core.Length - 1 || core.Count(char.IsLetter) <= 2;
+    }
+
+    /// <summary>Konuşan adının iki noktası kapanan parantez ve kesme okunmuş sonu ("Vimta)'", "MI-I)'", "I)’"; #1735 g1219).</summary>
+    private static bool IsParenColon(string token) =>
+        token.Length >= 3 && token[^1] is '\'' or '’' && token[^2] is ')' or ']';
+
+    /// <summary>Addan sonra kalan, iki noktanın kapanan parantezli okunuşu: en çok üç dik çizgi ya da tire ve ")'" ("I)'", "I-I)'").</summary>
+    private static bool IsParenMark(string token)
+    {
+        if (!IsParenColon(token)) return false;
+        var core = token[..^2];
+        return core.Length is >= 1 and <= 3 && core.All(c => Strokes.Contains(c) || MarkJunk.Contains(c)) && core.Any(c => Strokes.Contains(c));
     }
 
     /// <summary>Bozuk ad etiketinin en çok uzunluğu (<see cref="GarbledLabel"/>).</summary>

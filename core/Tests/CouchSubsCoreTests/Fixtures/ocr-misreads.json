@@ -114,7 +114,14 @@
     { "in": "You did it O", "out": "You did it?" },
     { "in": "You start at level 0", "out": "You start at level 0" },
     { "in": "The score is 10", "out": "The score is 10" },
-    { "in": "Is it 2 or 0", "out": "Is it 2 or 0" }
+    { "in": "Is it 2 or 0", "out": "Is it 2 or 0" },
+    { "in": "Rocco, the celebrity drug dog 0", "out": "Rocco, the celebrity drug dog?" },
+    { "in": "Do you even know half of the shit they got here, Jay 0", "out": "Do you even know half of the shit they got here, Jay?" },
+    { "in": "Yo, whaddup 0", "out": "Yo, whaddup?" },
+    { "in": "Welcome to Room 0", "out": "Welcome to Room 0" },
+    { "in": "The countdown hits 0", "out": "The countdown hits 0" },
+    { "in": "They call him the Big O", "out": "They call him the Big O" },
+    { "in": "Okay, 0", "out": "Okay, 0" }
   ],
   "variants": [
     { "reads": ["He's dead to rie, alright?", "Hlel's deacl to ne, alrigh?"], "requested": ["He's dead to me, alright?"] },
@@ -125,7 +132,8 @@
     { "reads": ["Omar: Man, I'm sorry.", "I'm sorry.", "Man, I'm sorry."], "requested": ["Man, I'm sorry."] },
     { "reads": ["Money bags coming through. Let's get rid of these workers.", "Raul! Money bags coming through. Let's get rid of these workers."], "requested": ["Money bags coming through. Let's get rid of these workers."] },
     { "reads": ["I swear to God, you kill me!", "You kill me!"], "requested": ["I swear to God, you kill me!", "You kill me!"] },
-    { "reads": ["Karim: Get in the car, Jason.", "Lucia: Jason."], "requested": ["Get in the car, Jason.", "Jason."] }
+    { "reads": ["Karim: Get in the car, Jason.", "Lucia: Jason."], "requested": ["Get in the car, Jason.", "Jason."] },
+    { "reads": ["Rocco, the celebrity drug dog?", "Rocco, the celebrity drug dog 0"], "requested": ["Rocco, the celebrity drug dog?"]}
   ],
   "accents": {
     "about": "#1735 g1033 (Windows beta.125, GTA 6): adlardaki aksanlı harf (César, Andrés, José) OCR izi sayılıp temiz satır 800 ms bekletiliyordu. clean: bozuk okuma sayılmaz (Rereads.looksMisread / SubtitlePipeline.LooksMisread yanlış) ve bekletilip atılmaz; damaged: gerçek OCR çöpü, bozuk sayılır.",

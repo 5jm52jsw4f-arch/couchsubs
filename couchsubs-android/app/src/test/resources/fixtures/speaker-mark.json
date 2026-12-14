@@ -163,7 +163,15 @@
     { "in": "i think so.", "out": "i think so." },
     { "in": "i do it all the time.", "out": "i do it all the time." },
     { "in": "I. it", "out": "I. it" },
-    { "in": "i if I could.", "out": "i if I could." }
+    { "in": "i if I could.", "out": "i if I could." },
+    { "in": "Vimta)' Southwest. Go.", "out": "Southwest. Go." },
+    { "in": "Villi-I)' Target is below.", "out": "Target is below." },
+    { "in": "Wii MI-I)' Dinghy... set... go!", "out": "Dinghy... set... go!" },
+    { "in": "Villi: I)' Copy that, L. Just breathe.", "out": "Villi: Copy that, L. Just breathe." },
+    { "in": "(laughs)' Okay, fine.", "out": "(laughs)' Okay, fine." },
+    { "in": "Okay)' fine then.", "out": "Okay)' fine then." },
+    { "in": "II ill', • so we'll cross that one first.", "out": "so we'll cross that one first." },
+    { "in": "Ill be there soon.", "out": "Ill be there soon." }
   ],
   "pool": [
     { "text": "ill .1 Nah, it's for those crazy fucking guanacos.", "accepts": false },
@@ -244,6 +252,10 @@
     {"in": "Chapter 1", "others": "", "out": "Chapter 1"},
     {"in": "coughs)", "others": "(Laughs and", "out": "coughs)"},
     {"in": "4)", "others": "", "out": "4)"},
-    {"in": ")", "others": "", "out": ")"}
+    {"in": ")", "others": "", "out": ")"},
+    { "in": "I let Kat stay here so you can be (together.", "others": "", "out": "I let Kat stay here so you can be together." },
+    { "in": "We walked in (quietly", "others": "and slowly) to the back.", "out": "We walked in (quietly" },
+    { "in": "You can be (together) now.", "others": "", "out": "You can be (together) now." },
+    { "in": "He said (I mean, he tried.", "others": "", "out": "He said (I mean, he tried." }
   ]
 }

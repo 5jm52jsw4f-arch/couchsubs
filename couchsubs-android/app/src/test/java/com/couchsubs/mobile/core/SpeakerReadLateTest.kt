@@ -59,6 +59,15 @@ class SpeakerReadLateTest {
         }
     }
 
+    /** Dil notlu satırın önüne konuşan adı sonradan okunur ("Giorgio: In Italian: …"; #1735 g1245): yeni satır değildir. */
+    @Test fun nameReadBeforeLanguageNoteIsTheSameLine() {
+        val result = replay(listOf("In Italian: Enough! Fuck!", "Giorgio: In Italian: Enough! Fuck!"))
+        assertEquals(1, result.requested.size)
+        assertEquals(2, result.sent.size)
+        assertTrue(result.replaces.last())
+        assertTrue(result.sent.last().startsWith("Giorgio: "))
+    }
+
     @Test fun nameOnItsOwnRowIsTheSameLine() {
         val result = replay(listOf("What the hell was that?", "JASON:\nWhat the hell was that?"))
         assertEquals(listOf("What the hell was that?"), result.requested)

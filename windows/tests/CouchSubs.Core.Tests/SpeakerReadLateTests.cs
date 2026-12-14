@@ -55,6 +55,17 @@ public class SpeakerReadLateTests
         Assert.Equal(new[] { false, true }, sender.Replaces);
     }
 
+    /// <summary>Dil notlu satırın önüne konuşan adı sonradan okunur ("Giorgio: In Italian: …"; #1735 g1245): yeni satır değildir.</summary>
+    [Fact]
+    public async Task NameReadBeforeLanguageNoteIsTheSameLine()
+    {
+        var (translator, sender) = await Replay(["In Italian: Enough! Fuck!", "Giorgio: In Italian: Enough! Fuck!"]);
+        Assert.Single(translator.Requested);
+        Assert.Equal(2, sender.Sent.Count);
+        Assert.True(sender.Replaces[^1]);
+        Assert.StartsWith("Giorgio: ", sender.Sent[^1]);
+    }
+
     [Fact]
     public async Task NameOnItsOwnRowIsTheSameLine()
     {

@@ -41,10 +41,40 @@ public enum OcrLetters {
     private static let senor = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])([Ss])e(?:ö|ő|ô|õ|ó|ò|h|fi|fl|ri|rl|ii|n)(?=or(?:a|ita|es|as)?(?![\p{L}]))"#)
     private static let adios = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])Adi(?:o|ö|ó)?s?(?=[,.!]? [Ss]eñor)"#)
     /// Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6): aynı
-    /// replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. Yalnız ardından
-    /// sayı gelemeyecek küçük harfli bir sözcükten ("that", "it", "you", "here"…) sonra ve satırda başka rakam yoksa "?" olur;
-    /// "level 0", "is 10", "2 or 0" dokunulmaz. Windows ve Android aynı.
-    private static let strayQuestion = try! NSRegularExpression(pattern: #"((?:^|\s)(?:that|this|it|you|me|him|her|them|us|there|here|now|then|right|okay|man|huh|though|too|again|anyway|really|alright|yeah))\s+[0O]$"#)
+    /// replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. İlk kural yalnız
+    /// kapalı bir sözcük listesinden ("that", "it", "you"…) sonra uyguluyordu; "Rocco, the celebrity drug dog 0", "…, Jay 0",
+    /// "Yo, whaddup 0" (#1735 g1219, beta.127) kaçıyordu. Artık satırın sonundaki tek "0" ardından sayı gelebilecek bir
+    /// sözcükten (`numberWords`: "level", "is", "at", "room"…) sonra gelmiyorsa ve satırda başka rakam yoksa "?" olur; "O"
+    /// yalnız küçük harfli sözcükten sonra ("Big O" kalır). "level 0", "is 10", "2 or 0" dokunulmaz. Windows ve Android aynı
+    /// (ortak deneme ocr-misreads.json "letters").
+    static func withStrayQuestion(_ text: String) -> String {
+        guard text.hasSuffix(" 0") || text.hasSuffix(" O"), text.filter(\.isNumber).count <= 1 else { return text }
+        let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard tokens.count >= 2 else { return text }
+        let word = tokens[tokens.count - 2]
+        guard word.filter(\.isLetter).count >= 2, word.allSatisfy({ $0.isLetter || "'’".contains($0) }),
+              let first = word.first, first.isLetter,
+              !numberWords.contains(word.lowercased()) else { return text }
+        if tokens[tokens.count - 1] == "O" && !first.isLowercase { return text }
+        var kept = text
+        kept.removeLast()
+        while kept.last?.isWhitespace == true { kept.removeLast() }
+        return kept + "?"
+    }
+
+    /// Ardından sayı gelebilen sözcükler: bunlardan sonraki sondaki "0" gerçek sayıdır ("level 0", "Room 0", "is 0").
+    static let numberWords: Set<String> = [
+        "level", "lvl", "chapter", "round", "wave", "floor", "page", "number", "no", "num", "score", "rank", "tier", "stage",
+        "act", "part", "episode", "ep", "mission", "room", "gate", "platform", "track", "code", "channel", "zone", "sector",
+        "area", "lap", "day", "days", "week", "year", "version", "phase", "step", "count", "counter", "countdown", "total",
+        "ammo", "health", "is", "was", "are", "were", "be", "been", "at", "to", "of", "from", "by", "plus", "minus", "times",
+        "equals", "and", "or", "than", "about", "under", "over", "below", "above", "with", "x", "agent", "player", "team",
+        "squad", "unit", "group", "box", "slot", "item", "line", "row", "column", "grade", "class", "type", "model", "mark",
+        "degree", "degrees", "percent", "point", "points", "kills", "deaths", "hits", "heat", "wanted", "star", "stars",
+        "speed", "gear", "vs", "versus", "only", "just", "exactly", "nearly", "almost", "around", "zero", "into", "down",
+        "up", "out", "back", "the", "a", "an", "dial", "press", "hit", "set", "reset", "rated", "seconds", "minutes", "hours",
+        "sec", "min", "am", "pm", "ch", "pin", "tag", "noon",
+    ]
     /// Kesmeli sözcük sonu ve ardından satır sonu ya da büyük harfle başlayan sözcük ("hands'", "honking' You").
     private static let closingMark = try! NSRegularExpression(pattern: #"(?<=[\p{L}.!?])['’](?=$|\s+["“]?\p{Lu})"#)
     /// Kesmeyle açılan alıntı ("'Real good.", "'my truck is big"); söyleyiş kesmeleri ("'em", "'cause") sayılmaz.
@@ -65,9 +95,7 @@ public enum OcrLetters {
             text = replace(senor, in: text) { head in head + "eñ" }
             if text.contains("Adi") { text = replace(adios, in: text) { _ in "Adiós" } }
         }
-        if text.hasSuffix("0") || text.hasSuffix("O"), text.filter(\.isNumber).count <= 1 {
-            text = replace(strayQuestion, in: text) { word in word + "?" }
-        }
+        text = withStrayQuestion(text)
         if text.contains("'") || text.contains("’") { text = exclamations(text) }
         if text.contains(";") {
             text = replace(semicolonName, in: text) { name in notSpeakers.contains(name.lowercased()) ? name + "; " : name + ": " }

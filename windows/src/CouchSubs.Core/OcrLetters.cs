@@ -71,13 +71,41 @@ public static partial class OcrLetters
     private static partial Regex Adios();
 
     /// <summary>
-    /// Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6):
-    /// aynı replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. Yalnız
-    /// ardından sayı gelemeyecek küçük harfli bir sözcükten ("that", "it", "you", "here"…) sonra ve satırda başka rakam
-    /// yoksa "?" olur; "level 0", "is 10", "2 or 0" dokunulmaz. Mac/iPhone ve Android aynı.
+    /// Cümle sonundaki "?" tek "0"/"O" okunur ("These guys didn't think of that 0"; #1735 g1212, Windows beta.126 GTA 6): aynı
+    /// replik "?"li ve "0"lı iki satır sayılıp ikinci kez çevriliyor, TV'de çevirinin sonunda "0" görünüyordu. İlk kural yalnız
+    /// kapalı bir sözcük listesinden ("that", "it", "you"…) sonra uyguluyordu; "Rocco, the celebrity drug dog 0", "…, Jay 0",
+    /// "Yo, whaddup 0" (#1735 g1219, beta.127) kaçıyordu. Artık satırın sonundaki tek "0" ardından sayı gelebilecek bir
+    /// sözcükten (<see cref="NumberWords"/>: "level", "is", "at", "room"…) sonra gelmiyorsa ve satırda başka rakam yoksa "?"
+    /// olur; "O" yalnız küçük harfli sözcükten sonra ("Big O" kalır). "level 0", "is 10", "2 or 0" dokunulmaz. Mac/iPhone ve
+    /// Android aynı (ortak deneme ocr-misreads.json "letters").
     /// </summary>
-    [GeneratedRegex(@"(^|\s)(that|this|it|you|me|him|her|them|us|there|here|now|then|right|okay|man|huh|though|too|again|anyway|really|alright|yeah)\s+[0O]$")]
-    private static partial Regex StrayQuestion();
+    internal static string WithStrayQuestion(string text)
+    {
+        if (!(text.EndsWith(" 0", StringComparison.Ordinal) || text.EndsWith(" O", StringComparison.Ordinal)) || text.Count(char.IsDigit) > 1)
+            return text;
+        var tokens = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length < 2) return text;
+        var word = tokens[^2];
+        if (word.Count(char.IsLetter) < 2 || !word.All(c => char.IsLetter(c) || c is '\'' or '’') || !char.IsLetter(word[0])
+            || NumberWords.Contains(word.ToLowerInvariant())) return text;
+        if (tokens[^1] == "O" && !char.IsLower(word[0])) return text;
+        return text[..^1].TrimEnd() + "?";
+    }
+
+    /// <summary>Ardından sayı gelebilen sözcükler: bunlardan sonraki sondaki "0" gerçek sayıdır ("level 0", "Room 0", "is 0").</summary>
+    internal static readonly HashSet<string> NumberWords =
+    [
+        "level", "lvl", "chapter", "round", "wave", "floor", "page", "number", "no", "num", "score", "rank", "tier", "stage",
+        "act", "part", "episode", "ep", "mission", "room", "gate", "platform", "track", "code", "channel", "zone", "sector",
+        "area", "lap", "day", "days", "week", "year", "version", "phase", "step", "count", "counter", "countdown", "total",
+        "ammo", "health", "is", "was", "are", "were", "be", "been", "at", "to", "of", "from", "by", "plus", "minus", "times",
+        "equals", "and", "or", "than", "about", "under", "over", "below", "above", "with", "x", "agent", "player", "team",
+        "squad", "unit", "group", "box", "slot", "item", "line", "row", "column", "grade", "class", "type", "model", "mark",
+        "degree", "degrees", "percent", "point", "points", "kills", "deaths", "hits", "heat", "wanted", "star", "stars",
+        "speed", "gear", "vs", "versus", "only", "just", "exactly", "nearly", "almost", "around", "zero", "into", "down",
+        "up", "out", "back", "the", "a", "an", "dial", "press", "hit", "set", "reset", "rated", "seconds", "minutes", "hours",
+        "sec", "min", "am", "pm", "ch", "pin", "tag", "noon",
+    ];
 
     /// <summary>Kesmeli sözcük sonu ve ardından satır sonu ya da büyük harfle başlayan sözcük ("hands'", "honking' You").</summary>
     [GeneratedRegex(@"(?<=[\p{L}.!?])['’](?=$|\s+[""“]?\p{Lu})")]
@@ -109,8 +137,7 @@ public static partial class OcrLetters
             text = Senor().Replace(text, "${1}eñ");
             if (text.Contains("Adi", StringComparison.Ordinal)) text = Adios().Replace(text, "Adiós");
         }
-        if ((text.EndsWith('0') || text.EndsWith('O')) && text.Count(char.IsDigit) <= 1)
-            text = StrayQuestion().Replace(text, "$1$2?");
+        text = WithStrayQuestion(text);
         if (text.Contains('\'') || text.Contains('’')) text = Exclamations(text);
         if (text.Contains(';')) text = SemicolonName().Replace(text, m =>
             NotSpeakers.Contains(m.Groups[1].Value.ToLowerInvariant()) ? m.Value : m.Groups[1].Value + ": ");

@@ -1007,7 +1007,10 @@ public final class SubtitlePipeline {
             log(request, "konuşan adı okundu (\(SubtitleLog.excerpt(prefix.name))): çeviri adla gösterilecek, yeniden çevrilmedi")
             return true
         }
-        guard let shown = lineOnScreen, shown == lastShown, let last = lastPair, SpeakerPrefix.split(last.source) == nil,
+        // Önceki satır dil notuyla başlıyorsa ("In Italian: Enough! Fuck!") konuşan adı onun önüne okunur ("Giorgio: In Italian:
+        // Enough! Fuck!"; #1735 g1245): aynı nottan sonra aynı cümleyse yine adın sonradan okunmasıdır, yeniden gösterilmez.
+        guard let shown = lineOnScreen, shown == lastShown, let last = lastPair,
+              SpeakerPrefix.split(last.source).map({ $0.name == SpeakerPrefix.split(prefix.body)?.name }) ?? true,
               Self.sameSentence(prefix.body, last.source) else { return false }
         let translated = SpeakerPrefix.present(last.translation, source: source, show: showSpeakerNames)
         remember(shown, source, translated)
