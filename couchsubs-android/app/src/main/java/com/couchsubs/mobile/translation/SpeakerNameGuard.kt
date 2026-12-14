@@ -2,6 +2,7 @@
 package com.couchsubs.mobile.translation
 
 import com.couchsubs.mobile.core.SpeakerLabels
+import com.couchsubs.mobile.core.SubtitleSegmenter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -42,7 +43,8 @@ class SpeakerNameGuard {
          * Etiketteki addan korunacak sözcükler: en az iki harf, yalnız harf/kesme/tire, görev sözcüğü değil. Tümü büyük
          * harfli sözcük cümle düzeninde beklenir ("PRICE" → "Price"); küçük harfle başlayan sözcük alınmaz.
          */
-        fun protectable(name: String): List<String> = name.split(' ').filter { it.isNotEmpty() }.mapNotNull { word ->
+        fun protectable(name: String): List<String> = if (SubtitleSegmenter.isLanguageNote(name)) emptyList()
+        else name.split(' ').filter { it.isNotEmpty() }.mapNotNull { word ->
             if (word.count { it.isLetter() } < 2 || !word.all { it.isLetter() || it == '\'' || it == '’' || it == '-' } ||
                 !word[0].isUpperCase() || word.lowercase(Locale.ROOT) in NOT_NAMES) null
             else if (word.any { it.isLowerCase() }) word

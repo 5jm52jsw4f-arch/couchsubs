@@ -40,7 +40,20 @@ object SubtitleSegmenter {
     private fun speakerLabel(text: String): MatchResult? {
         val match = speakerLabel.find(text) ?: return null
         val name = match.groups["name"]!!.value
+        // Dil notu ("In Italian: …") ad değildir, cümleyle çevrilir (#1735).
+        if (isLanguageNote(name)) return null
         return if (!name.contains(' ') && name.lowercase(Locale.ROOT) in notNames) null else match
+    }
+
+    /**
+     * Dil notu ("In Italian", "In Spanish"; GTA 6'da "Giorgio: In Italian: Wait."): konuşan adı değildir. Adı okunmayan
+     * satırda ("In Italian: Hey guys…") etiket sayılınca not İngilizce kalıyor, "Italian" ad sanılıp sonraki her
+     * "Giorgio: In Italian: …" satırında DeepL'e çevrilmeden gidiyordu (#1735). Windows (SpeakerNameGuard.IsLanguageNote)
+     * ve Mac/iPhone (SpeakerNames.isLanguageNote) aynı; ortak deneme language-note.json.
+     */
+    fun isLanguageNote(name: String): Boolean {
+        val words = name.split(' ').filter { it.isNotEmpty() }
+        return words.size == 2 && words[0].lowercase(Locale.ROOT) == "in" && words[1].length >= 3 && words[1].all { it.isLetter() }
     }
 
     /** Etiket parçasındaki ad ("ATREUS: " → "ATREUS"); etiket değilse null. */

@@ -102,8 +102,9 @@ public enum SubtitleSegmenter {
     public static func speakerLabel(in line: String) -> String? {
         guard let found = match(label, in: line) else { return nil }
         let name = found.trimmingCharacters(in: .whitespaces).dropLast()
-        // Tek sözcüklü başlıklar ("Note:", "Objective:") ad değildir.
+        // Tek sözcüklü başlıklar ("Note:", "Objective:") ve dil notu ("In Italian:"; #1735) ad değildir.
         if !name.contains(" "), notNames.contains(name.lowercased()) { return nil }
+        if SpeakerNames.isLanguageNote(String(name)) { return nil }
         return found
     }
 
@@ -237,10 +238,20 @@ public final class SpeakerNames: @unchecked Sendable {
         "cop", "police",
     ]).union(SpeakerLabels.plainWords)
 
+    /// Dil notu ("In Italian", "In Spanish"; GTA 6'da "Giorgio: In Italian: Wait."): konuşan adı değildir. Adı okunmayan
+    /// satırda ("In Italian: Hey guys…") etiket sayılınca not İngilizce kalıyor, "Italian" ad sanılıp sonraki her
+    /// "Giorgio: In Italian: …" satırında DeepL'e çevrilmeden gidiyordu (#1735). Windows (SpeakerNameGuard.IsLanguageNote)
+    /// ve Android (SubtitleSegmenter.isLanguageNote) aynı; ortak deneme language-note.json.
+    public static func isLanguageNote(_ name: String) -> Bool {
+        let words = name.split(separator: " ")
+        return words.count == 2 && words[0].lowercased() == "in" && words[1].count >= 3 && words[1].allSatisfy(\.isLetter)
+    }
+
     /// Etiketteki addan korunacak sözcükler: en az iki harf, yalnız harf/kesme/tire, görev sözcüğü değil. Tümü büyük
     /// harfli sözcük cümle düzeninde beklenir ("PRICE" → "Price"); küçük harfle başlayan sözcük alınmaz.
     public static func protectable(fromLabel name: String) -> [String] {
-        name.split(separator: " ").compactMap { part -> String? in
+        if isLanguageNote(name) { return [] }
+        return name.split(separator: " ").compactMap { part -> String? in
             let word = String(part)
             guard word.filter(\.isLetter).count >= 2,
                   word.allSatisfy({ $0.isLetter || "'’-".contains($0) }),

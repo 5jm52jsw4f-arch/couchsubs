@@ -1,0 +1,18 @@
+{
+  "about": "#1735 (Windows beta.127, GTA 6, DeepL): dil notu ('In Italian:', 'In Spanish:') konuşan adı değildir. Giorgio'nun adı okunmayan satırda ('In Italian: Hey guys, I'm home.') not etiket sayılıyordu: not İngilizce kalıyor, 'Italian' ad sanılıp korunuyor ve sonraki her 'Giorgio: In Italian: …' satırı DeepL'e 'In <x>Italian</x>: …' diye gidiyordu. split: çevirmene giden parçalar köşeli parantezde, kalanlar olduğu gibi. protectable: etiketteki addan cümle içinde korunan sözcükler. Mac/iPhone LanguageNoteTests.swift, Windows LanguageNoteTests.cs, Android LanguageNoteTest.kt bu dosyayı okur.",
+  "split": [
+    { "line": "In Italian: Hey guys, I'm home.", "out": "[In Italian: Hey guys, I'm home.]" },
+    { "line": "In Spanish: Go to hell!", "out": "[In Spanish: Go to hell!]" },
+    { "line": "IN ITALIAN: WAIT.", "out": "[IN ITALIAN: WAIT.]" },
+    { "line": "Giorgio: In Italian: One moment.", "out": "Giorgio: [In Italian: One moment.]" },
+    { "line": "Kratos: Stay close.", "out": "Kratos: [Stay close.]" },
+    { "line": "Inigo Montoya: Prepare to die.", "out": "Inigo Montoya: [Prepare to die.]" }
+  ],
+  "protectable": [
+    { "name": "In Italian", "words": [] },
+    { "name": "IN SPANISH", "words": [] },
+    { "name": "Giorgio", "words": ["Giorgio"] },
+    { "name": "Inigo Montoya", "words": ["Inigo", "Montoya"] },
+    { "name": "CAPTAIN PRICE", "words": ["Price"] }
+  ]
+}

@@ -30,12 +30,17 @@ internal static partial class SubtitleSegmenter
         "listen", "look", "wait", "okay", "ok", "well", "so", "yes", "no", "now", "then", "and", "but",
     };
 
-    /// <summary>Satır başındaki konuşmacı etiketi; tek sözcüklü başlıklar ("Note:", "Objective:") ad sayılmaz.</summary>
+    /// <summary>
+    /// Satır başındaki konuşmacı etiketi; tek sözcüklü başlıklar ("Note:", "Objective:") ve dil notu ("In Italian:") ad
+    /// sayılmaz.
+    /// </summary>
     private static Match? SpeakerLabel(string text)
     {
         var match = SpeakerLabelPattern().Match(text);
         if (!match.Success) return null;
         var name = match.Groups["name"].Value;
+        // Dil notu ("In Italian: …") ad değildir, cümleyle çevrilir (#1735).
+        if (CouchSubs.Core.SpeakerNameGuard.IsLanguageNote(name)) return null;
         return !name.Contains(' ') && NotNames.Contains(name) ? null : match;
     }
 

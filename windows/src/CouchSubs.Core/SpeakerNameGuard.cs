@@ -46,6 +46,7 @@ public sealed partial class SpeakerNameGuard
     public static IReadOnlyList<string> Protectable(string name)
     {
         var result = new List<string>();
+        if (IsLanguageNote(name)) return result;
         foreach (var word in name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             if (word.Count(char.IsLetter) < 2 || !word.All(c => char.IsLetter(c) || c is '\'' or '’' or '-')
@@ -105,6 +106,17 @@ public sealed partial class SpeakerNameGuard
         var kept = others.Count(w => Occurring([w], output, exact: false).Count > 0);
         return kept * 2 < others.Count || others.Count == 0 && body.Trim() != output.Trim();
     }
+
+    /// <summary>
+    /// Dil notu ("In Italian", "In Spanish"; GTA 6'da "Giorgio: In Italian: Wait."): konuşan adı değildir. Adı okunmayan
+    /// satırda ("In Italian: Hey guys…") etiket sayılınca not İngilizce kalıyor, "Italian" ad sanılıp sonraki her
+    /// "Giorgio: In Italian: …" satırında DeepL'e çevrilmeden gidiyordu (#1735). Mac/iPhone (SpeakerNames.isLanguageNote) ve
+    /// Android (SubtitleSegmenter.isLanguageNote) aynı; ortak deneme language-note.json.
+    /// </summary>
+    public static bool IsLanguageNote(string name) => LanguageNote().IsMatch(name);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*[Ii][Nn]\s+\p{L}{3,}\s*$")]
+    private static partial System.Text.RegularExpressions.Regex LanguageNote();
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^\s*\p{L}+[:：]")]
     private static partial System.Text.RegularExpressions.Regex LeadingLabel();
