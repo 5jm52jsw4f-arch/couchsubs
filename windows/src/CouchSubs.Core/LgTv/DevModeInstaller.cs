@@ -87,7 +87,10 @@ public sealed class DevModeInstaller(IRemoteShell shell, TimeSpan? pollInterval 
 {
     /// <summary>TV'ye uygulamanın içinden SSH ile bağlanan kurucu. Kurulum komutu TV'nin sonucunu birkaç dakika bekler.</summary>
     public static DevModeInstaller ForTv(string host, string keyFile) =>
-        new(new SshNetShell(host, Port, keyFile) { CommandTimeout = TimeSpan.FromMinutes(5) });
+        new(new SshNetShell(host, Port, keyFile) { CommandTimeout = TimeSpan.FromMinutes(5) }) { Host = host };
+
+    /// <summary>TV'nin adresi (TV uygulamasının bildirdiği ekran satırı için, #1098); bilinmiyorsa boş.</summary>
+    public string Host { get; init; } = "";
 
     public const int Port = 9922;
     private const string AppInfoPath = "/media/developer/apps/usr/palm/applications/com.couchsubs.tv/appinfo.json";
@@ -282,8 +285,10 @@ public sealed class DevModeInstaller(IRemoteShell shell, TimeSpan? pollInterval 
         string reply;
         try { reply = (await SshAsync(LgHdPackage.SystemInfoCommand)).Output; }
         catch (DevModeException) { reply = ""; }
-        var screen = LgHdPackage.ScreenOf(reply);
+        // Luna yanıtı boşsa (#1098 CS-MDNR92) TV'deki CouchSubs'ın bildirdiği ekran satırı kullanılır.
+        var screen = LgHdPackage.ScreenOf(reply, LgHdPackage.Reported(Host));
         var note = $"LG paketi: {screen.Summary}";
+        if (LgHdPackage.ScreenOf(reply).Unknown) note += $" (luna yanıtı: {LgHdPackage.ReplyExcerpt(reply)})";
         string? staged = null;
         try
         {

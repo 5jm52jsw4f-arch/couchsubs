@@ -434,9 +434,12 @@ struct LGInstaller {
     /// Paketi TV'ye yükler ve ares-install gibi kurar; sürüm appinfo.json'dan doğrulanır.
     /// Full HD webOS 3.x TV'ye (#1098) paket 1280x720 çözünürlükle gider (`LgHdPackage`, core); diğer TV'lere olduğu gibi.
     func install(ipk original: [UInt8], packageName: String, version: String) throws {
-        let screen = LgHdPackage.screen(reply: (try? shell.run(LgHdPackage.systemInfoCommand, input: nil).output) ?? "")
+        // Luna yanıtı boşsa (#1098 CS-MDNR92) TV'deki CouchSubs'ın bildirdiği ekran satırı kullanılır (core LgHdPackage).
+        let reply = (try? shell.run(LgHdPackage.systemInfoCommand, input: nil).output) ?? ""
+        let screen = LgHdPackage.screen(reply: reply, reported: LgHdPackage.reported(host: (shell as? SshShell)?.host ?? ""))
         var ipk = original
         var note = "LG paketi: \(screen.summary)"
+        if LgHdPackage.screen(reply: reply).unknown { note += " (luna yanıtı: \(LgHdPackage.replyExcerpt(reply)))" }
         if screen.hd {
             if let adapted = LgHdPackage.adapt(original) { ipk = adapted } else { note += " (paket uyarlanamadı, 1920x1080 kuruluyor)" }
         }

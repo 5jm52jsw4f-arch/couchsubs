@@ -1,0 +1,1 @@
+0.9.144: Eski LG Full HD TV'lerde (2016-2017) TV uygulaması ekranın tamamına yerleşiyor.

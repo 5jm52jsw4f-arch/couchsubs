@@ -273,7 +273,7 @@ object TvAppUpdate {
             TvBrand.LG -> {
                 val key = LgKeys(File(context.noBackupFilesDir, "lg")).load(tv.host) ?: return null
                 if (!LgInstaller.isDevModeOn(tv.host)) return null
-                val installer = LgInstaller(JschShell(tv.host, key), log = log)
+                val installer = LgInstaller(JschShell(tv.host, key), log = log, host = tv.host)
                 val version = installer.installedVersion()
                 renewLgSessionIfDue(tv.host, installer)
                 version

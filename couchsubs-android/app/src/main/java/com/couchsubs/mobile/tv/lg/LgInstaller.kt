@@ -106,6 +106,8 @@ class LgInstaller(
     private val pollIntervalMs: Long = 2_000,
     private val installTimeoutSeconds: Int = 180,
     private val verifyTimeoutMs: Long? = null,
+    /** TV'nin adresi (TV uygulamasının bildirdiği ekran satırı için, #1098); bilinmiyorsa boş. */
+    private val host: String = "",
 ) {
     data class Result(val version: String, val installed: Boolean)
 
@@ -386,9 +388,11 @@ class LgInstaller(
      */
     fun install(original: ByteArray, packageName: String, version: String) {
         val reply = try { shell.run(LgHdPackage.SYSTEM_INFO_COMMAND, null).output } catch (error: IOException) { "" }
-        val screen = LgHdPackage.screen(reply)
+        // Luna yanıtı boşsa (#1098 CS-MDNR92) TV'deki CouchSubs'ın bildirdiği ekran satırı kullanılır.
+        val screen = LgHdPackage.screen(reply, LgHdPackage.reported(host))
         var ipk = original
         var note = "LG paketi: ${screen.summary}"
+        if (LgHdPackage.screen(reply).unknown) note += " (luna yanıtı: ${LgHdPackage.replyExcerpt(reply)})"
         if (screen.hd) {
             val adapted = LgHdPackage.adapt(original)
             if (adapted != null) ipk = adapted else note += " (paket uyarlanamadı, 1920x1080 kuruluyor)"

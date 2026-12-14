@@ -260,8 +260,11 @@ public struct DevModeInstaller: Sendable {
     /// - Returns: TV'nin ekran bilgisi ve seçilen çözünürlük (günlük için).
     @discardableResult
     public func install(package original: URL, version: String) async throws -> String {
-        let screen = LgHdPackage.screen(reply: (try? await ssh(LgHdPackage.systemInfoCommand).output) ?? "")
+        // Luna yanıtı boşsa (#1098 CS-MDNR92) TV'deki CouchSubs'ın bildirdiği ekran satırı kullanılır.
+        let reply = (try? await ssh(LgHdPackage.systemInfoCommand).output) ?? ""
+        let screen = LgHdPackage.screen(reply: reply, reported: LgHdPackage.reported(host: host))
         var note = "LG paketi: \(screen.summary)"
+        if LgHdPackage.screen(reply: reply).unknown { note += " (luna yanıtı: \(LgHdPackage.replyExcerpt(reply)))" }
         var package = original
         var staged: URL?
         defer { if let staged { try? FileManager.default.removeItem(at: staged) } }

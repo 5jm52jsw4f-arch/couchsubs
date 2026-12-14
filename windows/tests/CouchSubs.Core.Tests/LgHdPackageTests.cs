@@ -60,6 +60,55 @@ public class LgHdPackageTests
             LgHdPackage.ScreenOf(Fixture().GetProperty("systemInfo")[0].GetProperty("reply").GetString()!).Summary);
     }
 
+    /// <summary>#1098 CS-MDNR92: luna yanıtı boşken TV uygulamasının kendi ekran satırı karar verir.</summary>
+    [Fact]
+    public void TheTvAppsOwnScreenLineDecidesWhenLunaSaysNothing()
+    {
+        var fixture = Fixture();
+        foreach (var item in fixture.GetProperty("reported").EnumerateArray())
+        {
+            var screen = LgHdPackage.ScreenOfReported(item.GetProperty("line").GetString());
+            var note = item.GetProperty("note").GetString();
+            var hd = item.GetProperty("hd");
+            Assert.True(hd.ValueKind == JsonValueKind.Null ? screen is null : screen?.Hd == hd.GetBoolean(), note);
+            var model = item.GetProperty("model");
+            Assert.True(model.ValueKind == JsonValueKind.Null ? screen?.Model is null : screen?.Model == model.GetString(), note);
+        }
+        var line = fixture.GetProperty("reported")[0].GetProperty("line").GetString();
+        Assert.Equal("43LH590V-ZD, UHD false, sdk 05.70.50 → 1280x720 (TV uygulamasının bildirdiği)", LgHdPackage.ScreenOf("", line).Summary);
+        var oled = fixture.GetProperty("systemInfo").EnumerateArray()
+            .First(c => c.GetProperty("model").ValueKind == JsonValueKind.String && c.GetProperty("model").GetString() == "OLED55C24LA")
+            .GetProperty("reply").GetString()!;
+        Assert.False(LgHdPackage.ScreenOf(oled, line).Hd);
+        Assert.False(LgHdPackage.ScreenOf("", null).Hd);
+        Assert.False(LgHdPackage.ScreenOf("", "hdmi open 1 (start)").Hd);
+        Assert.Equal("boş", LgHdPackage.ReplyExcerpt(" \n"));
+    }
+
+    [Fact]
+    public void OnlyScreenLinesAreRememberedPerTv()
+    {
+        const string line = "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720";
+        LgHdPackage.Remember("10.0.98.8", line);
+        LgHdPackage.Remember("10.0.98.8", "hdmi open 1 (start)");
+        LgHdPackage.Remember("", "tv webOS 4.1.0 43LK5900PLA cr53");
+        Assert.Equal(line, LgHdPackage.Reported("10.0.98.8"));
+        Assert.Null(LgHdPackage.Reported("10.0.98.9"));
+    }
+
+    [Fact]
+    public async Task SilentLunaUsesTheReportedScreenLineOfThatTv()
+    {
+        var fixture = Fixture();
+        LgHdPackage.Remember("10.0.97.8", fixture.GetProperty("reported")[0].GetProperty("line").GetString());
+        var (shell, package, note) = await InstallAsync("", "10.0.97.8");
+        Assert.Equal("LG paketi: 43LH590V-ZD, UHD false, sdk 05.70.50 → 1280x720 (TV uygulamasının bildirdiği) (luna yanıtı: boş)", note);
+        var upload = shell.Calls.First(c => c.Input is not null);
+        Assert.NotEqual(package, upload.Input);
+        Assert.Equal(fixture.GetProperty("adaptedAppInfo").GetString(), Files(upload.Bytes!)[AppInfo]);
+        Directory.Delete(Path.GetDirectoryName(package)!, recursive: true);
+    }
+
     [Fact]
     public void AppInfoResolutionBecomes720pAndNothingElseChanges()
     {
@@ -99,14 +148,15 @@ public class LgHdPackageTests
         }
     }
 
-    private static async Task<(FakeShell Shell, string Package, string Note)> InstallAsync(string reply)
+    private static async Task<(FakeShell Shell, string Package, string Note)> InstallAsync(string reply, string host = "")
     {
         var folder = Path.Combine(Path.GetTempPath(), $"lg-hd-test-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         var package = Path.Combine(folder, "com.couchsubs.tv_0.9.122_all.ipk");
         File.WriteAllBytes(package, Ipk(Fixture()));
         var shell = new FakeShell(reply);
-        var installer = new DevModeInstaller(shell, TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(200));
+        var installer = new DevModeInstaller(shell, TimeSpan.FromMilliseconds(1), TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(200))
+            { Host = host };
         var note = await installer.InstallAsync(package, "0.9.122");
         return (shell, package, note);
     }
@@ -139,7 +189,8 @@ public class LgHdPackageTests
             var upload = shell.Calls.First(c => c.Input is not null);
             Assert.Equal(package, upload.Input);
             Assert.Equal(Ipk(Fixture()), upload.Bytes);
-            Assert.EndsWith("→ 1920x1080", note);
+            Assert.Contains("→ 1920x1080", note);
+            Assert.DoesNotContain("1280x720", note);
             Directory.Delete(Path.GetDirectoryName(package)!, recursive: true);
         }
     }

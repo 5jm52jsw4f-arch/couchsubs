@@ -9,7 +9,9 @@ import XCTest
 final class LgHdPackageTests: XCTestCase {
     struct Fixture: Decodable {
         struct Case: Decodable { let note: String; let reply: String; let hd: Bool; let model: String? }
+        struct Reported: Decodable { let note: String; let line: String; let hd: Bool?; let model: String? }
         let systemInfo: [Case]
+        let reported: [Reported]
         let package: String
         let appInfo: String
         let adaptedAppInfo: String
@@ -48,6 +50,34 @@ final class LgHdPackageTests: XCTestCase {
         }
         XCTAssertEqual(LgHdPackage.screen(reply: try fixture().systemInfo[0].reply).summary,
                        "43LH590V-ZE, UHD false, sdk 03.70.50 → 1280x720")
+    }
+
+    /// #1098 CS-MDNR92: luna yanıtı boşken TV uygulamasının kendi ekran satırı karar verir.
+    func testTheTVAppsOwnScreenLineDecidesWhenLunaSaysNothing() throws {
+        let fixture = try fixture()
+        for item in fixture.reported {
+            let screen = LgHdPackage.screen(reported: item.line)
+            XCTAssertEqual(screen?.hd, item.hd, item.note)
+            XCTAssertEqual(screen?.model, item.model, item.note)
+        }
+        let line = fixture.reported[0].line
+        XCTAssertEqual(LgHdPackage.screen(reply: "", reported: line).summary,
+                       "43LH590V-ZD, UHD false, sdk 05.70.50 → 1280x720 (TV uygulamasının bildirdiği)")
+        // Luna bir şey söylüyorsa o geçerli; satır yoksa ya da ekran satırı değilse eski karar.
+        XCTAssertFalse(LgHdPackage.screen(reply: fixture.systemInfo.first { $0.model == "OLED55C24LA" }!.reply, reported: line).hd)
+        XCTAssertFalse(LgHdPackage.screen(reply: "", reported: nil).hd)
+        XCTAssertFalse(LgHdPackage.screen(reply: "", reported: "hdmi open 1 (start)").hd)
+        XCTAssertEqual(LgHdPackage.replyExcerpt(" \n"), "boş")
+    }
+
+    func testOnlyScreenLinesAreRememberedPerTV() {
+        LgHdPackage.forgetReports()
+        defer { LgHdPackage.forgetReports() }
+        LgHdPackage.remember(host: "192.168.1.8", event: "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720")
+        LgHdPackage.remember(host: "192.168.1.8", event: "hdmi open 1 (start)")
+        LgHdPackage.remember(host: "", event: "tv webOS 4.1.0 43LK5900PLA cr53")
+        XCTAssertEqual(LgHdPackage.reported(host: "192.168.1.8"), "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720")
+        XCTAssertNil(LgHdPackage.reported(host: "192.168.1.9"))
     }
 
     func testAppInfoResolutionBecomes720pAndNothingElseChanges() throws {
@@ -137,7 +167,19 @@ final class LgHdPackageTests: XCTestCase {
             let upload = try XCTUnwrap(runner.calls.first { $0.input != nil })
             XCTAssertEqual(upload.input, package)
             XCTAssertEqual(upload.bytes, ipk(fixture))
-            XCTAssertTrue(note.hasSuffix("→ 1920x1080"), note)
+            XCTAssertTrue(note.hasSuffix("→ 1920x1080") || note.hasSuffix("→ 1920x1080 (luna yanıtı: boş)"), note)
         }
+    }
+
+    func testSilentLunaUsesTheReportedScreenLineOfThatTV() async throws {
+        let fixture = try fixture()
+        LgHdPackage.forgetReports()
+        defer { LgHdPackage.forgetReports() }
+        LgHdPackage.remember(host: "192.168.1.8", event: fixture.reported[0].line)
+        let (runner, package, note) = try await install(reply: "")
+        XCTAssertEqual(note, "LG paketi: 43LH590V-ZD, UHD false, sdk 05.70.50 → 1280x720 (TV uygulamasının bildirdiği) (luna yanıtı: boş)")
+        let upload = try XCTUnwrap(runner.calls.first { $0.input != nil })
+        XCTAssertNotEqual(upload.input?.path, package.path)
+        XCTAssertEqual(try files(try XCTUnwrap(upload.bytes))["usr/palm/applications/com.couchsubs.tv/appinfo.json"], fixture.adaptedAppInfo)
     }
 }

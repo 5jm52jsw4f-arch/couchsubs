@@ -74,6 +74,50 @@
       "model": null
     }
   ],
+  "reported": [
+    {
+      "note": "#1098 CS-MDNR92 43LH590V-ZD, luna yanıtı boş; TV'nin açılış satırı",
+      "line": "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 dpr 1 vp device z 0.6667 iw 1920x1080 early in 1920x1080 br VIDEO",
+      "hd": true,
+      "model": "43LH590V-ZD"
+    },
+    {
+      "note": "aynı TV'nin ölçek satırı",
+      "line": "screen scr 1280x720 dpr 1 vp device z 0.6667 iw 1920x1080 early in 1920x1080 br VIDEO · webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080",
+      "hd": true,
+      "model": "43LH590V-ZD"
+    },
+    {
+      "note": "model adı yok, webOS 3.x tarayıcısı ve 1280x720 grafik katmanı",
+      "line": "tv webOS 3.4.0 cr38 dev 1920x1080 · mode in-app · scr 1280x720 dpr 1 vp 1920 iw 1920x1080",
+      "hd": true,
+      "model": null
+    },
+    {
+      "note": "2018+ FHD (webOS 4, Chromium 53) değişmez",
+      "line": "tv webOS 4.1.0 43LK5900PLA cr53 dev 1920x1080 · mode in-app · scr 1280x720 dpr 1 vp device z 0.6667 iw 1920x1080",
+      "hd": false,
+      "model": "43LK5900PLA"
+    },
+    {
+      "note": "UHD OLED değişmez",
+      "line": "tv webOS 23.20.55 OLED65C34LA cr108 dev 3840x2160 uhd · mode in-app · scr 1920x1080 dpr 1 vp 1920 iw 1920x1080",
+      "hd": false,
+      "model": "OLED65C34LA"
+    },
+    {
+      "note": "LH ama UHD diyor: UHD üstün",
+      "line": "tv webOS 3.0.0 43LH590V uhd · mode in-app · scr 1280x720 dpr 1 vp 1920 iw 1920x1080",
+      "hd": false,
+      "model": "43LH590V"
+    },
+    {
+      "note": "ekran satırı değil",
+      "line": "hdmi open 1 (start)",
+      "hd": null,
+      "model": null
+    }
+  ],
   "package": "ITxhcmNoPgpkZWJpYW4tYmluYXJ5ICAgMTI2MjMwNDAwMCAgMCAgICAgMCAgICAgMTAwNjQ0ICA0ICAgICAgICAgYAoyLjAKY29udHJvbC50YXIuZ3ogIDEyNjIzMDQwMDAgIDAgICAgIDAgICAgIDEwMDY0NCAgMTY1ICAgICAgIGAKH4sIAAA7PUsA/+3OSw6CMBSFYcasghU0LRSJzNwBI+e1IUJEmvTh+m2II+eoif83OcnNTc6xbo3eLcWeZHbQesvsPaXs2kKpRnV10+rt3mnZFpXcddVLCtH4XPmJrh80GHsz17GvrLsL65KdQroEER/lefRhdmtfSXEUqq7Lk7fTHEcbk8//ZlnKb48HAAAAAAAAAAAAAAAAgD/2BGrfYZYAKAAACmRhdGEudGFyLmd6ICAgICAxMjYyMzA0MDAwICAwICAgICAwICAgICAxMDA2NDQgIDQ0NSAgICAgICBgCh+LCAAAOz1LAP/tlttOg0AQhnvNU2y4NpTltLbGCzUmemfiEyywtqucsgu1tfHd3aW1MYTGUgWbON8NZGbIAP/8A5UU41HP2ApCSH1UNI/1OcYuJo7re3U8CLA/Qn7fN6apZEmFajlErxOkUvoXNEn7HILu+hPfC0D/IdjpT4si4REteZ7JXx6Gzvpjx3E90H8I2vWP8tSK8iqayyqUVrn42UB019/3XAL6D8GB+qus9SyP7KEFDjxvr/4YOw39AzUAIzSIJv9c//EYKW159pQjUzCZJ5WeAHOKTDxx7CW2z20ThZWgMUUxm3GZsjdjQQVaosuvNRfGXz8JcAyH+1/PiNoBeda5x3f+d7HX8D8hgQ3+H4K1gZDJY234pujmmc4tmJDbjWBbE0v9mn3GszgXOnybpUzQTbRcFUzHXlm4CaSU19fyLGZLa16mybaQl0ldeaM7PqqOm/i+HVQnYy5pmLBrGr3ccVnmYnX1cK/qSlEx4x020BHs/F+ol0pnrMX720x//sc2afo/COD7PwhrU612c9pi/nortMV3G2G3EMB6AAAAAAAAAAAAAAAAAAAAJ8cH5xpEEwAoAAAK",
   "appInfo": "{\n  \"id\": \"com.couchsubs.tv\",\n  \"version\": \"0.9.122\",\n  \"vendor\": \"Enmera\",\n  \"type\": \"web\",\n  \"main\": \"index.html\",\n  \"title\": \"CouchSubs\",\n  \"resolution\": \"1920x1080\",\n  \"disableBackHistoryAPI\": true\n}\n",
   "adaptedAppInfo": "{\n  \"id\": \"com.couchsubs.tv\",\n  \"version\": \"0.9.122\",\n  \"vendor\": \"Enmera\",\n  \"type\": \"web\",\n  \"main\": \"index.html\",\n  \"title\": \"CouchSubs\",\n  \"resolution\": \"1280x720\" ,\n  \"disableBackHistoryAPI\": true\n}\n",

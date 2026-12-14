@@ -1,0 +1,1 @@
+0.9.144: On older LG Full HD TVs (2016-2017) the TV app now fills the whole screen.

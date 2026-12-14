@@ -1123,6 +1123,9 @@ class SubtitleServer(
                 // sayfanın yenilenmesi, uygulamanın yeniden açılması nedeniyle günlüğe.
                 method == "GET" && path == "/tvlog" -> {
                     tvEvents.line(request.parameter("m"), request.parameter("a"), System.currentTimeMillis())?.let { line -> logPersistent(line) }
+                    // LG'nin ekran satırı adresiyle saklanır: kurulum 1280x720 paket kararını ondan da verebilir (#1098).
+                    com.couchsubs.mobile.tv.lg.LgHdPackage.remember(
+                        SubtitleAccess.tvHost(socket.inetAddress), SubtitleAccess.TvEventLog.clean(request.parameter("m")))
                     respondAndClose(socket, "204 No Content", cors = cors)
                 }
                 method == "GET" && path == "/hello" -> respondAndClose(socket, "200 OK", helloBody(instanceId, connectedClients, sendsToTv && pairing.inSession), cors)

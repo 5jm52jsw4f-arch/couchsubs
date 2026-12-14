@@ -1255,6 +1255,9 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                 // TV uygulamasının olay satırı (TV 0.9.116; bkz. SubtitleAccess.TvEventLog): HDMI'nin yeniden kurulması,
                 // sayfanın yenilenmesi, uygulamanın yeniden açılması nedeniyle günlüğe.
                 if (tvEvents.Line(request.Parameter("m"), request.Parameter("a"), DateTime.UtcNow) is { } line) SubtitleLog.Write(line);
+                // LG'nin ekran satırı adresiyle saklanır: kurulum 1280x720 paket kararını ondan da verebilir (#1098).
+                if (tcp.Client.RemoteEndPoint is IPEndPoint tvPeer)
+                    LgTv.LgHdPackage.Remember(SubtitleAccess.TvHost(tvPeer.Address), SubtitleAccess.TvEventLog.Clean(request.Parameter("m")));
                 await RespondAndClose(tcp, "204 No Content", cors: cors);
             }
             else if (method == "GET" && path == "/obs") await RespondAndClose(tcp, ObsOverlay, "text/html; charset=utf-8", cors);

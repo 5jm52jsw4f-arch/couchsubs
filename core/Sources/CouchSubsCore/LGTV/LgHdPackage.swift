@@ -28,12 +28,84 @@ public enum LgHdPackage {
         public var sdkVersion: String?
         /// 1280x720 paket kurulacak mı?
         public var hd: Bool
+        /// Bilgi TV'deki CouchSubs'ın kendi bildiriminden mi (`screen(reported:)`), luna yanıtından değil.
+        public var reported = false
 
         /// Günlük satırı: "43LH590V-ZE, UHD false, sdk 03.70.50 → 1280x720".
         public var summary: String {
             "\(model ?? "?"), UHD \(uhd.map { $0 ? "true" : "false" } ?? "?"), sdk \(sdkVersion ?? "?") → " +
-                (hd ? resolution : "1920x1080")
+                (hd ? resolution : "1920x1080") + (reported ? " (TV uygulamasının bildirdiği)" : "")
         }
+
+        /// Luna yanıtından hiçbir bilgi okunamadı.
+        public var unknown: Bool { model == nil && uhd == nil && sdkVersion == nil }
+    }
+
+    /// #1098 (CS-MDNR92, 43LH590V-ZD, webOS 05.70.50): geliştirici kabuğundaki luna-send-pub bu TV'de getSystemInfo'ya
+    /// yanıt vermiyordu; dört kurulumun dördünde de "?, UHD ?, sdk ? → 1920x1080" yazıldı, 1280x720 paket hiç kurulmadı
+    /// ve sayfa yarım kaldı. TV'deki CouchSubs ise her açılışta kendi ekran satırını gönderiyor ("tv webOS 05.70.50
+    /// 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 …"; tv-webos/platform.js systemText/screenText). Satır
+    /// TV'nin adresiyle saklanır; luna yanıtı boşsa kurulum kararı ondan verilir. Windows ve Android'deki LgHdPackage aynı.
+    private static let reportLock = NSLock()
+    nonisolated(unsafe) private static var reports: [String: String] = [:]
+
+    /// TV uygulamasının olay satırı (`/tvlog`): ekran satırıysa (`tv webOS …` / `screen … · webOS …`) adresiyle saklanır.
+    public static func remember(host: String, event: String) {
+        let host = host.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty, event.hasPrefix("tv webOS") || event.hasPrefix("screen "), event.contains("webOS") else { return }
+        reportLock.withLock {
+            if reports[host] == nil, reports.count >= 16 { reports.removeAll() }
+            reports[host] = event
+        }
+    }
+
+    /// Adresteki TV uygulamasının son ekran satırı; yoksa nil.
+    public static func reported(host: String) -> String? {
+        reportLock.withLock { reports[host.trimmingCharacters(in: .whitespaces)] }
+    }
+
+    static func forgetReports() { reportLock.withLock { reports.removeAll() } }
+
+    /// TV uygulamasının ekran satırı → karar; satırda webOS bilgisi yoksa nil. Model 2016 (LH) / 2017 (LJ) Full HD
+    /// serisiyse ya da TV UHD değil, tarayıcısı Chromium 38 (webOS 3.x) ve grafik katmanı en çok 1280 genişse 1280x720.
+    public static func screen(reported line: String) -> Screen? {
+        let tokens = line.split(separator: " ").map(String.init)
+        guard let at = tokens.firstIndex(of: "webOS") else { return nil }
+        let version = at + 1 < tokens.count && tokens[at + 1] != "·" ? tokens[at + 1] : nil
+        var model: String?
+        if at + 2 < tokens.count {
+            let next = tokens[at + 2]
+            if next != "·", next != "dev", next != "uhd", next.range(of: #"^cr\d+$"#, options: .regularExpression) == nil {
+                model = next
+            }
+        }
+        func number(_ pattern: String) -> Int? {
+            guard let found = line.range(of: pattern, options: .regularExpression) else { return nil }
+            return Int(line[found].filter(\.isNumber))
+        }
+        let chrome = number(#"\bcr\d+\b"#)
+        let screenWidth = number(#"\bscr \d+"#)
+        let deviceWidth = number(#"\bdev \d+"#)
+        let uhd: Bool? = tokens.contains("uhd") || (deviceWidth ?? 0) >= 3840 ? true : (deviceWidth != nil ? false : nil)
+        let fhdLine = model.map { $0.range(of: #"^\d{2,3}L[HJ]\d"#, options: [.regularExpression, .caseInsensitive]) != nil } ?? false
+        let oldWebOS = (chrome ?? 0) > 0 && (chrome ?? 0) <= 38 && (screenWidth ?? 0) > 0 && (screenWidth ?? 0) <= 1280
+        let hd = uhd != true && (fhdLine || oldWebOS)
+        return Screen(model: model, uhd: uhd, sdkVersion: version, hd: hd, reported: true)
+    }
+
+    /// Luna yanıtı (`systemInfoCommand`) ve TV uygulamasının ekran satırı → karar. Luna yanıtı bir şey söylüyorsa o
+    /// geçerlidir; hiçbir şey okunamadıysa TV uygulamasının satırı kullanılır.
+    public static func screen(reply: String, reported: String?) -> Screen {
+        let fromReply = screen(reply: reply)
+        guard fromReply.unknown, let reported, let fromTV = screen(reported: reported) else { return fromReply }
+        return fromTV
+    }
+
+    /// Okunamayan luna yanıtının günlüğe yazılacak kısa hali (denetim karakterleri boşluk, en çok 120 karakter).
+    public static func replyExcerpt(_ reply: String) -> String {
+        let flat = String(reply.map { $0.isNewline || $0 == "\t" ? " " : $0 }).trimmingCharacters(in: .whitespaces)
+        if flat.isEmpty { return "boş" }
+        return flat.count > 120 ? String(flat.prefix(120)) + "…" : flat
     }
 
     /// getSystemInfo yanıtı → karar. 2016 (LH) ve 2017 (LJ) Full HD serisi ya da UHD olmayan webOS 3.x TV 1280x720 alır;

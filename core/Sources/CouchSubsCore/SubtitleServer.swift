@@ -1264,6 +1264,11 @@ public final class SubtitleServer: @unchecked Sendable {
             // TV uygulamasının olay satırı (TV 0.9.116; bkz. SubtitleAccess.TvEventLog): HDMI'nin yeniden kurulması,
             // sayfanın yenilenmesi, uygulamanın yeniden açılması nedeniyle günlüğe.
             if let line = tvEvents.line(message: request.parameter("m"), age: request.parameter("a"), now: Date()) { SubtitleLog.write(line) }
+            // LG'nin ekran satırı adresiyle saklanır: kurulum 1280x720 paket kararını ondan da verebilir (#1098).
+            if case let .hostPort(peer, _) = connection.endpoint {
+                LgHdPackage.remember(host: SubtitleAccess.tvHost(fromPeer: "\(peer)"),
+                                     event: SubtitleAccess.TvEventLog.clean(request.parameter("m")))
+            }
             respondAndClose(connection, status: "204 No Content", data: Data(), type: nil, cors: cors)
         } else if method == "GET" && path == "/obs" {
             respondAndClose(connection, status: "200 OK", data: Self.obsOverlay, type: "text/html; charset=utf-8", cors: cors)
