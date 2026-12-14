@@ -165,7 +165,9 @@ public final class DeepLTranslator: TextTranslator, OnlineTranslating {
             return zip(pieces, ready).map { $1 ?? $0.text }.joined()
         }
         let partlyReady = ready.contains { $0 != nil }
-        if !partlyReady, let cached = cache.value(for: DeepLMarkup.cacheKey(text, glossary: glossary)) { return cached }
+        // Bağlamı çevirip döndürmüş kısa satırın kaydı yok sayılır, satır yeniden çevrilir (ContextEcho, #1735).
+        if !partlyReady, let cached = cache.value(for: DeepLMarkup.cacheKey(text, glossary: glossary)),
+           !ContextEcho.isSuspect(source: text, translation: cached) { return cached }
         // Hata sonrası beklemede yerel çeviri yoksa (indirilmemiş, açılamadı) satır düşmesin: DeepL yine denenir.
         // 429 beklemesi kalır.
         if Date() < pausedUntil {
@@ -176,7 +178,8 @@ public final class DeepLTranslator: TextTranslator, OnlineTranslating {
         // Önbellekte duran cümleler yeniden gönderilmez; kota yalnız yeni cümlelere gider.
         var translations: [String?] = pieces.indices.map { index in
             ready[index] ?? (pieces[index].translate
-                ? cache.value(for: DeepLMarkup.cacheKey(pieces[index].text, glossary: glossary)) : nil)
+                ? cache.value(for: DeepLMarkup.cacheKey(pieces[index].text, glossary: glossary))
+                    .flatMap { ContextEcho.isSuspect(source: pieces[index].text, translation: $0) ? nil : $0 } : nil)
         }
         let missing = pieces.indices.filter { pieces[$0].translate && translations[$0] == nil }
         let plain = missing.map { SubtitleSegmenter.normalizeCase(pieces[$0].text, names: names.all.union(glossary.capitalWords)) }
@@ -197,7 +200,18 @@ public final class DeepLTranslator: TextTranslator, OnlineTranslating {
                     reply = try await request(sources, context: context, tagged: tagged)
                 }
             }
-            translated = tagged ? reply.map(DeepLMarkup.unwrap) : reply
+            var unwrapped = tagged ? reply.map(DeepLMarkup.unwrap) : reply
+            // Çok kısa satırda DeepL bağlamdaki öteki konuşmayı çevirip döndürebiliyor ("Giorgio!" → bağlamdaki
+            // spor salonu cümlesi; #1735): o cümleler bağlamsız bir kez yeniden istenir. Yeniden istek düşerse ilk yanıt kalır.
+            if context != nil {
+                let suspects = unwrapped.indices.filter {
+                    ContextEcho.isSuspect(source: plain[$0], translation: unwrapped[$0])
+                }
+                if !suspects.isEmpty, let again = try? await request(suspects.map { sources[$0] }, context: nil, tagged: tagged) {
+                    for (index, sentence) in zip(suspects, again) { unwrapped[index] = tagged ? DeepLMarkup.unwrap(sentence) : sentence }
+                }
+            }
+            translated = unwrapped
             report(nil)
         } catch is CancellationError {
             throw CancellationError()

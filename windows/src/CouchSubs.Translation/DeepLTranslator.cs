@@ -140,7 +140,9 @@ public sealed class DeepLTranslator : ITextTranslator, IOnlineTranslator
             return GlossaryLines.Join(pieces, ready);
         }
         var partlyReady = ready.Any(line => line is not null);
-        if (!partlyReady && _cache.TryGet(DeepLMarkup.CacheKey(text, glossary), out var cached)) return cached;
+        // Bağlamı çevirip döndürmüş kısa satırın kaydı yok sayılır, satır yeniden çevrilir (ContextEcho, #1735).
+        if (!partlyReady && _cache.TryGet(DeepLMarkup.CacheKey(text, glossary), out var cached)
+            && !ContextEcho.IsSuspect(text, cached)) return cached;
         // Hata sonrası beklemede yerel çeviri yoksa (inmemiş, açılamadı) satır düşmesin: DeepL yine denenir. 429 beklemesi kalır.
         if (DateTimeOffset.UtcNow < _pausedUntil)
         {
@@ -152,7 +154,8 @@ public sealed class DeepLTranslator : ITextTranslator, IOnlineTranslator
         var names = _names.Keys.ToHashSet(StringComparer.Ordinal);
         names.UnionWith(glossary.CapitalWords);
         // Önbellekte duran cümleler yeniden gönderilmez; kota yalnız yeni cümlelere gider.
-        var translations = pieces.Select((p, i) => ready[i] ?? (p.Translate && _cache.TryGet(DeepLMarkup.CacheKey(p.Text, glossary), out var known) ? known : null)).ToList();
+        var translations = pieces.Select((p, i) => ready[i] ?? (p.Translate && _cache.TryGet(DeepLMarkup.CacheKey(p.Text, glossary), out var known)
+            && !ContextEcho.IsSuspect(p.Text, known) ? known : null)).ToList();
         var missing = Enumerable.Range(0, pieces.Count).Where(i => pieces[i].Translate && translations[i] is null).ToList();
         var plain = missing.Select(i => SubtitleSegmenter.NormalizeCase(pieces[i].Text, names)).ToList();
         // Sözlükteki adlar etiketle korunur; etiket varsa istek XML olarak gider, diğer cümleler de kaçırılır.
@@ -176,6 +179,25 @@ public sealed class DeepLTranslator : ITextTranslator, IOnlineTranslator
                 reply = await RequestAsync(sources, context, tagged, cancellationToken).ConfigureAwait(false);
             }
             translated = tagged ? [.. reply.Select(DeepLMarkup.Unwrap)] : reply;
+            // Çok kısa satırda DeepL bağlamdaki öteki konuşmayı çevirip döndürebiliyor ("Giorgio!" → bağlamdaki
+            // spor salonu cümlesi; #1735): o cümleler bağlamsız bir kez yeniden istenir. Yeniden istek düşerse ilk yanıt kalır.
+            if (context is not null)
+            {
+                var suspects = Enumerable.Range(0, translated.Length).Where(i => ContextEcho.IsSuspect(plain[i], translated[i])).ToList();
+                if (suspects.Count > 0)
+                {
+                    try
+                    {
+                        var again = await RequestAsync([.. suspects.Select(i => sources[i])], null, tagged, cancellationToken).ConfigureAwait(false);
+                        for (var j = 0; j < suspects.Count; j++) translated[suspects[j]] = tagged ? DeepLMarkup.Unwrap(again[j]) : again[j];
+                    }
+                    catch (Exception error) when (error is HttpRequestException or TaskCanceledException or DeepLException
+                                                  && !cancellationToken.IsCancellationRequested)
+                    {
+                        // İlk yanıt kalır; önbellekteki kaydı bir sonraki okumada yine yok sayılır.
+                    }
+                }
+            }
             Report(null);
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or DeepLException

@@ -430,10 +430,12 @@ abstract class SentenceTranslator<C>(
             return GlossaryLines.join(pieces, ready).also { remember(text, it, game) }
         }
         val partlyReady = ready.any { it != null }
-        if (!partlyReady) cached(cacheKey(text, game))?.let { return it.also { remember(text, it, game) } }
+        // Bağlamı çevirip döndürmüş kısa satırın kaydı yok sayılır, satır yeniden çevrilir (ContextEcho, #1735).
+        if (!partlyReady) cached(cacheKey(text, game))?.takeUnless { echoesContext(text, it) }
+            ?.let { return it.also { remember(text, it, game) } }
         for (name in pieces.mapNotNull(SubtitleSegmenter::labelName)) noteSpeaker(name)
         val known = names.toSet() + extraNames
-        val translations = pieces.indices.map { ready[it] ?: if (pieces[it].translate) cached(cacheKey(pieces[it].text, game)) else null }
+        val translations = pieces.indices.map { ready[it] ?: if (pieces[it].translate) cached(cacheKey(pieces[it].text, game))?.takeUnless { cached -> echoesContext(pieces[it].text, cached) } else null }
             .toMutableList()
         val missing = pieces.indices.filter { pieces[it].translate && translations[it] == null }
         val sources = missing.map { SubtitleSegmenter.normalizeCase(pieces[it].text, known) }
@@ -463,11 +465,11 @@ abstract class SentenceTranslator<C>(
         val requested = System.nanoTime()
         val translated = try {
             if (sources.isEmpty()) emptyList()
-            else repairedEncoding(request(sources, context, game, present).also {
+            else withoutContextEcho(repairedEncoding(request(sources, context, game, present).also {
                 time(logName, requested)
                 recovered()
                 com.couchsubs.mobile.core.TranslationProbe.current?.noteFresh(logName)
-            }, sources, game, present)
+            }, sources, game, present), sources, context, game, present)
         } catch (error: AiRateLimitedException) {
             time("$logName hata", requested)
             rateLimited(error.limit)
@@ -547,6 +549,40 @@ abstract class SentenceTranslator<C>(
             }
         }
     }
+
+    /**
+     * Bağlamın çevirisini döndürmüş olabilecek kısa satır yanıtı mı ([ContextEcho]; yalnız DeepL, #1735 g1605).
+     */
+    private fun echoesContext(source: String, translation: String) =
+        checksContextEcho && ContextEcho.isSuspect(source, translation)
+
+    /** DeepL çok kısa satıra bağlamdaki konuşmayı çevirip döndürebiliyor; bu çevirmen denetler mi. */
+    protected open val checksContextEcho: Boolean get() = false
+
+    /** İstekte bağlam gitti mi (bağlamsız istekte yeniden sormanın anlamı yok). */
+    protected open fun hasContext(context: C): Boolean = false
+
+    /**
+     * Çok kısa satıra bağlamın çevirisi döndüyse ("Giorgio!" → bağlamdaki spor salonu cümlesi; #1735) o cümleler
+     * bağlamsız bir kez yeniden istenir; yeniden istek düşerse ilk yanıt kalır. Mac/iPhone ve Windows ile aynı.
+     */
+    private fun withoutContextEcho(translated: List<String>, sources: List<String>, context: C, game: String?, names: List<String>): List<String> {
+        if (!checksContextEcho || !hasContext(context)) return translated
+        val suspects = translated.indices.filter { it < sources.size && ContextEcho.isSuspect(sources[it], translated[it]) }
+        if (suspects.isEmpty()) return translated
+        val again = try {
+            requestWithoutContext(suspects.map { sources[it] }, game, names)
+        } catch (error: InterruptedException) {
+            throw error
+        } catch (error: Exception) {
+            null
+        } ?: return translated
+        if (again.size != suspects.size) return translated
+        return translated.toMutableList().also { list -> suspects.forEachIndexed { i, index -> list[index] = again[i] } }
+    }
+
+    /** Cümlelerin bağlamsız isteği ([withoutContextEcho]); yalnız DeepL yapar. */
+    protected open fun requestWithoutContext(sentences: List<String>, game: String?, names: List<String>): List<String>? = null
 
     /** Tek cümlenin bağlamsız yeniden isteği (bozuk kodlama, #1551); yalnız yapay zekâ çevirmeni yapar. */
     protected open fun requestAgain(sentence: String, game: String?, names: List<String>): String? = null
@@ -665,6 +701,10 @@ class DeepLTranslator(
 
     override fun cacheKey(text: String, game: String?) = DeepLMarkup.cacheKey(text, glossary)
     override val extraNames: Set<String> get() = glossary.capitalWords
+    override val checksContextEcho: Boolean get() = true
+    override fun hasContext(context: String) = context.isNotEmpty()
+    override fun requestWithoutContext(sentences: List<String>, game: String?, names: List<String>): List<String> =
+        request(sentences, "", game, names)
     override val lineGlossary: Glossary get() = glossary
 
     companion object {

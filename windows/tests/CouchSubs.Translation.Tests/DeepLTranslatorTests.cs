@@ -163,6 +163,45 @@ public class DeepLTranslatorTests
         Assert.Equal("Two.\nThree.\nFour.", ContextOf(deepL.Requests[4].Body));
     }
 
+    /// <summary>Bağlam varken "Giorgio!" için bağlamdaki konuşmayı döndürür (#1735 g1605), yoksa "[tr] cümle".</summary>
+    private static HttpResponseMessage EchoesContext(HttpRequestMessage request, string body)
+    {
+        var context = ContextOf(body);
+        var texts = TextsOf(body).Select(t => context is not null && t == "Giorgio!" ? "Binanın diğer tarafında olduğunu söyledi." : "[tr] " + t);
+        return Json(JsonSerializer.Serialize(new { translations = texts.Select(t => new { text = t }) }));
+    }
+
+    /// <summary>#1735 g1605: çok kısa satıra bağlamın çevirisi dönerse cümle bağlamsız yeniden istenir.</summary>
+    [Fact]
+    public async Task ShortLineEchoingContextIsAskedAgainWithoutContext()
+    {
+        var deepL = new FakeDeepL(EchoesContext);
+        var cache = new TranslationCache();
+        var translator = new DeepLTranslator("abc:fx", new FakeLocal(), new HttpClient(deepL), cache, glossary: new GlossaryStore(null));
+        await translator.TranslateAsync("He said it was on the other side of the building.");
+        Assert.Equal("[tr] Giorgio!", await translator.TranslateAsync("Giorgio!"));
+        Assert.Equal(3, deepL.Requests.Count);
+        Assert.NotNull(ContextOf(deepL.Requests[1].Body));
+        Assert.Null(ContextOf(deepL.Requests[2].Body));
+        Assert.Equal(["Giorgio!"], TextsOf(deepL.Requests[2].Body));
+        Assert.True(cache.TryGet("Giorgio!", out var stored));
+        Assert.Equal("[tr] Giorgio!", stored);
+    }
+
+    /// <summary>beta.127'nin önbelleğe yazdığı bozuk kayıt yok sayılır, satır yeniden çevrilip önbelleğe doğrusu yazılır.</summary>
+    [Fact]
+    public async Task StaleContextEchoInTheCacheIsTranslatedAgain()
+    {
+        var deepL = new FakeDeepL(EchoesContext);
+        var cache = new TranslationCache();
+        cache.Store("Giorgio!", "Binanın diğer tarafında olduğunu söyledi.");
+        var translator = new DeepLTranslator("abc:fx", new FakeLocal(), new HttpClient(deepL), cache, glossary: new GlossaryStore(null));
+        Assert.Equal("Lucia: [tr] Giorgio!", await translator.TranslateAsync("Lucia: Giorgio!"));
+        Assert.Single(deepL.Requests);
+        Assert.Equal("Lucia: [tr] Giorgio!", await translator.TranslateAsync("Lucia: Giorgio!"));
+        Assert.Single(deepL.Requests);
+    }
+
     /// <summary>Önbellekten dönen satır da gösterilmiştir; sonraki satırın bağlamına girer.</summary>
     [Fact]
     public async Task CachedLinesCountAsContext()
