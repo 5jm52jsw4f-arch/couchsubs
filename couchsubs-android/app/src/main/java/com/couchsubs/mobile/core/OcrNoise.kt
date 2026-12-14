@@ -169,10 +169,30 @@ object OcrNoise {
         if (!letter.isUpperCase() || first.trimStart('"', '\'', '“', '‘', '(', '[', '¿', '¡').firstOrNull() != letter) return line
         val speaker = first.endsWith(':')
         if (!speaker && first.none { it.isLowerCase() } && first.count { it.isLetter() } > 1) return line
-        if (rest.size > 1 && !speaker && rest.drop(1).none { word -> word.firstOrNull { it.isLetter() }?.isLowerCase() == true }) return line
+        if (rest.size > 1 && !speaker && rest.drop(1).none { word -> word.firstOrNull { it.isLetter() }?.isLowerCase() == true } &&
+            (digit || !hasSentenceBreak(rest))
+        ) return line
         if (digit && !SubtitleStabilizer.endsSentence(line)) return line
         return rest.joinToString(" ")
     }
+
+    /**
+     * Parçalar arasında cümle sonu var mı ("There. That's Mile Zero."; #1735 g1110): başlık ("II Fast Furious") değil,
+     * küçük harfle başlayan sözcüğü olmayan cümlelerdir. Kısaltma ("Mr.", "Dr.") cümle sonu sayılmaz. Mac/iPhone ve Windows aynı.
+     */
+    internal fun hasSentenceBreak(tokens: List<String>): Boolean {
+        for (index in 0 until tokens.size - 1) {
+            val word = tokens[index].trimEnd('"', '\'', '”', '’', ')')
+            if (word.isEmpty() || word.last() !in ".!?") continue
+            val stem = word.filter { it.isLetter() }
+            if (stem.length < 2 || stem.lowercase() in SENTENCE_ABBREVIATIONS) continue
+            val next = tokens[index + 1].trimStart('"', '\'', '“', '‘')
+            if (next.isNotEmpty() && next[0].isUpperCase()) return true
+        }
+        return false
+    }
+
+    private val SENTENCE_ABBREVIATIONS = setOf("mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs")
 
     /**
      * Bozuk okunmuş konuşan adı: satırın başında en çok üç parça, [GARBLED_LABEL_CHARS] karakter, iki noktayla (ya da harfe

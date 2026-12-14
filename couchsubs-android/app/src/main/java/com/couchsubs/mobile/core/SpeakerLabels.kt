@@ -71,6 +71,7 @@ class SpeakerLabels {
     fun repair(line: String): Result {
         val unchanged = Result(line, null)
         val tokens = line.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        semicolonLabel(tokens)?.let { return it }
         // Etiket en çok üç parça ("Dre Quan:", "IDI VQ)uan:"); ilk iki noktayla biten parçada biter.
         val end = tokens.take(3).indexOfFirst { it.endsWith(':') || it.endsWith('：') }
         if (end < 0) return bareLabel(tokens)?.let { Result(it, Fix(it.substringBefore(':'), it.substringBefore(':'))) } ?: unchanged
@@ -89,6 +90,9 @@ class SpeakerLabels {
         if (isClean(label)) {
             val lower = label.lowercase(Locale.ROOT)
             if (letters.length < 4 || lower in OcrNoise.commonWords || lower in SubtitleSegmenter.notNames) return unchanged
+            // Bilinen adın yazı tanıma karışmalı okunuşu ("Viruny", "Villiny" = "Vinny"; #1735 g1110): aynı okunuş iki ayrı
+            // cümlede gelse de gerçek ad sayılmaz, bilinen ada düzeltilir.
+            ocrTwin(label)?.let { return Result("$it: $body", Fix(label, it)) }
             if (sentences(label, body) >= 2) return unchanged
             val name = nearest(label, cut = false, minCount = 2) ?: return unchanged
             return Result("$name: $body", Fix(label, name))
@@ -100,6 +104,27 @@ class SpeakerLabels {
         // Atma yalnız tek parçalı etikette: çok parçalı olan ("you know what:", "Wait, listen:") cümlenin kendisi olabilir.
         if (end != 0 || (!marked && !lowerStart)) return unchanged
         return Result(body, Fix(label, null))
+    }
+
+    /** Temiz etiketin yazı tanıma karışmasıyla okunduğu, en az iki satırda geçmiş tek bilinen ad (yoksa null). */
+    private fun ocrTwin(label: String): String? {
+        val form = ocrForm(label)
+        if (form.length < 4) return null
+        val twins = known.filter { (name, count) -> count >= 2 && name != label && letters(name) != letters(label) && ocrForm(name) == form }.keys
+        return twins.singleOrNull()
+    }
+
+    /**
+     * Konuşan adının iki noktası noktalı virgül okunmuş ("'Vinny; This is us."; #1735 g1110): baştaki tırnak atılmış ad en
+     * az iki satırda geçmiş bilinen adsa ve ardından cümle başlıyorsa etiket "Vinny:" olur.
+     */
+    private fun semicolonLabel(tokens: List<String>): Result? {
+        if (tokens.size < 2 || !tokens[0].endsWith(';')) return null
+        val name = tokens[0].trimStart('"', '\'', '“', '‘').dropLast(1)
+        if ((known[name] ?: 0) < 2) return null
+        val body = tokens.drop(1).joinToString(" ")
+        if (!startsSentence(body)) return null
+        return Result("$name: $body", Fix(tokens[0], name))
     }
 
     /** İki noktasız konuşan etiketli satır ("Arthur We have to." → "Arthur: We have to."); etiket değilse null. */
@@ -194,6 +219,29 @@ class SpeakerLabels {
         }
 
         private fun letters(text: String) = text.filter { it.isLetter() }.lowercase(Locale.ROOT)
+
+        /**
+         * Yazı tanımanın birbirine karıştırdığı harf öbekleri ("Vinny" → "Viruny", "Villiny"; "Karim" → "Karirn"). Etiket ve
+         * bilinen ad aynı biçime indirilir ([ocrForm]); eşitse etiket o adın okunuşudur. Mac/iPhone ve Windows aynı liste.
+         */
+        internal val OCR_SWAPS = listOf("rri" to "m", "lli" to "n", "rn" to "m", "ri" to "n", "ru" to "n", "vv" to "w", "cl" to "d")
+
+        /** Harflerin karışma öbekleri tek harfe indirilmiş küçük harfli biçimi. */
+        internal fun ocrForm(text: String): String {
+            val letters = letters(text)
+            val out = StringBuilder()
+            var index = 0
+            while (index < letters.length) {
+                val swap = OCR_SWAPS.firstOrNull { letters.startsWith(it.first, index) }
+                if (swap != null) {
+                    out.append(swap.second)
+                    index += swap.first.length
+                } else {
+                    out.append(letters[index++])
+                }
+            }
+            return out.toString()
+        }
 
         /**
          * İki noktasız etiket sayılmayan sözcükler (sık sözcük ve görev adlarının dışında): ünlem, selam, görev/tuş fiili,

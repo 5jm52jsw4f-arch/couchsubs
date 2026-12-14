@@ -188,6 +188,8 @@ class SubtitlePipeline(
          * çevrilir. Değer üstteki satır sayısıdır.
          */
         @Volatile var replyAt: Int? = null
+        /** Önceki kartın süren cümlesi ([CardContinuation]): çeviriye bu satırın önüne eklenip birlikte gider. */
+        @Volatile var leadIn: String? = null
     }
 
     private data class Pair3(val number: Int, val source: String, val translation: String?)
@@ -444,6 +446,8 @@ class SubtitlePipeline(
     }
     private var held: Held? = null
     private var lastSent: Sent? = null
+    /** Çeviriye verilen son kart (önceki kartla birleştiyse birleşmiş cümlesiyle) ve zamanı ([CardContinuation]). */
+    private var lastCard: kotlin.Pair<String, Long>? = null
     private var lastClearAt = Long.MIN_VALUE
 
     /**
@@ -1120,6 +1124,14 @@ class SubtitlePipeline(
                 onLog?.invoke("#${request.number} alttaki satır başka konuşanın sözü (üstteki az önce tek başına gösterildi): ayrı çevrilir")
             }
         }
+        val card = lastCard
+        if (request.replyAt == null && card != null && now() - card.second < CardContinuation.WITHIN_MS) {
+            CardContinuation.leadIn(source, card.first)?.let { lead ->
+                request.leadIn = lead
+                onLog?.invoke("#${request.number} önceki kartın süren cümlesi: iki kart birlikte çevrilir")
+            }
+        }
+        lastCard = kotlin.Pair(CardContinuation.cardText(source, request.leadIn), now())
         lastSent = Sent(source, Rereads.score(source), now())
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
@@ -1327,7 +1339,8 @@ class SubtitlePipeline(
 
     private fun translate(request: Request) {
         var source = request.source
-        val input = request.prefix?.body ?: source
+        val body = request.prefix?.body ?: source
+        val input = request.leadIn?.let { "$it ${CardContinuation.flat(body)}" } ?: body
         // Ayrılan ad çevirmene gitmez; cümle içinde geçtiğinde korunsun diye ayrıca bildirilir (#287).
         request.prefix?.let { translator.noteSpeaker(it.name) }
         val started = now()
@@ -1410,6 +1423,7 @@ class SubtitlePipeline(
         stabilizerSince = Long.MIN_VALUE
         lastCapturedAt = null
         lastSent = null
+        lastCard = null
         lastClearAt = Long.MIN_VALUE
         waiting.clear()
         lastShownSource = null

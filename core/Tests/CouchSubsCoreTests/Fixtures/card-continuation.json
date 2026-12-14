@@ -1,0 +1,20 @@
+{
+  "about": "İki altyazı kartına bölünen cümle birlikte çevrilir (GitHub #1735 g1126, Windows beta.127, GTA 6; Niko sahnesi). shown: önceki kart, source: hemen ardından gelen kart, leadIn: source'un önüne eklenecek önceki cümle (null: birleşmez). Mac/iPhone CardContinuationTests.swift, Windows CardContinuationTests.cs, Android CardContinuationTest.kt aynı dosyayı okur.",
+  "cases": [
+    { "shown": "He was a pathetic pussy that couldn't take a bump", "source": "without shitting his pants.", "leadIn": "He was a pathetic pussy that couldn't take a bump" },
+    { "shown": "I haven't killed anybody", "source": "Niko: since 2012.", "leadIn": "I haven't killed anybody" },
+    { "shown": "Niko: I haven't killed anybody", "source": "Niko: since 2012.", "leadIn": "I haven't killed anybody" },
+    { "shown": "It's designed to knock 'em out,", "source": "but a million rounds of anything could kill a guy.", "leadIn": "It's designed to knock 'em out," },
+    { "shown": "Plus I'm like, ninety percent sure she'd sell us out to a cop", "source": "if he was cute and had a two-car garage, okay...", "leadIn": "Plus I'm like, ninety percent sure she'd sell us out to a cop" },
+    { "shown": "Kevin: I paid my dues, bro. I went on those ops to get a book deal,\nnot go on", "source": "Kevin: more ops.", "leadIn": "I paid my dues, bro. I went on those ops to get a book deal, not go on" },
+    { "shown": "Niko: I haven't killed anybody", "source": "Giorgio: since 2012.", "leadIn": null },
+    { "shown": "It's designed to knock 'em out.", "source": "but a million rounds of anything could kill a guy.", "leadIn": null },
+    { "shown": "Wait, I-", "source": "and then what?", "leadIn": null },
+    { "shown": "Okay...", "source": "but why?", "leadIn": null },
+    { "shown": "Are you sure?", "source": "since when?", "leadIn": null },
+    { "shown": "He was a pathetic pussy that couldn't take a bump", "source": "Without shitting his pants.", "leadIn": null },
+    { "shown": "He was a pathetic pussy that couldn't take a bump", "source": "ipc 'Cept maybe me.", "leadIn": null },
+    { "shown": "He was a pathetic pussy that couldn't take a bump", "source": "take a bump", "leadIn": null },
+    { "shown": "I haven't killed anybody", "source": "iPhone is ringing.", "leadIn": null }
+  ]
+}

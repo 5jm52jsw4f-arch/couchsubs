@@ -168,12 +168,30 @@ public enum OcrNoise {
               first.drop(while: { "\"'“‘([¿¡".contains($0) }).first == letter else { return line }
         let speaker = first.hasSuffix(":")
         if !speaker && !first.contains(where: \.isLowercase) && first.filter(\.isLetter).count > 1 { return line }
-        if rest.count > 1 && !speaker && !rest.dropFirst().contains(where: { $0.first(where: \.isLetter)?.isLowercase == true }) {
+        if rest.count > 1 && !speaker && !rest.dropFirst().contains(where: { $0.first(where: \.isLetter)?.isLowercase == true })
+            && (digit || !hasSentenceBreak(rest)) {
             return line
         }
         if digit && !SubtitleStabilizer.endsSentence(line) { return line }
         return rest.joined(separator: " ")
     }
+
+    /// Parçalar arasında cümle sonu var mı ("There. That's Mile Zero."; #1735 g1110): başlık ("II Fast Furious") değil,
+    /// küçük harfle başlayan sözcüğü olmayan cümlelerdir. Kısaltma ("Mr.", "Dr.") cümle sonu sayılmaz. Windows
+    /// (HasSentenceBreak) ve Android (hasSentenceBreak) aynı.
+    static func hasSentenceBreak(_ tokens: [String]) -> Bool {
+        guard tokens.count > 1 else { return false }
+        for index in 0..<(tokens.count - 1) {
+            let word = String(tokens[index].reversed().drop(while: { "\"'”’)".contains($0) }).reversed())
+            guard let end = word.last, ".!?".contains(end) else { continue }
+            let stem = word.filter(\.isLetter)
+            guard stem.count >= 2, !sentenceAbbreviations.contains(stem.lowercased()) else { continue }
+            if tokens[index + 1].drop(while: { "\"'“‘".contains($0) }).first?.isUppercase == true { return true }
+        }
+        return false
+    }
+
+    private static let sentenceAbbreviations: Set<String> = ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs"]
 
     /// Bozuk okunmuş konuşan adı: satırın başında en çok üç parça, `garbledLabelChars` karakter, iki noktayla (ya da harfe
     /// yapışık madde imiyle) biten ama geçerli ad olmayan etiket. GTA 6'da aksanlı renkli ad ("Andrés", "Lucia", "Elonzo")

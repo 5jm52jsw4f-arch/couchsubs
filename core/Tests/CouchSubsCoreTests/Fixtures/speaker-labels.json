@@ -533,5 +533,88 @@
         "expect": "Cal: Okay, fine."
       }
     ]
+  },
+  {
+    "name": "1735 g1110: bilinen adın harf karışmalı okunuşu iki ayrı cümlede gelse de ada düzeltilir (Viruny, Villiny = Vinny)",
+    "learn": [
+      "Vinny: Boom, baby!",
+      "Vinny: Okay...",
+      "Kevin: Nice.",
+      "Kevin: GPS is set."
+    ],
+    "steps": [
+      {
+        "line": "Viruny: Kill the engine.",
+        "expect": "Vinny: Kill the engine."
+      },
+      {
+        "line": "Viruny: Through here.",
+        "expect": "Vinny: Through here."
+      },
+      {
+        "line": "Villiny: One, two, three.",
+        "expect": "Vinny: One, two, three."
+      },
+      {
+        "line": "Karirn: Yeah.",
+        "expect": "Karirn: Yeah."
+      }
+    ]
+  },
+  {
+    "name": "1735 g1110: harf karışması ayrı gerçek adı bozmaz (Karim / Karina, Andy / Randy; ilk cümle eski kuralla en yakın ada gider, ikinci cümlede ad kalır)",
+    "learn": [
+      "Karim: Hey.",
+      "Karim: Go.",
+      "Andy: Yo.",
+      "Andy: Okay."
+    ],
+    "steps": [
+      {
+        "line": "Karina: What's up?",
+        "expect": "Karim: What's up?"
+      },
+      {
+        "line": "Karina: Let's go.",
+        "expect": "Karina: Let's go."
+      },
+      {
+        "line": "Randy: Come on.",
+        "expect": "Andy: Come on."
+      },
+      {
+        "line": "Randy: Where to?",
+        "expect": "Randy: Where to?"
+      },
+      {
+        "line": "Karirn: Right here.",
+        "expect": "Karim: Right here."
+      },
+      {
+        "line": "Karirn: Let's move.",
+        "expect": "Karim: Let's move."
+      }
+    ]
+  },
+  {
+    "name": "1735 g1110: iki noktası noktalı virgül okunan bilinen ad etikete döner",
+    "learn": [
+      "Vinny: Boom, baby!",
+      "Vinny: Okay..."
+    ],
+    "steps": [
+      {
+        "line": "'Vinny; This is us.",
+        "expect": "Vinny: This is us."
+      },
+      {
+        "line": "Jason; This is us.",
+        "expect": "Jason; This is us."
+      },
+      {
+        "line": "Vinny; this is us.",
+        "expect": "Vinny; this is us."
+      }
+    ]
   }
 ]

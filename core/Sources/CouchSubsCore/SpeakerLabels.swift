@@ -87,6 +87,7 @@ public final class SpeakerLabels {
     /// fix nil.
     public func repair(_ line: String) -> (text: String, fix: (label: String, name: String?)?) {
         let tokens = line.split(whereSeparator: \.isWhitespace).map(String.init)
+        if let fixed = semicolonLabel(tokens) { return fixed }
         // Etiket en çok üç parça ("Dre Quan:", "IDI VQ)uan:"); ilk iki noktayla biten parçada biter.
         guard let end = tokens.indices.prefix(3).first(where: { tokens[$0].last == ":" || tokens[$0].last == "：" }) else {
             guard let found = bareLabel(tokens) else { return (line, nil) }
@@ -110,6 +111,9 @@ public final class SpeakerLabels {
         if Self.isClean(label) {
             guard letters.count >= 4, !OcrNoise.commonWords.contains(label.lowercased()),
                   !SubtitleSegmenter.notNames.contains(label.lowercased()) else { return (line, nil) }
+            // Bilinen adın yazı tanıma karışmalı okunuşu ("Viruny", "Villiny" = "Vinny"; #1735 g1110): aynı okunuş iki ayrı
+            // cümlede gelse de gerçek ad sayılmaz, bilinen ada düzeltilir.
+            if let twin = ocrTwin(label) { return ("\(twin): \(body)", (label, twin)) }
             guard sentences(label, body) < 2, let name = nearest(label, cut: false, minCount: 2) else { return (line, nil) }
             return ("\(name): \(body)", (label, name))
         }
@@ -225,6 +229,49 @@ public final class SpeakerLabels {
     }
 
     private static func letters(_ text: String) -> String { text.filter(\.isLetter).lowercased() }
+
+    /// Yazı tanımanın birbirine karıştırdığı harf öbekleri ("Vinny" → "Viruny", "Villiny"; "Karim" → "Karirn"). Etiket ve
+    /// bilinen ad aynı biçime indirilir (`ocrForm`); eşitse etiket o adın okunuşudur. Windows ve Android aynı liste.
+    static let ocrSwaps: [(read: [Character], real: [Character])] = [
+        ("rri", "m"), ("lli", "n"), ("rn", "m"), ("ri", "n"), ("ru", "n"), ("vv", "w"), ("cl", "d"),
+    ].map { (Array($0.0), Array($0.1)) }
+
+    /// Harflerin karışma öbekleri tek harfe indirilmiş küçük harfli biçimi.
+    static func ocrForm(_ text: String) -> String {
+        let chars = Array(letters(text))
+        var out: [Character] = []
+        var index = 0
+        while index < chars.count {
+            if let swap = ocrSwaps.first(where: { index + $0.read.count <= chars.count && Array(chars[index..<(index + $0.read.count)]) == $0.read }) {
+                out.append(contentsOf: swap.real)
+                index += swap.read.count
+            } else {
+                out.append(chars[index])
+                index += 1
+            }
+        }
+        return String(out)
+    }
+
+    /// Temiz etiketin yazı tanıma karışmasıyla okunduğu, en az iki satırda geçmiş tek bilinen ad (yoksa nil).
+    private func ocrTwin(_ label: String) -> String? {
+        let form = Self.ocrForm(label)
+        guard form.count >= 4 else { return nil }
+        let twins = known.filter { $0.value >= 2 && $0.key != label && Self.letters($0.key) != Self.letters(label)
+            && Self.ocrForm($0.key) == form }.map(\.key)
+        return twins.count == 1 ? twins[0] : nil
+    }
+
+    /// Konuşan adının iki noktası noktalı virgül okunmuş ("'Vinny; This is us."; #1735 g1110): baştaki tırnak atılmış ad
+    /// en az iki satırda geçmiş bilinen adsa ve ardından cümle başlıyorsa etiket "Vinny:" olur.
+    private func semicolonLabel(_ tokens: [String]) -> (text: String, fix: (label: String, name: String?)?)? {
+        guard tokens.count >= 2, tokens[0].hasSuffix(";") else { return nil }
+        let name = String(tokens[0].drop(while: { "\"'“‘".contains($0) }).dropLast())
+        guard let count = known[name], count >= 2 else { return nil }
+        let body = tokens.dropFirst().joined(separator: " ")
+        guard Self.startsSentence(body) else { return nil }
+        return ("\(name): \(body)", (tokens[0], name))
+    }
 
     /// En çok üç sözcük, her sözcük büyük harfle başlıyor, harf ve kesme/tireden başka im yok.
     static func isClean(_ label: String) -> Bool {

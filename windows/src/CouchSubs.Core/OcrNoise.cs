@@ -185,10 +185,32 @@ public static partial class OcrNoise
         if (letter == '\0' || !char.IsUpper(letter) || first.TrimStart('"', '\'', '“', '‘', '(', '[', '¿', '¡')[0] != letter) return line;
         var speaker = first.EndsWith(':');
         if (!speaker && !first.Any(char.IsLower) && first.Count(char.IsLetter) > 1) return line;
-        if (rest.Length > 1 && !speaker && !rest.Skip(1).Any(word => word.FirstOrDefault(char.IsLetter) is var c && char.IsLower(c))) return line;
+        if (rest.Length > 1 && !speaker && !rest.Skip(1).Any(word => word.FirstOrDefault(char.IsLetter) is var c && char.IsLower(c))
+            && (digit || !HasSentenceBreak(rest))) return line;
         if (digit && !SubtitleStabilizer.EndsSentence(line)) return line;
         return string.Join(' ', rest);
     }
+
+    /// <summary>
+    /// Parçalar arasında cümle sonu var mı ("There. That's Mile Zero."; #1735 g1110): başlık ("II Fast Furious") değil,
+    /// küçük harfle başlayan sözcüğü olmayan cümlelerdir. Kısaltma ("Mr.", "Dr.") cümle sonu sayılmaz. Mac/iPhone
+    /// (hasSentenceBreak) ve Android (hasSentenceBreak) aynı.
+    /// </summary>
+    internal static bool HasSentenceBreak(string[] tokens)
+    {
+        for (var index = 0; index < tokens.Length - 1; index++)
+        {
+            var word = tokens[index].TrimEnd('"', '\'', '”', '’', ')');
+            if (word.Length == 0 || !".!?".Contains(word[^1])) continue;
+            var stem = new string(word.Where(char.IsLetter).ToArray());
+            if (stem.Length < 2 || SentenceAbbreviations.Contains(stem.ToLowerInvariant())) continue;
+            var next = tokens[index + 1].TrimStart('"', '\'', '“', '‘');
+            if (next.Length > 0 && char.IsUpper(next[0])) return true;
+        }
+        return false;
+    }
+
+    private static readonly HashSet<string> SentenceAbbreviations = ["mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs"];
 
     /// <summary>
     /// Bozuk okunmuş konuşan adı: satırın başında en çok üç parça, <see cref="GarbledLabelChars"/> karakter, iki noktayla

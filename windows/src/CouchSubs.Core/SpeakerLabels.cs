@@ -72,6 +72,7 @@ public sealed class SpeakerLabels
     public (string Text, Fix? Fix) Repair(string line)
     {
         var tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (SemicolonLabel(tokens) is { } semicolon) return semicolon;
         // Etiket en çok üç parça ("Dre Quan:", "IDI VQ)uan:"); ilk iki noktayla biten parçada biter.
         var end = Array.FindIndex(tokens, 0, Math.Min(3, tokens.Length), t => t.EndsWith(':') || t.EndsWith('：'));
         if (end < 0)
@@ -98,6 +99,9 @@ public sealed class SpeakerLabels
         {
             var lower = label.ToLowerInvariant();
             if (letters.Length < 4 || OcrNoise.CommonWords.Contains(lower) || SpeakerPrefix.NotNames.Contains(lower)) return (line, null);
+            // Bilinen adın yazı tanıma karışmalı okunuşu ("Viruny", "Villiny" = "Vinny"; #1735 g1110): aynı okunuş iki ayrı
+            // cümlede gelse de gerçek ad sayılmaz, bilinen ada düzeltilir.
+            if (OcrTwin(label) is { } twin) return ($"{twin}: {body}", new Fix(label, twin));
             if (Sentences(label, body) >= 2 || Nearest(label, cut: false, minCount: 2) is not { } fixedName) return (line, null);
             return ($"{fixedName}: {body}", new Fix(label, fixedName));
         }
@@ -232,6 +236,57 @@ public sealed class SpeakerLabels
     }
 
     private static string Letters(string text) => new string(text.Where(char.IsLetter).ToArray()).ToLowerInvariant();
+
+    /// <summary>
+    /// Yazı tanımanın birbirine karıştırdığı harf öbekleri ("Vinny" → "Viruny", "Villiny"; "Karim" → "Karirn"). Etiket ve
+    /// bilinen ad aynı biçime indirilir (<see cref="OcrForm"/>); eşitse etiket o adın okunuşudur. Mac/iPhone ve Android aynı liste.
+    /// </summary>
+    internal static readonly (string Read, string Real)[] OcrSwaps =
+        [("rri", "m"), ("lli", "n"), ("rn", "m"), ("ri", "n"), ("ru", "n"), ("vv", "w"), ("cl", "d")];
+
+    /// <summary>Harflerin karışma öbekleri tek harfe indirilmiş küçük harfli biçimi.</summary>
+    internal static string OcrForm(string text)
+    {
+        var letters = Letters(text);
+        var output = new System.Text.StringBuilder();
+        var index = 0;
+        while (index < letters.Length)
+        {
+            var swap = OcrSwaps.FirstOrDefault(s => string.CompareOrdinal(letters, index, s.Read, 0, s.Read.Length) == 0
+                && index + s.Read.Length <= letters.Length);
+            if (swap.Read is not null)
+            {
+                output.Append(swap.Real);
+                index += swap.Read.Length;
+            }
+            else output.Append(letters[index++]);
+        }
+        return output.ToString();
+    }
+
+    /// <summary>Temiz etiketin yazı tanıma karışmasıyla okunduğu, en az iki satırda geçmiş tek bilinen ad (yoksa null).</summary>
+    private string? OcrTwin(string label)
+    {
+        var form = OcrForm(label);
+        if (form.Length < 4) return null;
+        var twins = known.Where(pair => pair.Value >= 2 && pair.Key != label && Letters(pair.Key) != Letters(label)
+            && OcrForm(pair.Key) == form).Select(pair => pair.Key).ToList();
+        return twins.Count == 1 ? twins[0] : null;
+    }
+
+    /// <summary>
+    /// Konuşan adının iki noktası noktalı virgül okunmuş ("'Vinny; This is us."; #1735 g1110): baştaki tırnak atılmış ad en
+    /// az iki satırda geçmiş bilinen adsa ve ardından cümle başlıyorsa etiket "Vinny:" olur.
+    /// </summary>
+    private (string Text, Fix? Fix)? SemicolonLabel(string[] tokens)
+    {
+        if (tokens.Length < 2 || !tokens[0].EndsWith(';')) return null;
+        var name = tokens[0].TrimStart('"', '\'', '“', '‘')[..^1];
+        if (!known.TryGetValue(name, out var count) || count < 2) return null;
+        var body = string.Join(' ', tokens[1..]);
+        if (!StartsSentence(body)) return null;
+        return ($"{name}: {body}", new Fix(tokens[0], name));
+    }
 
     /// <summary>En çok üç sözcük, her sözcük büyük harfle başlıyor, harf ve kesme/tireden başka im yok.</summary>
     internal static bool IsClean(string label)
