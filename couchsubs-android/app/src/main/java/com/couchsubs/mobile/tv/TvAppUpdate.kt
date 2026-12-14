@@ -104,6 +104,8 @@ object TvAppUpdate {
         if (!concernsInstalled(tv, host, version) { line -> InstallLog(File(context.filesDir, "tvinstall.log")).write(line) }) {
             // Android TV yeni adres almış olabilir: aynı TV ise kayıt taşınır, bildirim yeniden işlenir (#1757).
             AndroidTvFollow.reportedFromOther(context, host, version)
+            // Samsung TV yeni adres almış olabilir (#1862, CS-KR3ECF): aynı TV ise kayıt taşınır, güncelleme önerilir.
+            SamsungTvFollow.reportedFromOther(context, host, version)
             return
         }
         if (tv.brand == TvBrand.LG && lgRunningReported(context, tv, version)) return

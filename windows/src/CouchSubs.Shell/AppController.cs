@@ -404,6 +404,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             lastOtherTvReport = host;
             // Android TV yeni adres almış olabilir: aynı TV ise kayıt taşınır, bildirim yeniden işlenir (#1757).
             _ = FollowAndroidTvAsync(host, version);
+            // Samsung TV yeni adres almış olabilir (#1862, CS-KR3ECF): aynı TV ise kayıt taşınır, bildirim yeniden işlenir.
+            _ = FollowSamsungTvAsync(host, version);
             return;
         }
         if (tv?.Brand == TvBrand.Lg && LgRunningReported(version)) return;
@@ -459,6 +461,41 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         catch (Exception error)
         {
             SubtitleLog.Write($"Android TV yeni adres denetimi olmadı: {error.Message}");
+        }
+    }
+
+    /// <summary>Kayıtsız adreslerden bağlanan TV uygulamalarının izi (Samsung TV'nin yeni adresi; #1862).</summary>
+    private readonly AndroidTvFollow.Tracker samsungTvFollow = new();
+
+    /// <summary>
+    /// Kayıtlı Samsung TV'nin adresi dışından TV uygulaması bağlandı (#1862, CS-KR3ECF: modem TV'ye her gün yeni adres
+    /// veriyordu, ağ aramasıyla yeniden bulma TV'yi bulamıyordu; TV uygulaması 3 hafta eski sürümde kaldı, güncelleme hiç
+    /// önerilmedi). Son dakikalarda kayıtsız tek adresten bağlantı geldiyse ve aynı Samsung TV olduğu doğrulanırsa kayıt o
+    /// adrese taşınır (sdb ile açma ve güncelleme önerisi yeni adresi kullanır), bekçi yeni adresle yeniden kurulur. Mac,
+    /// iPhone ve Android ile aynı kural (<see cref="SamsungTvFollow"/>).
+    /// </summary>
+    private async Task FollowSamsungTvAsync(string host, string version)
+    {
+        host = host.Trim();
+        var now = Clock();
+        var saved = tv;
+        if (!SamsungTvFollow.WorthChecking(saved, host, samsungTvFollow.Note(host, now)) || !samsungTvFollow.Due(host, now)) return;
+        try
+        {
+            if (await services.FindMovedSamsungTvAsync(saved!, host) is not { } found) return;
+            // Arada kayıt değiştiyse (eşleşme kaldırıldı, başka TV seçildi) eski kayıt için taşınmaz.
+            if (tv != saved) return;
+            var line = SamsungTvFollow.MovedLine(saved!.Host, found.Tv.Host, found.How);
+            services.WriteTvInstallLog(line);
+            SubtitleLog.Write(line);
+            TvMoved(found.Tv);
+            RestartKeeperForMovedTv();
+            TvNotResponding = false;
+            TvAppReported(version, host);
+        }
+        catch (Exception error)
+        {
+            SubtitleLog.Write($"Samsung TV yeni adres denetimi olmadı: {error.Message}");
         }
     }
 

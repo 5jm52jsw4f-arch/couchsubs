@@ -537,6 +537,16 @@ public static class SamsungDiscovery
         }
     }
 
+    /// <summary>Adresteki Samsung TV (8001'de kendini tanıtırsa; ad ve kimlik <c>id</c>/<c>wifiMac</c>); değilse null.</summary>
+    public static async Task<LgTv?> TvAtAsync(string host, CancellationToken cancellationToken = default)
+    {
+        try { return SamsungMessages.Tv(host, await Http.GetStringAsync($"http://{host}:8001/api/v2/", cancellationToken)); }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or InvalidOperationException or UriFormatException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Adresteki Samsung TV'nin adı (8001'de kendini tanıtırsa); değilse null.</summary>
     public static async Task<string?> DeviceNameAsync(string host, CancellationToken cancellationToken = default)
     {

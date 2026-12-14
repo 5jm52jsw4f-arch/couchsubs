@@ -996,6 +996,12 @@ public interface IAppServices
     /// kayıt ve nasıl tanındığı; değilse null (#1757).
     /// </summary>
     Task<(LgTv Tv, TvMatch How)?> FindMovedAndroidTvAsync(LgTv saved, string reporter) => Task.FromResult<(LgTv Tv, TvMatch How)?>(null);
+    /// <summary>
+    /// Kayıtlı Samsung TV'nin adresi dışından TV uygulaması bağlandı: aynı Samsung TV yeni adrese mi geçmiş
+    /// (<see cref="SamsungTvFollow.FindAsync(LgTv, string)"/>; kayıtlı adreste kayıtlı TV yok, bağlanan adres 8001'de Samsung).
+    /// Taşınacak kayıt ve nasıl tanındığı; değilse null (#1862).
+    /// </summary>
+    Task<(LgTv Tv, TvMatch How)?> FindMovedSamsungTvAsync(LgTv saved, string reporter) => Task.FromResult<(LgTv Tv, TvMatch How)?>(null);
     Task<string> FetchDevKeyAsync(string host, string passphrase);
     /// <summary>TV'deki sürüm; TV'de CouchSubs'ın kimliğiyle başka bir uygulama varsa DevModeError.ForeignApp fırlatır.</summary>
     Task<string?> InstalledTvAppVersionAsync(string host, string devKey);

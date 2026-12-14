@@ -57,6 +57,10 @@ final class PhoneModel: ObservableObject {
     private var androidTVFollow = AndroidTVFollow.Tracker()
     /// Android TV yeni adrese mi geçmiş (testlerde ağa çıkılmaz).
     var findMovedAndroidTV: @Sendable (LGTV, String) async -> (LGTV, TVIdentity.Match)? = { await AndroidTVFollow.find(saved: $0, reporter: $1) }
+    /// Kayıtsız adreslerden bağlanan TV uygulamalarının izi (Samsung TV'nin yeni adresi; #1862).
+    private var samsungTVFollow = SamsungTVFollow.Tracker()
+    /// Samsung TV yeni adrese mi geçmiş (testlerde ağa çıkılmaz).
+    var findMovedSamsungTV: @Sendable (LGTV, String) async -> (LGTV, TVIdentity.Match)? = { await SamsungTVFollow.find(saved: $0, reporter: $1) }
     /// Bu telefonun TV uygulamasını kurduğu ya da sürümünü okuduğu son TV.
     @Published private(set) var installedTVApp: InstalledTVApp?
     private var tvAppCheckedAt: Date?
@@ -1544,6 +1548,37 @@ final class PhoneModel: ObservableObject {
         }
     }
 
+    /// Kayıtlı Samsung TV'nin adresi dışından TV uygulaması bağlandı (#1862, CS-KR3ECF: modem TV'ye her gün yeni adres
+    /// veriyordu, ağ aramasıyla yeniden bulma TV'yi bulamıyordu; TV uygulaması 3 hafta eski sürümde kaldı, güncelleme hiç
+    /// önerilmedi). Son dakikalarda kayıtsız tek adresten bağlantı geldiyse ve aynı Samsung TV olduğu doğrulanırsa kayıt o
+    /// adrese taşınır (sdb ile açma ve güncelleme önerisi yeni adresi kullanır). Mac, Windows ve Android ile aynı kural
+    /// (`SamsungTVFollow`).
+    func followSamsungTV(from host: String, version: String) {
+        let reporter = host.trimmingCharacters(in: .whitespaces)
+        let saved: LGTV? = if let tv, tv.brand == .samsung { tv }
+            else if let installed = installedTVApp, installed.brand == .samsung { LGTV(name: "Samsung TV", host: installed.host, brand: .samsung) }
+            else { nil }
+        guard SamsungTVFollow.worthChecking(saved: saved, reporter: reporter, recentOthers: samsungTVFollow.note(reporter)),
+              samsungTVFollow.due(reporter), let saved else { return }
+        let find = findMovedSamsungTV
+        Task { [weak self] in
+            guard let (moved, how) = await find(saved, reporter), let self else { return }
+            // Arada kayıt değiştiyse (eşleşme kaldırıldı, başka TV seçildi) eski kayıt için taşınmaz.
+            let current = self.tv?.brand == .samsung ? self.tv?.host : self.installedTVApp?.host
+            guard current == saved.host else { return }
+            let line = SamsungTVFollow.movedLine(from: saved.host, to: moved.host, how: how)
+            InstallLog.shared.write(line)
+            SubtitleLog.write(line)
+            if self.tv?.brand == .samsung {
+                self.tvMoved(to: moved)
+            } else if let installed = self.installedTVApp {
+                SamsungAppKnowledge.shared.carry(from: installed.host, to: moved.host)
+                self.saveInstalledTVApp(InstalledTVApp(brand: installed.brand, host: moved.host, port: installed.port, version: installed.version))
+            }
+            self.tvAppReported(version, from: reporter)
+        }
+    }
+
     private func tvMoved(to moved: LGTV) {
         if moved.brand == .samsung { SamsungAppKnowledge.shared.carry(from: tv?.host, to: moved.host) }
         let old = tv?.host
@@ -2998,6 +3033,8 @@ final class PhoneModel: ObservableObject {
             tvAppMissing = false
             // Android TV yeni adres almış olabilir: aynı TV ise kayıt taşınır, bildirim yeniden işlenir (#1757).
             followAndroidTV(from: host, version: version)
+            // Samsung TV yeni adres almış olabilir (#1862, CS-KR3ECF): aynı TV ise kayıt taşınır, bildirim yeniden işlenir.
+            followSamsungTV(from: host, version: version)
             return
         }
         // Kayıtlı TV'nin uygulaması bağlandı: TV'de kurulu.

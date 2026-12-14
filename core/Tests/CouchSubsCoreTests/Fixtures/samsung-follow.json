@@ -1,0 +1,120 @@
+{
+  "about": "Samsung TV'nin yeni adresini bağlanan TV uygulamasından öğrenme (#1862, CS-KR3ECF). Mac/iPhone SamsungTVFollowTests, Windows SamsungTvFollowTests, Android SamsungTvFollowTest bu dosyayı okur. saved: kayıtlı Samsung TV (ad 'Salon TV'); identify: adreslerin 8001 tanıması (yoksa yanıt yok); network: ağ araması sonucu (null: aranmamalı); expect: taşınan adres ve nasıl tanındığı (null: taşınmaz).",
+  "cases": [
+    {
+      "name": "CS-KR3ECF: kayıtlı adres sessiz, TV uygulaması yeni adresten bağlandı, ağdaki tek Samsung orada",
+      "saved": {"host": "192.168.1.182"},
+      "reporter": "192.168.1.172",
+      "identify": {"192.168.1.172": {"name": "Samsung 6 Series (43)", "brand": "samsung"}},
+      "network": [{"name": "Samsung 6 Series (43)", "host": "192.168.1.172", "brand": "samsung"}],
+      "expect": {"host": "192.168.1.172", "match": "onlyOne"}
+    },
+    {
+      "name": "eski adresi Samsung olmayan bir cihaz aldı",
+      "saved": {"host": "192.168.1.194"},
+      "reporter": "192.168.1.143",
+      "identify": {
+        "192.168.1.194": {"name": "LG TV", "brand": "lg"},
+        "192.168.1.143": {"name": "Samsung TV", "brand": "samsung"}
+      },
+      "network": [{"name": "Samsung TV", "host": "192.168.1.143", "brand": "samsung"}],
+      "expect": {"host": "192.168.1.143", "match": "onlyOne"}
+    },
+    {
+      "name": "kimliksiz kayıt, kayıtlı adreste Samsung hâlâ yanıt veriyor",
+      "saved": {"host": "192.168.1.194"},
+      "reporter": "192.168.1.143",
+      "identify": {
+        "192.168.1.194": {"name": "Samsung TV", "brand": "samsung"},
+        "192.168.1.143": {"name": "Samsung TV", "brand": "samsung"}
+      },
+      "network": null,
+      "expect": null
+    },
+    {
+      "name": "kimliksiz, ağda (kayıtlı adres dışında) başka Samsung TV var",
+      "saved": {"host": "192.168.1.194"},
+      "reporter": "192.168.1.143",
+      "identify": {"192.168.1.143": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": [
+        {"name": "Samsung TV", "host": "192.168.1.143", "brand": "samsung"},
+        {"name": "Yatak Odası", "host": "192.168.1.150", "brand": "samsung"}
+      ],
+      "expect": null
+    },
+    {
+      "name": "ağdaki LG ve Android TV engel değil",
+      "saved": {"host": "192.168.1.194"},
+      "reporter": "192.168.1.143",
+      "identify": {"192.168.1.143": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": [
+        {"name": "Samsung TV", "host": "192.168.1.143", "brand": "samsung"},
+        {"name": "LG TV", "host": "192.168.1.150", "brand": "lg"},
+        {"name": "Android TV", "host": "192.168.1.151", "brand": "androidTV"}
+      ],
+      "expect": {"host": "192.168.1.143", "match": "onlyOne"}
+    },
+    {
+      "name": "UUID iki tarafta aynı: ağ aranmadan taşınır",
+      "saved": {"host": "192.168.1.194", "uuid": "uuid:11111111-2222-3333-4444-555555555555"},
+      "reporter": "192.168.1.143",
+      "identify": {"192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "uuid": "uuid:11111111-2222-3333-4444-555555555555"}},
+      "network": null,
+      "expect": {"host": "192.168.1.143", "match": "uuid"}
+    },
+    {
+      "name": "eski adresi başka bir Samsung aldı, bağlanan TV UUID ile kayıtlı TV",
+      "saved": {"host": "192.168.1.194", "uuid": "uuid:11111111-2222-3333-4444-555555555555"},
+      "reporter": "192.168.1.143",
+      "identify": {
+        "192.168.1.194": {"name": "Yatak Odası", "brand": "samsung", "uuid": "uuid:99999999-2222-3333-4444-555555555555"},
+        "192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "uuid": "uuid:11111111-2222-3333-4444-555555555555"}
+      },
+      "network": null,
+      "expect": {"host": "192.168.1.143", "match": "uuid"}
+    },
+    {
+      "name": "kayıtlı TV kayıtlı adreste aynı UUID ile yanıt veriyor",
+      "saved": {"host": "192.168.1.194", "uuid": "uuid:11111111-2222-3333-4444-555555555555"},
+      "reporter": "192.168.1.143",
+      "identify": {
+        "192.168.1.194": {"name": "Salon TV", "brand": "samsung", "uuid": "uuid:11111111-2222-3333-4444-555555555555"},
+        "192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "uuid": "uuid:11111111-2222-3333-4444-555555555555"}
+      },
+      "network": null,
+      "expect": null
+    },
+    {
+      "name": "farklı UUID başka TV",
+      "saved": {"host": "192.168.1.194", "uuid": "uuid:11111111-2222-3333-4444-555555555555"},
+      "reporter": "192.168.1.143",
+      "identify": {"192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "uuid": "uuid:99999999-2222-3333-4444-555555555555"}},
+      "network": null,
+      "expect": null
+    },
+    {
+      "name": "MAC ile",
+      "saved": {"host": "192.168.1.194", "mac": "AA-BB-CC-DD-EE-01"},
+      "reporter": "192.168.1.143",
+      "identify": {"192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "mac": "aa:bb:cc:dd:ee:01"}},
+      "network": null,
+      "expect": {"host": "192.168.1.143", "match": "mac"}
+    },
+    {
+      "name": "bağlanan adres 8001'de tanınmıyor",
+      "saved": {"host": "192.168.1.194"},
+      "reporter": "192.168.1.143",
+      "identify": {},
+      "network": null,
+      "expect": null
+    },
+    {
+      "name": "bağlanan adres LG",
+      "saved": {"host": "192.168.1.194"},
+      "reporter": "192.168.1.143",
+      "identify": {"192.168.1.143": {"name": "LG TV", "brand": "lg"}},
+      "network": null,
+      "expect": null
+    }
+  ]
+}
