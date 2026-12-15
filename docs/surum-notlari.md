@@ -6,17 +6,21 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
 
 **Bu sürümde yeni**
 
-- **Ekranı çevir** (#1823): Çeviriler ancak yazı bir saniye boyunca bozuk kalınca kalkıyor; hızlı cihazda erkenden kaybolmuyor.
-- **GTA 6 telefonu** (#1825): Elde sallanan telefonun çevirisi gidip gelmiyor; telefon indirilince hemen kalkıyor.
-- **GTA 6 görevleri ve haritası** (#1822, #1824): Noktalamasız görev hedefleri ("Get in the van") çevriliyor; harita kartının açıklaması "Tuş ipuçlarını da çevir" kapalıyken de çevriliyor, yanındaki harita yazısı karta katılmıyor.
-- **Konuşmalar** (#1816, #1829): Konuşmanın altındaki kısa yanıt ("Here.", "My ass?") görev sanılıp kaybolmuyor; İspanyolca ve ünlemli kısa replikler atılmıyor; adı düşen satır ve sonu "0" okunan soru yeniden çevrilmiyor.
-- **Tuş simgeleri ve yazılar** (#1821): Tuş simgesine yapışık okunan "()" Türkçe kutuyu tuşun üstüne bindirmiyor; otomat sloganı altyazı sayılmıyor.
-- **Lies of P** (#1818, #1820): Siyah paneldeki soluk yazılar ve kâğıt zeminli eğitim kartları çevriliyor; envanter tuş çubuğu ("Equip", "Next", "Close") altyazı diye çevrilmiyor.
-- **Xbox** (#1827): Uzun yayında Xbox "boşta" diye oturumu kapatmıyor.
-- **Uzun oturum** (#1831): Telefonda bellek sınıra yaklaşınca okuma kendini tazeliyor, uygulama kapanmıyor.
-- **Yavaş cihazlar** (#1834): 720p rahatlatmazsa görüntü yeniden 1080p'ye dönüyor; cihaz zorlanırken ekran yazısı taraması seyrekleşiyor.
-- **Oyun paketleri** (#1819): Ortak havuz paketlerinin adları doğru oyunla ve düzgün yazımla görünüyor; kapaktaki uzun adlar sığıyor.
-- **Günlük** (#1815): Ekran yazısı okunmayınca nedeni günlüğe yazılıyor.
+- **Konuşan adları** (#1841, #1852, #1853, #1854, #1857, #1858): Renkli adın tek harf, dik çizgi ya da kırıntı olarak okunan hali cümlenin başında kalmıyor; harf karışmalı okunan ad ("Viruny") doğru ada düzeltiliyor; "In Italian:" gibi dil notları ad sanılmıyor.
+- **Konuşmalar** (#1852, #1853, #1855): İki karta bölünen cümle birlikte çevriliyor; virgülle biten satırın altına gelen başka konuşanın sözü ona eklenmiyor; cümlenin önündeki küçük harfli kırıntılar çeviriye gitmiyor.
+- **DeepL** (#1852, #1856): Çok kısa bir satıra başka konuşmanın çevirisi dönerse satır yeniden isteniyor; "Hey" ünlemi "Selam" olmuyor.
+- **İki noktasız adlar** (#1846): "They", "Nah" gibi sözcükler ya da reklam satırları konuşan adı sanılmıyor.
+- **Oyun paketleri** (#1845): Aksanlı harflerle okunan İngilizce satırlar yeniden paketten çevriliyor.
+- **Lies of P ve Indiana Jones** (#1840): Eğitim kartı birkaç saniye sonra çevrilmez olmuyor; duraklatma menüsü ve "señor", "Adiós" doğru okunuyor.
+- **OBS** (#1850): OBS kaynağı çeviri başlamadan yüklense de altyazı geliyor; OBS ve ikinci ekran kopunca kendiliğinden yeniden bağlanıyor.
+- **Samsung TV** (#1863): TV yeni adres alınca tanınıyor, TV uygulaması için güncelleme öneriliyor.
+- **Eski LG Full HD TV'ler** (#1859): Ekrana uygun boyutlu TV uygulaması kuruluyor, görüntü yarım kalmıyor (TV uygulaması 0.9.144).
+- **Isınma** (#1839): Telefon ve Mac ısınınca GTA 6 telefonu daha seyrek aranıyor.
+- **Ekranı çevir** (#1865): iPhone ve Mac'te sonuçlar daha kararlı yazılıyor.
+- **Günlük** (#1847, #1848): Günlükte oyun dili ve paketlerin durumu görünüyor; oyun dili İngilizce değilken Ayarlar'da paketlerin yalnız İngilizce oyunda kullanıldığı yazıyor.
+- **beta.127'de** (#1837): Red Dead Redemption 2'de iki noktasız yazılan konuşan adları tanınıyor, renkli görünüyor.
+
+**beta.127'de gelenler:** Ekranı çevir, GTA 6 telefonu, görevleri ve haritası, kısa yanıtlar, tuş simgeleri, Lies of P, Xbox boşta koruması, bellek koruması, 720p/1080p geçişi, havuz paket adları, RDR2 konuşan adları.
 
 **beta.126'da gelenler:** Ekranı çevir, "Üstünü örtsün", görev yazısı, bozuk okunan satırlar ve adlar, GTA 6 haritası, telefonu ve menüsü, araç yazıları, Lies of P, PS5 yeniden bağlanma, 720p geçişi, Android TV adres ve port, LG kurulumu, iPad sekme çubuğu.
 
