@@ -34,11 +34,13 @@ class SamsungTvFollowTest {
             val known = identify.keys().asSequence().associateWith { read(identify.getJSONObject(it), it) }
             val network = if (item.isNull("network")) null
                 else item.getJSONArray("network").let { list -> (0 until list.length()).map { read(list.getJSONObject(it)) } }
-            val result = SamsungTvFollow.find(read(item.getJSONObject("saved")), item.getString("reporter"), { known[it] }) {
+            val outcome = SamsungTvFollow.examine(read(item.getJSONObject("saved")), item.getString("reporter"), { known[it] }) {
                 network ?: run { fail("$name: ağ aranmamalıydı"); emptyList() }
             }
+            val result = outcome.moved
             if (item.isNull("expect")) {
                 assertNull(name, result)
+                assertEquals(name, item.text("reason"), outcome.refusal?.code)
                 continue
             }
             val expect = item.getJSONObject("expect")
@@ -72,6 +74,48 @@ class SamsungTvFollowTest {
         assertFalse(SamsungTvFollow.worthChecking(saved, "192.168.1.172", setOf("192.168.1.172", "192.168.1.150")))
         // Android TV kuralı Samsung kaydında çalışmaz.
         assertFalse(AndroidTvFollow.worthChecking(saved, "192.168.1.172", emptySet()))
+    }
+
+    /** CS-WPZ6CY: taşıma olmayınca günlükte nedeni yazan satır (Mac/iPhone ve Windows aynı metni yazar). */
+    @Test fun refusedLinesMatchTheSharedFixture() {
+        val stream = javaClass.classLoader!!.getResourceAsStream("fixtures/samsung-follow.json")!!
+        val lines = JSONObject(stream.bufferedReader(Charsets.UTF_8).readText()).getJSONArray("lines")
+        assertEquals(7, lines.length())
+        for (i in 0 until lines.length()) {
+            val item = lines.getJSONObject(i)
+            val refusal = when (item.getString("reason")) {
+                "savedNotSamsung" -> SamsungTvFollow.Refusal.SavedNotSamsung(if (item.text("brand") == "androidTV") TvBrand.ANDROID_TV else TvBrand.LG)
+                "otherAddresses" -> SamsungTvFollow.Refusal.OtherAddresses(item.getJSONArray("others").let { list -> (0 until list.length()).map { list.getString(it) } })
+                "stillAtSaved" -> SamsungTvFollow.Refusal.StillAtSaved
+                "reporterNotSamsung" -> SamsungTvFollow.Refusal.ReporterNotSamsung
+                "identityMismatch" -> SamsungTvFollow.Refusal.IdentityMismatch
+                "otherSamsung" -> SamsungTvFollow.Refusal.OtherSamsung(item.getString("other"))
+                else -> SamsungTvFollow.Refusal.RecordChanged
+            }
+            assertEquals(item.getString("reason"), refusal.code)
+            assertEquals(item.getString("line"), SamsungTvFollow.refusedLine(refusal, item.getString("saved"), item.getString("reporter")))
+        }
+    }
+
+    /** CS-WPZ6CY: kayıt Android TV görünüyordu, Samsung kuralı hiç denenmedi ve günlükte iz kalmadı. */
+    @Test fun precheckGivesTheReason() {
+        assertEquals(SamsungTvFollow.Precheck.Check, SamsungTvFollow.precheck(saved, "192.168.1.172", setOf("192.168.1.172")))
+        assertEquals(SamsungTvFollow.Precheck.Skip, SamsungTvFollow.precheck(saved, "192.168.1.182", emptySet()))
+        assertEquals(SamsungTvFollow.Precheck.Skip, SamsungTvFollow.precheck(null, "192.168.1.172", emptySet()))
+        assertEquals(SamsungTvFollow.Precheck.Refuse(SamsungTvFollow.Refusal.SavedNotSamsung(TvBrand.ANDROID_TV)),
+            SamsungTvFollow.precheck(FoundTv("Android TV", "192.168.1.172", TvBrand.ANDROID_TV), "192.168.1.103", emptySet()))
+        assertEquals(SamsungTvFollow.Precheck.Refuse(SamsungTvFollow.Refusal.OtherAddresses(listOf("192.168.1.150", "192.168.1.160"))),
+            SamsungTvFollow.precheck(saved, "192.168.1.172", setOf("192.168.1.172", "192.168.1.160", "192.168.1.150")))
+    }
+
+    /** Aynı adres ve aynı neden oturumda bir kez yazılır. */
+    @Test fun refusalLogWritesEachReasonOncePerAddress() {
+        val log = SamsungTvFollow.RefusalLog()
+        assertTrue(log.shouldWrite("192.168.1.103", SamsungTvFollow.Refusal.StillAtSaved))
+        assertFalse(log.shouldWrite("192.168.1.103", SamsungTvFollow.Refusal.StillAtSaved))
+        assertFalse(log.shouldWrite(" 192.168.1.103", SamsungTvFollow.Refusal.StillAtSaved))
+        assertTrue(log.shouldWrite("192.168.1.103", SamsungTvFollow.Refusal.ReporterNotSamsung))
+        assertTrue(log.shouldWrite("192.168.1.104", SamsungTvFollow.Refusal.StillAtSaved))
     }
 
     @Test fun movedLine() {

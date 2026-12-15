@@ -27,8 +27,19 @@ final class SamsungTVFollowTests: XCTestCase {
             let identify: [String: TV]
             let network: [TV]?
             let expect: Expect?
+            let reason: String?
+        }
+        struct Line: Decodable {
+            let reason: String
+            let brand: String?
+            let others: [String]?
+            let other: String?
+            let saved: String
+            let reporter: String
+            let line: String
         }
         let cases: [Case]
+        let lines: [Line]
     }
 
     private static func tv(_ raw: Fixture.TV, host: String? = nil) -> LGTV {
@@ -45,12 +56,13 @@ final class SamsungTVFollowTests: XCTestCase {
             let known = Dictionary(uniqueKeysWithValues: item.identify.map { ($0.key, Self.tv($0.value, host: $0.key)) })
             let network = item.network?.map { Self.tv($0) }
             let name = item.name
-            let result = await SamsungTVFollow.find(saved: saved, reporter: item.reporter,
-                                                    identify: { known[$0] },
-                                                    search: {
-                                                        guard let network else { XCTFail("\(name): ağ aranmamalıydı"); return [] }
-                                                        return network
-                                                    })
+            let outcome = await SamsungTVFollow.examine(saved: saved, reporter: item.reporter,
+                                                        identify: { known[$0] },
+                                                        search: {
+                                                            guard let network else { XCTFail("\(name): ağ aranmamalıydı"); return [] }
+                                                            return network
+                                                        })
+            let result = outcome.moved
             if let expect = item.expect {
                 XCTAssertEqual(result?.0.host, expect.host, name)
                 XCTAssertEqual(result?.0.name, "Salon TV", name)
@@ -64,8 +76,53 @@ final class SamsungTVFollowTests: XCTestCase {
                 XCTAssertEqual(result?.1, match, name)
             } else {
                 XCTAssertNil(result, name)
+                guard case .refused(let refusal) = outcome else { XCTFail(name); continue }
+                XCTAssertEqual(refusal.code, item.reason, name)
             }
         }
+    }
+
+    /// CS-WPZ6CY: taşıma olmayınca günlükte nedeni yazan satır (Windows ve Android aynı metni yazar).
+    func testRefusedLinesMatchTheSharedFixture() throws {
+        let url = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!.appendingPathComponent("samsung-follow.json")
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+        XCTAssertEqual(fixture.lines.count, 7)
+        for item in fixture.lines {
+            let refusal: SamsungTVFollow.Refusal = switch item.reason {
+            case "savedNotSamsung": .savedNotSamsung(TVBrand(rawValue: item.brand ?? "") ?? .lg)
+            case "otherAddresses": .otherAddresses(item.others ?? [])
+            case "stillAtSaved": .stillAtSaved
+            case "reporterNotSamsung": .reporterNotSamsung
+            case "identityMismatch": .identityMismatch
+            case "otherSamsung": .otherSamsung(item.other ?? "")
+            default: .recordChanged
+            }
+            XCTAssertEqual(refusal.code, item.reason)
+            XCTAssertEqual(SamsungTVFollow.refusedLine(refusal, saved: item.saved, reporter: item.reporter), item.line)
+        }
+    }
+
+    /// CS-WPZ6CY: kayıt Android TV görünüyordu, Samsung kuralı hiç denenmedi ve günlükte iz kalmadı.
+    func testPrecheckGivesTheReason() {
+        XCTAssertEqual(SamsungTVFollow.precheck(saved: saved, reporter: "192.168.1.172", recentOthers: ["192.168.1.172"]), .check)
+        XCTAssertEqual(SamsungTVFollow.precheck(saved: saved, reporter: "192.168.1.182", recentOthers: []), .skip)
+        XCTAssertEqual(SamsungTVFollow.precheck(saved: nil, reporter: "192.168.1.172", recentOthers: []), .skip)
+        XCTAssertEqual(SamsungTVFollow.precheck(saved: LGTV(name: "Android TV", host: "192.168.1.172", brand: .androidTV),
+                                                reporter: "192.168.1.103", recentOthers: []),
+                       .refuse(.savedNotSamsung(.androidTV)))
+        XCTAssertEqual(SamsungTVFollow.precheck(saved: saved, reporter: "192.168.1.172",
+                                                recentOthers: ["192.168.1.172", "192.168.1.160", "192.168.1.150"]),
+                       .refuse(.otherAddresses(["192.168.1.150", "192.168.1.160"])))
+    }
+
+    /// Aynı adres ve aynı neden oturumda bir kez yazılır.
+    func testRefusalLogWritesEachReasonOncePerAddress() {
+        let log = SamsungTVFollow.RefusalLog()
+        XCTAssertTrue(log.shouldWrite(reporter: "192.168.1.103", refusal: .stillAtSaved))
+        XCTAssertFalse(log.shouldWrite(reporter: "192.168.1.103", refusal: .stillAtSaved))
+        XCTAssertFalse(log.shouldWrite(reporter: " 192.168.1.103", refusal: .stillAtSaved))
+        XCTAssertTrue(log.shouldWrite(reporter: "192.168.1.103", refusal: .reporterNotSamsung))
+        XCTAssertTrue(log.shouldWrite(reporter: "192.168.1.104", refusal: .stillAtSaved))
     }
 
     /// Taşınan kayıt bağlanan TV'nin kimliğini öğrenir.

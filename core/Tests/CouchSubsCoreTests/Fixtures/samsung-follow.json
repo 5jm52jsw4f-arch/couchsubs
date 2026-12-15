@@ -1,5 +1,5 @@
 {
-  "about": "Samsung TV'nin yeni adresini bağlanan TV uygulamasından öğrenme (#1862, CS-KR3ECF). Mac/iPhone SamsungTVFollowTests, Windows SamsungTvFollowTests, Android SamsungTvFollowTest bu dosyayı okur. saved: kayıtlı Samsung TV (ad 'Salon TV'); identify: adreslerin 8001 tanıması (yoksa yanıt yok); network: ağ araması sonucu (null: aranmamalı); expect: taşınan adres ve nasıl tanındığı (null: taşınmaz).",
+  "about": "Samsung TV'nin yeni adresini bağlanan TV uygulamasından öğrenme (#1862, CS-KR3ECF). Mac/iPhone SamsungTVFollowTests, Windows SamsungTvFollowTests, Android SamsungTvFollowTest bu dosyayı okur. saved: kayıtlı Samsung TV (ad 'Salon TV'); identify: adreslerin 8001 tanıması (yoksa yanıt yok); network: ağ araması sonucu (null: aranmamalı); expect: taşınan adres ve nasıl tanındığı (null: taşınmaz); reason: taşınmazsa nedenin kodu. lines: günlükteki 'Samsung TV yeni adreste değil' satırları (CS-WPZ6CY).",
   "cases": [
     {
       "name": "CS-KR3ECF: kayıtlı adres sessiz, TV uygulaması yeni adresten bağlandı, ağdaki tek Samsung orada",
@@ -29,7 +29,8 @@
         "192.168.1.143": {"name": "Samsung TV", "brand": "samsung"}
       },
       "network": null,
-      "expect": null
+      "expect": null,
+      "reason": "stillAtSaved"
     },
     {
       "name": "kimliksiz, ağda (kayıtlı adres dışında) başka Samsung TV var",
@@ -40,7 +41,8 @@
         {"name": "Samsung TV", "host": "192.168.1.143", "brand": "samsung"},
         {"name": "Yatak Odası", "host": "192.168.1.150", "brand": "samsung"}
       ],
-      "expect": null
+      "expect": null,
+      "reason": "otherSamsung"
     },
     {
       "name": "ağdaki LG ve Android TV engel değil",
@@ -82,7 +84,8 @@
         "192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "uuid": "uuid:11111111-2222-3333-4444-555555555555"}
       },
       "network": null,
-      "expect": null
+      "expect": null,
+      "reason": "stillAtSaved"
     },
     {
       "name": "farklı UUID başka TV",
@@ -90,7 +93,8 @@
       "reporter": "192.168.1.143",
       "identify": {"192.168.1.143": {"name": "Samsung TV", "brand": "samsung", "uuid": "uuid:99999999-2222-3333-4444-555555555555"}},
       "network": null,
-      "expect": null
+      "expect": null,
+      "reason": "identityMismatch"
     },
     {
       "name": "MAC ile",
@@ -106,7 +110,8 @@
       "reporter": "192.168.1.143",
       "identify": {},
       "network": null,
-      "expect": null
+      "expect": null,
+      "reason": "reporterNotSamsung"
     },
     {
       "name": "bağlanan adres LG",
@@ -114,7 +119,24 @@
       "reporter": "192.168.1.143",
       "identify": {"192.168.1.143": {"name": "LG TV", "brand": "lg"}},
       "network": null,
-      "expect": null
+      "expect": null,
+      "reason": "reporterNotSamsung"
     }
+  ],
+  "lines": [
+    {"reason": "savedNotSamsung", "brand": "androidTV", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: kayıtlı TV Samsung değil (Android TV) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "otherAddresses", "others": ["192.168.1.150", "192.168.1.160"], "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: son dakikalarda başka kayıtsız adresten de TV uygulaması bağlandı (192.168.1.150, 192.168.1.160) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "stillAtSaved", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: kayıtlı adreste Samsung TV hâlâ yanıt veriyor (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "reporterNotSamsung", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: bağlanan adres 8001'de Samsung TV olarak yanıt vermedi (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "identityMismatch", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: kimlik eşleşmedi (UUID/MAC farklı) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "otherSamsung", "other": "192.168.1.150", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: kimlik yok ve ağda başka Samsung TV var (192.168.1.150) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "recordChanged", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "Samsung TV yeni adreste değil: denetim sürerken kayıtlı TV değişti (kayıt 192.168.1.172, bağlanan 192.168.1.103)"}
   ]
 }

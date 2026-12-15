@@ -479,12 +479,31 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         host = host.Trim();
         var now = Clock();
         var saved = tv;
-        if (!SamsungTvFollow.WorthChecking(saved, host, samsungTvFollow.Note(host, now)) || !samsungTvFollow.Due(host, now)) return;
+        var precheck = SamsungTvFollow.Precheck(saved, host, samsungTvFollow.Note(host, now));
+        if (precheck.Kind == SamsungTvPrecheckKind.Skip || saved is null) return;
         try
         {
-            if (await services.FindMovedSamsungTvAsync(saved!, host) is not { } found) return;
+            if (precheck.Refusal is { } early)
+            {
+                // Kayıtlı TV Samsung değil: yalnız bağlanan adres Samsung ise yazılır (CS-WPZ6CY'de kayıt Android TV görünüyordu).
+                if (early.Kind == SamsungTvRefusalKind.SavedNotSamsung
+                    && (!samsungTvFollow.Due(host, now) || !await services.ReporterIsSamsungTvAsync(host))) return;
+                SamsungTvRefused(early, saved.Host, host);
+                return;
+            }
+            if (!samsungTvFollow.Due(host, now)) return;
+            var outcome = await services.ExamineSamsungTvAsync(saved, host);
+            if (outcome.Moved is not { } found)
+            {
+                if (outcome.Refusal is { } refusal) SamsungTvRefused(refusal, saved.Host, host);
+                return;
+            }
             // Arada kayıt değiştiyse (eşleşme kaldırıldı, başka TV seçildi) eski kayıt için taşınmaz.
-            if (tv != saved) return;
+            if (tv != saved)
+            {
+                SamsungTvRefused(SamsungTvRefusal.RecordChanged, saved.Host, host);
+                return;
+            }
             var line = SamsungTvFollow.MovedLine(saved!.Host, found.Tv.Host, found.How);
             services.WriteTvInstallLog(line);
             SubtitleLog.Write(line);
@@ -497,6 +516,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         {
             SubtitleLog.Write($"Samsung TV yeni adres denetimi olmadı: {error.Message}");
         }
+    }
+
+    /// <summary>"Samsung TV yeni adreste değil" satırlarının seyreltilmesi (aynı adres ve neden oturumda bir kez).</summary>
+    private readonly SamsungTvFollow.RefusalLog samsungTvRefusals = new();
+
+    /// <summary>Samsung TV kaydı taşınmadı: nedeni günlüğe (aynı adres ve neden oturumda bir kez; Mac, iPhone, Android ile aynı).</summary>
+    private void SamsungTvRefused(SamsungTvRefusal refusal, string savedHost, string reporter)
+    {
+        if (!samsungTvRefusals.ShouldWrite(reporter, refusal)) return;
+        var line = SamsungTvFollow.RefusedLine(refusal, savedHost, reporter);
+        services.WriteTvInstallLog(line);
+        SubtitleLog.Write(line);
     }
 
     /// <summary>

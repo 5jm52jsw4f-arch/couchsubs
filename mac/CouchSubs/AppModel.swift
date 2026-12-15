@@ -796,8 +796,12 @@ final class AppModel: ObservableObject {
     var findMovedAndroidTV: @Sendable (LGTV, String) async -> (LGTV, TVIdentity.Match)? = { await AndroidTVFollow.find(saved: $0, reporter: $1) }
     /// Kayıtsız adreslerden bağlanan TV uygulamalarının izi (Samsung TV'nin yeni adresi; #1862).
     private var samsungTVFollow = SamsungTVFollow.Tracker()
-    /// Samsung TV yeni adrese mi geçmiş (testlerde ağa çıkılmaz).
-    var findMovedSamsungTV: @Sendable (LGTV, String) async -> (LGTV, TVIdentity.Match)? = { await SamsungTVFollow.find(saved: $0, reporter: $1) }
+    /// Samsung TV yeni adrese mi geçmiş; taşınmazsa nedeni (testlerde ağa çıkılmaz).
+    var findMovedSamsungTV: @Sendable (LGTV, String) async -> SamsungTVFollow.Outcome = { await SamsungTVFollow.examine(saved: $0, reporter: $1) }
+    /// Kayıtlı TV Samsung değilken bağlanan adres 8001'de Samsung mu (yalnız günlük satırı için; testlerde ağa çıkılmaz).
+    var reporterIsSamsungTV: @Sendable (String) async -> Bool = { await SamsungTVFollow.reporterIsSamsung($0) }
+    /// "Samsung TV yeni adreste değil" satırlarının seyreltilmesi (aynı adres ve neden oturumda bir kez).
+    private let samsungTVRefusals = SamsungTVFollow.RefusalLog()
     /// LG geliştirici modunun kalan süresi (saat); CouchSubs uzattıktan sonra bilinir.
     @Published var devModeHoursLeft: Int?
     /// Son eşleşmede TV uygulaması açılamadı.
@@ -3574,13 +3578,36 @@ final class AppModel: ObservableObject {
     /// Windows ve Android ile aynı kural (`SamsungTVFollow`).
     func followSamsungTV(from host: String, version: String) {
         let reporter = host.trimmingCharacters(in: .whitespaces)
-        guard SamsungTVFollow.worthChecking(saved: tv, reporter: reporter, recentOthers: samsungTVFollow.note(reporter)),
-              samsungTVFollow.due(reporter), let saved = tv else { return }
+        let precheck = SamsungTVFollow.precheck(saved: tv, reporter: reporter, recentOthers: samsungTVFollow.note(reporter))
+        guard precheck != .skip, let saved = tv else { return }
+        if case .refuse(let refusal) = precheck {
+            // Kayıtlı TV Samsung değil: yalnız bağlanan adres Samsung ise yazılır (CS-WPZ6CY'de kayıt Android TV görünüyordu).
+            if case .savedNotSamsung = refusal {
+                guard samsungTVFollow.due(reporter) else { return }
+                let isSamsung = reporterIsSamsungTV
+                Task { [weak self] in
+                    guard await isSamsung(reporter), let self else { return }
+                    self.samsungTVRefused(refusal, saved: saved.host, reporter: reporter)
+                }
+            } else {
+                samsungTVRefused(refusal, saved: saved.host, reporter: reporter)
+            }
+            return
+        }
+        guard samsungTVFollow.due(reporter) else { return }
         let find = findMovedSamsungTV
         Task { [weak self] in
-            guard let (moved, how) = await find(saved, reporter), let self else { return }
+            let outcome = await find(saved, reporter)
+            guard let self else { return }
+            guard let (moved, how) = outcome.moved else {
+                if case .refused(let refusal) = outcome { self.samsungTVRefused(refusal, saved: saved.host, reporter: reporter) }
+                return
+            }
             // Arada kayıt değiştiyse (eşleşme kaldırıldı, başka TV seçildi) eski kayıt için taşınmaz.
-            guard self.tv == saved else { return }
+            guard self.tv == saved else {
+                self.samsungTVRefused(.recordChanged, saved: saved.host, reporter: reporter)
+                return
+            }
             let line = SamsungTVFollow.movedLine(from: saved.host, to: moved.host, how: how)
             TVInstallLog.write(line)
             SubtitleLog.write(line)
@@ -3590,6 +3617,14 @@ final class AppModel: ObservableObject {
             if self.isRunning && self.settings.output.showsOnTV { self.startKeeper(refreshApp: false) }
             self.tvAppReported(version, from: reporter)
         }
+    }
+
+    /// Samsung TV kaydı taşınmadı: nedeni günlüğe (aynı adres ve neden oturumda bir kez; iPhone, Windows, Android ile aynı).
+    private func samsungTVRefused(_ refusal: SamsungTVFollow.Refusal, saved: String, reporter: String) {
+        guard samsungTVRefusals.shouldWrite(reporter: reporter, refusal: refusal) else { return }
+        let line = SamsungTVFollow.refusedLine(refusal, saved: saved, reporter: reporter)
+        TVInstallLog.write(line)
+        SubtitleLog.write(line)
     }
 
     /// Yeni adreste bulunan TV kaydedilir; çeviri sürüyorsa TV bekçisi yeni adresle yeniden kurulur.

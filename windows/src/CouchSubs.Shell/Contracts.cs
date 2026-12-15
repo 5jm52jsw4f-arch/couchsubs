@@ -1002,6 +1002,16 @@ public interface IAppServices
     /// Taşınacak kayıt ve nasıl tanındığı; değilse null (#1862).
     /// </summary>
     Task<(LgTv Tv, TvMatch How)?> FindMovedSamsungTvAsync(LgTv saved, string reporter) => Task.FromResult<(LgTv Tv, TvMatch How)?>(null);
+    /// <summary>
+    /// <see cref="FindMovedSamsungTvAsync"/> ile aynı; taşınmazsa nedeni (<see cref="SamsungTvFollow.ExamineAsync(LgTv, string)"/>;
+    /// günlükte "Samsung TV yeni adreste değil" satırı, CS-WPZ6CY).
+    /// </summary>
+    async Task<SamsungTvOutcome> ExamineSamsungTvAsync(LgTv saved, string reporter) =>
+        await FindMovedSamsungTvAsync(saved, reporter) is { } moved
+            ? SamsungTvOutcome.MovedTo(moved.Tv, moved.How)
+            : SamsungTvOutcome.Refused(SamsungTvRefusal.ReporterNotSamsung);
+    /// <summary>Kayıtlı TV Samsung değilken bağlanan adres 8001'de Samsung mu (yalnız günlük satırı için).</summary>
+    Task<bool> ReporterIsSamsungTvAsync(string reporter) => Task.FromResult(false);
     Task<string> FetchDevKeyAsync(string host, string passphrase);
     /// <summary>TV'deki sürüm; TV'de CouchSubs'ın kimliğiyle başka bir uygulama varsa DevModeError.ForeignApp fırlatır.</summary>
     Task<string?> InstalledTvAppVersionAsync(string host, string devKey);

@@ -62,6 +62,11 @@ object TvDiscovery {
         if (lg) brand = TvBrand.LG
         else if (brand == TvBrand.LG && url.port != 1990) brand = null
         if (brand == TvBrand.SAMSUNG && !samsung && url.port != 7676) brand = null
+        // Samsung Tizen TV'ler de DIAL'a yanıt veriyor (YouTube/Netflix için); Samsung başlığı taşıyan DIAL yanıtı Android
+        // TV değil Samsung'dur. CS-WPZ6CY (#1862, Tizen 4.0 UE55NU7300): Samsung hedefine yanıt gelmeyince TV listede
+        // "Android TV" görünüyor, seçilince kayıt Android TV oluyordu; "TV uygulamasını güncelle" Android TV kurulumunu
+        // (5555) açıyor, Samsung TV'nin yeni adresi (#1863) hiç denenmiyordu.
+        if (brand == TvBrand.ANDROID_TV && samsung && !lg) brand = TvBrand.SAMSUNG
         return brand?.let { url.host to it }
     }
 
@@ -101,7 +106,10 @@ object TvDiscovery {
                 val (host, brand) = parse(text) ?: continue
                 val location = text.split("\r\n").firstOrNull { it.startsWith("LOCATION:", ignoreCase = true) }?.substringAfter(':')?.trim()
                 val existing = found[host]
-                if (existing == null || existing.first == TvBrand.ANDROID_TV) {
+                // Samsung'un kendi hedefinin (7676) yanıtı DIAL'dan tanınan Samsung'un yerine geçer (kimliği oradan gelir).
+                val betterSamsung = existing?.first == TvBrand.SAMSUNG && brand == TvBrand.SAMSUNG &&
+                    existing.second?.let(::isDialLocation) == true && location?.let(::isDialLocation) == false
+                if (existing == null || existing.first == TvBrand.ANDROID_TV || betterSamsung) {
                     found[host] = brand to location
                     TvIdentity.uuidFromSsdp(text)?.let { usn[host] = it }
                 }
@@ -111,9 +119,25 @@ object TvDiscovery {
             // Kimlik: cihaz tanımındaki UDN (Android TV'de DIAL adresi Google Cast'in tanımıdır), yoksa SSDP USN.
             val xml = description(value.second)
             val name = xml?.substringAfter("<friendlyName>", "")?.substringBefore("</friendlyName>")?.takeIf { it.isNotBlank() }
-            FoundTv(name ?: defaultName(value.first), host, value.first, TvIdentity.uuidFromDescription(xml) ?: usn[host])
+            // Başlıksız DIAL yanıtı da cihaz tanımında üreticisi Samsung ise Samsung TV'dir (bkz. [parse], CS-WPZ6CY).
+            val brand = if (value.first == TvBrand.ANDROID_TV && isSamsungDescription(xml)) TvBrand.SAMSUNG else value.first
+            // DIAL'dan tanınan Samsung'un UDN'si 8001'deki `device.id` ile aynı olmayabilir: kimlik 8001'den öğrenilir
+            // (yanlış UUID kayıtlı TV'nin yeni adresini "kimlik eşleşmedi" diye reddettirirdi).
+            val uuid = if (brand == TvBrand.SAMSUNG && value.second?.let(::isDialLocation) == true) null
+                else TvIdentity.uuidFromDescription(xml) ?: usn[host]
+            FoundTv(name ?: defaultName(brand), host, brand, uuid)
         }
     }
+
+    /** UPnP cihaz tanımında üretici Samsung mı (`<manufacturer>Samsung Electronics</manufacturer>`). */
+    fun isSamsungDescription(xml: String?): Boolean {
+        xml ?: return false
+        val maker = xml.substringAfter("<manufacturer>", "").substringBefore("</manufacturer>")
+        return "samsung" in maker.lowercase()
+    }
+
+    /** Samsung'un DIAL yanıtı mı (RemoteControlReceiver 7676'dadır). */
+    private fun isDialLocation(location: String): Boolean = runCatching { URL(location).port != 7676 }.getOrDefault(true)
 
     private fun defaultName(brand: TvBrand) = when (brand) {
         TvBrand.LG -> "LG TV"

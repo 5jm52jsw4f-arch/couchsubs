@@ -314,6 +314,9 @@ internal sealed class FakeServices : IAppServices
         MovedSamsungTvAsked.Add(reporter);
         return Task.FromResult<(LgTv Tv, TvMatch How)?>(MovedSamsungTvHosts.Contains(reporter) ? (saved with { Host = reporter }, TvMatch.OnlyOne) : null);
     }
+    /// <summary>8001'de Samsung olarak yanıt veren adresler (kayıtlı TV Samsung değilken günlük satırı için; CS-WPZ6CY).</summary>
+    public HashSet<string> SamsungReporters { get; } = [];
+    public Task<bool> ReporterIsSamsungTvAsync(string reporter) => Task.FromResult(SamsungReporters.Contains(reporter));
     /// <summary>Kurulumun gittiği adresler.</summary>
     public List<string> InstallHosts { get; } = [];
     public Task<string> FetchDevKeyAsync(string host, string passphrase)
@@ -3676,6 +3679,34 @@ public class TvAppInstallTests
         Assert.Equal("192.168.1.182", controller.Tv?.Host);
         Assert.Equal(["192.168.1.172"], services.MovedSamsungTvAsked);
         Assert.Null(controller.TvAppOutdated);
+        // CS-WPZ6CY: taşınmayınca nedeni günlüğe yazılır; aynı adres ve neden bir kez.
+        const string line = "Samsung TV yeni adreste değil: bağlanan adres 8001'de Samsung TV olarak yanıt vermedi (kayıt 192.168.1.182, bağlanan 192.168.1.172)";
+        Assert.Contains(line, services.InstallLog);
+        controller.TvAppReported("0.9.88", "192.168.1.172");
+        await Task.Delay(20);
+        Assert.Single(services.InstallLog, entry => entry == line);
+    }
+
+    /// <summary>
+    /// CS-WPZ6CY (#1862): kayıt Android TV görünüyordu, Samsung TV yeni adresten bağlanınca Samsung kuralı denenmedi ve günlükte
+    /// iz kalmadı. Bağlanan adres 8001'de Samsung ise nedeni yazılır; Samsung değilse (Android TV'nin kendi uygulaması) sessiz.
+    /// </summary>
+    [Fact]
+    public async Task SavedAndroidTvWithASamsungReporterLogsWhyItWasNotMoved()
+    {
+        var services = new FakeServices();
+        var store = new MemoryStore();
+        store.Save(StoreKeys.Tv, new LgTv("Android TV", "192.168.1.172", TvBrand.AndroidTv));
+        var controller = Make(services, store);
+        services.SamsungReporters.Add("192.168.1.103");
+        controller.TvAppReported("0.9.143", "192.168.1.103");
+        controller.TvAppReported("0.9.143", "192.168.1.150");
+        for (var i = 0; i < 100 && !services.InstallLog.Any(entry => entry.StartsWith("Samsung TV yeni adreste değil")); i++) await Task.Delay(10);
+        await Task.Delay(20);
+        Assert.Equal(["Samsung TV yeni adreste değil: kayıtlı TV Samsung değil (Android TV) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"],
+            services.InstallLog.Where(entry => entry.StartsWith("Samsung TV yeni adreste değil")));
+        Assert.Empty(services.MovedSamsungTvAsked);
+        Assert.Equal("192.168.1.172", controller.Tv?.Host);
     }
 
     [Fact]
