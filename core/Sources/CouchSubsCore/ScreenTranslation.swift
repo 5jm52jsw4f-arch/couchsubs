@@ -73,7 +73,9 @@ public enum ScreenTranslation {
     /// olunca en az yazısı olanlar (tek sözcüklük etiketler) bırakılır.
     public static let maxGroups = 30
 
-    /// Grupları sırayla çevirir; her grup çevrilince o ana kadarki sonuçlarla `progress` çağrılır. Çevirisi aslıyla
+    /// Grupları sırayla çevirir; her grup çevrilince o ana kadarki sonuçlarla `progress` beklenerek çağrılır
+    /// (uygulamalar ana iş parçacığında çizer: `{ @MainActor shown in … }`; arka iş parçacığından @Published değişince SwiftUI
+    /// uyarır, gerçek cihazda veri yarışı). Çevirisi aslıyla
     /// aynı olan (ad, sayı, zaten Türkçe yazı) grup gösterilmez. `frame` okunan kareyse yazıların içindeki kumanda
     /// simgeleri ondan kesilip çeviriye konur; simgelerin yeri çeviride uydurma adlarla korunur (`IconText`).
     ///
@@ -85,7 +87,7 @@ public enum ScreenTranslation {
     public static func translate(_ reading: Reading, using translate: (String) async throws -> String,
                                  frame: CGImage? = nil, memory: PhoneChatMemory? = nil, handset: ScreenPhoneCard.Handset? = nil,
                                  phoneCard: Bool = true, panelScale: Double = 1,
-                                 progress: ([Item]) -> Void = { _ in }) async throws -> [Item] {
+                                 progress: ([Item]) async -> Void = { _ in }) async throws -> [Item] {
         let phone = handset ?? frame.flatMap { ScreenPhoneCard.phone(in: $0) }
         let all = withImages(groups(reading, frame: frame, wholeScreen: true, handset: phone), from: frame)
         let chat = chatTitle(all)
@@ -108,7 +110,7 @@ public enum ScreenTranslation {
         }
         if !made.isEmpty, !waiting.isEmpty {
             let early = shown()
-            if !early.isEmpty { progress(early) }
+            if !early.isEmpty { await progress(early) }
         }
         for g in waiting {
             let group = all[g]
@@ -128,7 +130,7 @@ public enum ScreenTranslation {
             guard let item = item(group, prepared[g], translated, keepUnchanged: phone != nil) else { continue }
             made[g] = styled(item, frame: frame)
             let now = shown()
-            if !now.isEmpty { progress(now) }
+            if !now.isEmpty { await progress(now) }
         }
         return shown()
     }
@@ -138,7 +140,7 @@ public enum ScreenTranslation {
     public static func translate(_ reading: Reading, using translator: TextTranslator, frame: CGImage? = nil,
                                  memory: PhoneChatMemory? = nil, handset: ScreenPhoneCard.Handset? = nil,
                                  phoneCard: Bool = true, panelScale: Double = 1,
-                                 progress: ([Item]) -> Void = { _ in }) async throws -> [Item] {
+                                 progress: ([Item]) async -> Void = { _ in }) async throws -> [Item] {
         guard translator.translatesTogether else {
             return try await translate(reading, using: { try await translator.translate($0) }, frame: frame, memory: memory,
                                        handset: handset, phoneCard: phoneCard, panelScale: panelScale, progress: progress)
@@ -176,7 +178,7 @@ public enum ScreenTranslation {
         }
         if !asked.isEmpty {
             let early = laid(knowns)
-            if !early.isEmpty { progress(early) }
+            if !early.isEmpty { await progress(early) }
         }
         let answers = asked.isEmpty ? [] : try await translator.translateAll(asked.map { prices[$0].text })
         try Task.checkCancellation()
@@ -186,7 +188,7 @@ public enum ScreenTranslation {
         }
         // Gelmeyen çeviri boş kalır: parça aslıyla gösterilir.
         let shown = laid(knowns.map { $0 ?? "" })
-        if !shown.isEmpty { progress(shown) }
+        if !shown.isEmpty { await progress(shown) }
         return shown
     }
 
