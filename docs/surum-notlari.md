@@ -6,19 +6,11 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
 
 **Bu sürümde yeni**
 
-- **Konuşan adları** (#1841, #1852, #1853, #1854, #1857, #1858): Renkli adın tek harf, dik çizgi ya da kırıntı olarak okunan hali cümlenin başında kalmıyor; harf karışmalı okunan ad ("Viruny") doğru ada düzeltiliyor; "In Italian:" gibi dil notları ad sanılmıyor.
-- **Konuşmalar** (#1852, #1853, #1855): İki karta bölünen cümle birlikte çevriliyor; virgülle biten satırın altına gelen başka konuşanın sözü ona eklenmiyor; cümlenin önündeki küçük harfli kırıntılar çeviriye gitmiyor.
-- **DeepL** (#1852, #1856): Çok kısa bir satıra başka konuşmanın çevirisi dönerse satır yeniden isteniyor; "Hey" ünlemi "Selam" olmuyor.
-- **İki noktasız adlar** (#1846): "They", "Nah" gibi sözcükler ya da reklam satırları konuşan adı sanılmıyor.
-- **Oyun paketleri** (#1845): Aksanlı harflerle okunan İngilizce satırlar yeniden paketten çevriliyor.
-- **Lies of P ve Indiana Jones** (#1840): Eğitim kartı birkaç saniye sonra çevrilmez olmuyor; duraklatma menüsü ve "señor", "Adiós" doğru okunuyor.
-- **OBS** (#1850): OBS kaynağı çeviri başlamadan yüklense de altyazı geliyor; OBS ve ikinci ekran kopunca kendiliğinden yeniden bağlanıyor.
-- **Samsung TV** (#1863): TV yeni adres alınca tanınıyor, TV uygulaması için güncelleme öneriliyor.
-- **Eski LG Full HD TV'ler** (#1859): Ekrana uygun boyutlu TV uygulaması kuruluyor, görüntü yarım kalmıyor (TV uygulaması 0.9.144).
-- **Isınma** (#1839): Telefon ve Mac ısınınca GTA 6 telefonu daha seyrek aranıyor.
-- **Ekranı çevir** (#1865): iPhone ve Mac'te sonuçlar daha kararlı yazılıyor.
-- **Günlük** (#1847, #1848): Günlükte oyun dili ve paketlerin durumu görünüyor; oyun dili İngilizce değilken Ayarlar'da paketlerin yalnız İngilizce oyunda kullanıldığı yazıyor.
-- **beta.127'de** (#1837): Red Dead Redemption 2'de iki noktasız yazılan konuşan adları tanınıyor, renkli görünüyor.
+- **Google TV mağazası** (#1870): TV uygulaması Google TV mağazasından kurulduysa da telefondan ve bilgisayardan güncelleniyor; "güncelle" döngüsü bitti.
+- **Samsung TV** (#1868): TV yeni adreste bulunamayınca nedeni günlüğe yazılıyor; Android'de Samsung TV, Android TV sanılmıyor.
+- **Eski LG TV'ler** (#1869): Eski Full HD LG'lere ekrana uygun TV uygulaması, uygulama yeniden açılsa da kuruluyor.
+
+**beta.128'de gelenler:** Konuşan adları ve kırıntılar, iki karta bölünen cümleler, DeepL kısa satırlar, aksanlı satırlarda paket, Lies of P ve Indiana Jones, OBS, Samsung TV yeni adres, eski LG Full HD TV'ler, ısınma, Ekranı çevir, günlükte oyun dili.
 
 **beta.127'de gelenler:** Ekranı çevir, GTA 6 telefonu, görevleri ve haritası, kısa yanıtlar, tuş simgeleri, Lies of P, Xbox boşta koruması, bellek koruması, 720p/1080p geçişi, havuz paket adları, RDR2 konuşan adları.
 
