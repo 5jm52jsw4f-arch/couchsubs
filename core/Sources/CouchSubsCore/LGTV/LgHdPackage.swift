@@ -46,16 +46,31 @@ public enum LgHdPackage {
     /// ve sayfa yarım kaldı. TV'deki CouchSubs ise her açılışta kendi ekran satırını gönderiyor ("tv webOS 05.70.50
     /// 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 …"; tv-webos/platform.js systemText/screenText). Satır
     /// TV'nin adresiyle saklanır; luna yanıtı boşsa kurulum kararı ondan verilir. Windows ve Android'deki LgHdPackage aynı.
+    ///
+    /// #1098 CS-PAPP76: satır yalnız bellekte tutuluyordu. iPhone'da altyazı sunucusu çeviriyle açılır, TV'deki CouchSubs
+    /// satırını ancak ondan sonra gönderir; kurulum (04:43:11) çeviriden (04:43:28) ve satırdan (04:43:35) önceydi, önceki
+    /// günlerin satırları da uygulama yeniden açılınca silinmişti → yine "?, UHD ?, sdk ? → 1920x1080". Satır artık
+    /// kalıcı saklanır (UserDefaults); TV bir kez bağlandıktan sonraki her kurulum kararı ondan verilebilir.
     private static let reportLock = NSLock()
-    nonisolated(unsafe) private static var reports: [String: String] = [:]
+    static let reportsKey = "lgHdPackage.reports"
+    /// Kalıcı depo; testler kendi geçici deposunu verir.
+    nonisolated(unsafe) static var defaults: UserDefaults = .standard
+
+    private static var reports: [String: String] {
+        get { (defaults.dictionary(forKey: reportsKey) as? [String: String]) ?? [:] }
+        set { defaults.set(newValue, forKey: reportsKey) }
+    }
 
     /// TV uygulamasının olay satırı (`/tvlog`): ekran satırıysa (`tv webOS …` / `screen … · webOS …`) adresiyle saklanır.
     public static func remember(host: String, event: String) {
         let host = host.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty, event.hasPrefix("tv webOS") || event.hasPrefix("screen "), event.contains("webOS") else { return }
         reportLock.withLock {
-            if reports[host] == nil, reports.count >= 16 { reports.removeAll() }
-            reports[host] = event
+            var stored = reports
+            guard stored[host] != event else { return }
+            if stored[host] == nil, stored.count >= 16 { stored.removeAll() }
+            stored[host] = event
+            reports = stored
         }
     }
 
@@ -64,7 +79,7 @@ public enum LgHdPackage {
         reportLock.withLock { reports[host.trimmingCharacters(in: .whitespaces)] }
     }
 
-    static func forgetReports() { reportLock.withLock { reports.removeAll() } }
+    static func forgetReports() { reportLock.withLock { defaults.removeObject(forKey: reportsKey) } }
 
     /// TV uygulamasının ekran satırı → karar; satırda webOS bilgisi yoksa nil. Model 2016 (LH) / 2017 (LJ) Full HD
     /// serisiyse ya da TV UHD değil, tarayıcısı Chromium 38 (webOS 3.x) ve grafik katmanı en çok 1280 genişse 1280x720.

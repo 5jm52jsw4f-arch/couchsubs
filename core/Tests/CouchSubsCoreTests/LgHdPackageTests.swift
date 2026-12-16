@@ -18,6 +18,16 @@ final class LgHdPackageTests: XCTestCase {
         let appJs: String
     }
 
+    override func setUp() {
+        super.setUp()
+        LgHdPackage.defaults = TestDefaults.make("LgHdPackageTests")
+    }
+
+    override func tearDown() {
+        LgHdPackage.defaults = .standard
+        super.tearDown()
+    }
+
     private func fixture() throws -> Fixture {
         let url = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!.appendingPathComponent("lg-hd-package.json")
         return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
@@ -78,6 +88,18 @@ final class LgHdPackageTests: XCTestCase {
         LgHdPackage.remember(host: "", event: "tv webOS 4.1.0 43LK5900PLA cr53")
         XCTAssertEqual(LgHdPackage.reported(host: "192.168.1.8"), "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720")
         XCTAssertNil(LgHdPackage.reported(host: "192.168.1.9"))
+    }
+
+    /// #1098 CS-PAPP76: iPhone'da kurulum çeviriden önce yapıldı, TV'deki CouchSubs ekran satırını ancak çeviri başlayınca
+    /// gönderdi; önceki günlerin satırı uygulama yeniden açılınca silinmişti. Satır kalıcı: uygulama yeniden açılınca
+    /// (aynı depo, yeni nesne) da okunur.
+    func testReportedScreenLineSurvivesAnAppRestart() {
+        let line = "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 dpr 1 vp device z 0.6667"
+        LgHdPackage.remember(host: "192.168.1.8", event: line)
+        // Bellekte kopya yok: satır kalıcı depoda, uygulama yeniden açılınca oradan okunur.
+        XCTAssertEqual(LgHdPackage.defaults.dictionary(forKey: LgHdPackage.reportsKey) as? [String: String], ["192.168.1.8": line])
+        XCTAssertEqual(LgHdPackage.reported(host: "192.168.1.8"), line)
+        XCTAssertTrue(LgHdPackage.screen(reply: "", reported: LgHdPackage.reported(host: "192.168.1.8")).hd)
     }
 
     func testAppInfoResolutionBecomes720pAndNothingElseChanges() throws {

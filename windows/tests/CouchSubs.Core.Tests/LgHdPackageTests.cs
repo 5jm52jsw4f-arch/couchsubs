@@ -96,6 +96,20 @@ public class LgHdPackageTests
         Assert.Null(LgHdPackage.Reported("10.0.98.9"));
     }
 
+    /// <summary>
+    /// #1098 CS-PAPP76: kurulum çeviriden önce yapıldı, TV'deki CouchSubs ekran satırını ancak çeviri başlayınca gönderdi;
+    /// önceki günlerin satırı uygulama yeniden açılınca silinmişti. Satır kalıcı: yeniden açılışta da okunur.
+    /// </summary>
+    [Fact]
+    public void ReportedScreenLineSurvivesAnAppRestart()
+    {
+        const string line = "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 dpr 1 vp device z 0.6667";
+        LgHdPackage.Remember("10.0.96.8", line);
+        LgHdPackage.ReloadReports();
+        Assert.Equal(line, LgHdPackage.Reported("10.0.96.8"));
+        Assert.True(LgHdPackage.ScreenOf("", LgHdPackage.Reported("10.0.96.8")).Hd);
+    }
+
     [Fact]
     public async Task SilentLunaUsesTheReportedScreenLineOfThatTv()
     {

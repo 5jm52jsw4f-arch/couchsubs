@@ -150,6 +150,26 @@ class LgHdPackageTest {
         LgHdPackage.forgetReports()
     }
 
+    /**
+     * #1098 CS-PAPP76: kurulum çeviriden önce yapıldı, TV'deki CouchSubs ekran satırını ancak çeviri başlayınca gönderdi;
+     * önceki günlerin satırı uygulama yeniden açılınca silinmişti. Satır kalıcı: yeniden açılışta da okunur.
+     */
+    @Test
+    fun reportedScreenLineSurvivesAnAppRestart() {
+        val file = java.io.File.createTempFile("lg-screens", ".txt").also { it.delete() }
+        try {
+            LgHdPackage.storeFile = file
+            val line = "tv webOS 05.70.50 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 dpr 1 vp device z 0.6667"
+            LgHdPackage.remember("192.168.1.8", line)
+            LgHdPackage.storeFile = file // uygulama yeniden açıldı: bellek boş, satır dosyadan
+            assertEquals(line, LgHdPackage.reported("192.168.1.8"))
+            assertTrue(LgHdPackage.screen("", LgHdPackage.reported("192.168.1.8")).hd)
+        } finally {
+            LgHdPackage.storeFile = null
+            file.delete()
+        }
+    }
+
     @Test
     fun silentLunaUsesTheReportedScreenLineOfThatTv() {
         LgHdPackage.forgetReports()

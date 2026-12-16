@@ -4,6 +4,7 @@ package com.couchsubs.mobile.tv.lg
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -45,7 +46,41 @@ object LgHdPackage {
     // sayfa yarım kaldı. TV'deki CouchSubs ise her açılışta kendi ekran satırını gönderiyor ("tv webOS 05.70.50
     // 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 …"). Satır TV'nin adresiyle saklanır; luna yanıtı boşsa
     // kurulum kararı ondan verilir. Mac/iPhone ve Windows'taki LgHdPackage aynı.
+    //
+    // #1098 CS-PAPP76: satır yalnız bellekte tutuluyordu; uygulama yeniden açılınca siliniyordu ve TV'deki CouchSubs
+    // satırını ancak altyazı sunucusuna bağlanınca (çeviri başlayınca) gönderiyor. Kurulum ondan önce yapılınca yine
+    // "?, UHD ?, sdk ? → 1920x1080" kuruldu. Satır artık kalıcı ([storeFile]; uygulama açılınca Services verir).
     private val reports = HashMap<String, String>()
+    private var loaded = false
+
+    /** Kalıcı depo (satır başına "adres<TAB>satır"); null ise yalnız bellek (birim testleri). */
+    var storeFile: File?
+        get() = synchronized(reports) { store }
+        set(value) = synchronized(reports) { store = value; loaded = false; reports.clear() }
+    private var store: File? = null
+
+    private fun load() {
+        if (loaded) return
+        loaded = true
+        val file = store ?: return
+        try {
+            if (!file.exists()) return
+            file.readLines().forEach { row ->
+                val tab = row.indexOf('\t')
+                if (tab > 0) reports[row.substring(0, tab)] = row.substring(tab + 1)
+            }
+        } catch (error: IOException) { }
+    }
+
+    private fun save() {
+        val file = store ?: return
+        try {
+            val temp = File(file.path + ".tmp")
+            temp.writeText(reports.entries.joinToString("") { "${it.key}\t${it.value}\n" })
+            if (!temp.renameTo(file)) { file.delete(); temp.renameTo(file) }
+        } catch (error: IOException) { }
+    }
+
     private val CHROME_TOKEN = Regex("""^cr\d+$""")
     private val CHROME_NUMBER = Regex("""\bcr(\d+)\b""")
     private val SCREEN_WIDTH = Regex("""\bscr (\d+)""")
@@ -54,18 +89,27 @@ object LgHdPackage {
     /** TV uygulamasının olay satırı (`/tvlog`): ekran satırıysa (`tv webOS …` / `screen … · webOS …`) adresiyle saklanır. */
     fun remember(host: String?, line: String?) {
         val at = host?.trim().orEmpty()
-        val text = line.orEmpty()
+        val text = line.orEmpty().replace('\n', ' ').replace('\t', ' ')
         if (at.isEmpty() || !(text.startsWith("tv webOS") || text.startsWith("screen ")) || !text.contains("webOS")) return
         synchronized(reports) {
+            load()
+            if (reports[at] == text) return
             if (!reports.containsKey(at) && reports.size >= 16) reports.clear()
             reports[at] = text
+            save()
         }
     }
 
     /** Adresteki TV uygulamasının son ekran satırı; yoksa null. */
-    fun reported(host: String?): String? = synchronized(reports) { reports[host?.trim().orEmpty()] }
+    fun reported(host: String?): String? = synchronized(reports) { load(); reports[host?.trim().orEmpty()] }
 
-    internal fun forgetReports() = synchronized(reports) { reports.clear() }
+    internal fun forgetReports() {
+        synchronized(reports) {
+            reports.clear()
+            loaded = true
+            store?.delete()
+        }
+    }
 
     /**
      * TV uygulamasının ekran satırı → karar; satırda webOS bilgisi yoksa null. Model 2016 (LH) / 2017 (LJ) Full HD

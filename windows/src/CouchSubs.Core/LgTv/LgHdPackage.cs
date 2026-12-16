@@ -43,8 +43,43 @@ public static partial class LgHdPackage
     // sayfa yarım kaldı. TV'deki CouchSubs ise her açılışta kendi ekran satırını gönderiyor ("tv webOS 05.70.50
     // 43LH590V-ZD cr38 dev 1920x1080 · mode in-app · scr 1280x720 …"). Satır TV'nin adresiyle saklanır; luna yanıtı boşsa
     // kurulum kararı ondan verilir. Mac/iPhone ve Android'deki LgHdPackage aynı.
+    //
+    // #1098 CS-PAPP76: satır yalnız bellekte tutuluyordu; uygulama yeniden açılınca siliniyordu ve TV'deki CouchSubs
+    // satırını ancak altyazı sunucusuna bağlanınca (çeviri başlayınca) gönderiyor. Kurulum ondan önce yapılınca yine
+    // "?, UHD ?, sdk ? → 1920x1080" kuruldu. Satır artık kalıcı (%LOCALAPPDATA%\CouchSubs\lg-screens.json).
     private static readonly object ReportGate = new();
-    private static readonly Dictionary<string, string> Reports = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, string>? reports;
+
+    private static string ReportsPath => Path.Combine(AppDataPaths.Root, "lg-screens.json");
+
+    private static Dictionary<string, string> Reports
+    {
+        get
+        {
+            if (reports is not null) return reports;
+            reports = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (File.Exists(ReportsPath)
+                    && System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(ReportsPath)) is { } stored)
+                    foreach (var (host, line) in stored) reports[host] = line;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
+            return reports;
+        }
+    }
+
+    private static void SaveReports()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppDataPaths.Root);
+            var temp = ReportsPath + ".tmp";
+            File.WriteAllText(temp, System.Text.Json.JsonSerializer.Serialize(Reports));
+            File.Move(temp, ReportsPath, overwrite: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
 
     /// <summary>TV uygulamasının olay satırı (<c>/tvlog</c>): ekran satırıysa (<c>tv webOS …</c> / <c>screen … · webOS …</c>) adresiyle saklanır.</summary>
     public static void Remember(string? host, string? line)
@@ -55,8 +90,10 @@ public static partial class LgHdPackage
             || !line.Contains("webOS", StringComparison.Ordinal)) return;
         lock (ReportGate)
         {
+            if (Reports.TryGetValue(host, out var known) && known == line) return;
             if (!Reports.ContainsKey(host) && Reports.Count >= 16) Reports.Clear();
             Reports[host] = line;
+            SaveReports();
         }
     }
 
@@ -68,7 +105,17 @@ public static partial class LgHdPackage
 
     internal static void ForgetReports()
     {
-        lock (ReportGate) Reports.Clear();
+        lock (ReportGate)
+        {
+            Reports.Clear();
+            try { File.Delete(ReportsPath); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>Testler için: bellekteki satırlar bırakılır, sonraki okuma diskten (uygulamanın yeniden açılması gibi).</summary>
+    internal static void ReloadReports()
+    {
+        lock (ReportGate) reports = null;
     }
 
     /// <summary>

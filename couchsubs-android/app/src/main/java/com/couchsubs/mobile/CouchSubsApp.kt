@@ -106,6 +106,8 @@ object Services {
 
     fun init(app: Application) {
         application = app
+        // LG'nin ekran satırı kalıcı: 1280x720 paket kararı uygulama yeniden açılınca da verilebilir (#1098 CS-PAPP76).
+        com.couchsubs.mobile.tv.lg.LgHdPackage.storeFile = File(app.filesDir, "lg-screens.txt")
         historyFile = File(app.filesDir, "history.json").also { file ->
             historyWriter.execute {
                 history = com.couchsubs.mobile.core.SubtitleHistory.load(file)
