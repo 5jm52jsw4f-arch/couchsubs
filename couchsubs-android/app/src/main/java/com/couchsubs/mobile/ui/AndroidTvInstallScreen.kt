@@ -200,8 +200,8 @@ internal fun AndroidTvInstallScreen(onBack: () -> Unit, onDone: () -> Unit, bran
                         pairing = chosenPairing,
                         progress = { step -> main.post { if (state is AndroidState.Working) state = AndroidState.Working(step) } },
                         log = InstallLog(logFile),
-                        // Play'de herkese açıksa ve TV'de Play Store varsa TV'de Play sayfası açılır.
-                        playListed = { AndroidTvInstaller.isListedOnPlay() },
+                        // TV'de Play sayfası açılmaz: Play'deki sürüm geride, Play kopyası başka anahtarla imzalı (güncelleme
+                        // döngüsü, 16 Ara). APK ile kurulur.
                     ).ensureInstalled({ apk.readBytes() }, version, allowReplace)
                     try {
                         target.first to try {

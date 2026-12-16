@@ -133,10 +133,19 @@ class AndroidTvInstaller(
 
         /**
          * Bizim TV imza sertifikamızın (CN=CouchSubs TV, O=Enmera; SHA-256 5FFE122E…D0D5FB) dumpsys'te görünen özeti:
-         * Android Signature.hashCode() (sertifikanın DER baytları üzerinde Arrays.hashCode) Integer.toHexString ile. Play'in
-         * uygulama imza anahtarı da aynı anahtardır (tv-android/app/build.gradle).
+         * Android Signature.hashCode() (sertifikanın DER baytları üzerinde Arrays.hashCode) Integer.toHexString ile. ADB ile
+         * kurulan APK bununla imzalıdır.
          */
         const val SIGNATURE_HASH = "32d37cf9"
+
+        /**
+         * Google Play'in com.couchsubs.tv için uygulama imza anahtarı (Play App Signing; SHA-256 2D6248B4…904AD0FC, Play
+         * Console'daki üretim 143 / 0.9.140 APK'sından): Play'den kurulan kopya bununla imzalıdır, bizimkiyle DEĞİL. Bu
+         * kopya bizim uygulamamızdır (başka uygulama değil) ama bizim APK'mız onun üstüne kurulamaz
+         * (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Play'deki sürüm telefondakinden geride kaldığında TV hep "güncelle" diyor,
+         * güncelleme kurulmuyordu (Play yorumları, 16 Ara: "0.9.140'ta kalıyor", "güncelle döngüsü").
+         */
+        const val PLAY_SIGNATURE_HASH = "186474d9"
 
         /**
          * dumpsys'teki imza özetleri: `signatures=PackageSignatures{…` satırındaki ilk `[...]`. Yeni biçim
@@ -159,7 +168,13 @@ class AndroidTvInstaller(
          * bizim sayılır (Windows, Mac ve iPhone ile aynı kural); o zaman TV'nin imza hatası aynı onaya götürür.
          */
         fun isForeign(output: String): Boolean =
-            versionFromDumpsys(output) != null && signatureHashes(output).let { it.isNotEmpty() && it.none { hash -> hash.equals(SIGNATURE_HASH, ignoreCase = true) } }
+            versionFromDumpsys(output) != null && signatureHashes(output).let { hashes ->
+                hashes.isNotEmpty() && hashes.none { it.equals(SIGNATURE_HASH, ignoreCase = true) || it.equals(PLAY_SIGNATURE_HASH, ignoreCase = true) }
+            }
+
+        /** TV'deki kopya Google Play'in imzasını taşıyor (Play'den kurulmuş CouchSubs TV, [PLAY_SIGNATURE_HASH]). */
+        fun isPlaySigned(output: String): Boolean =
+            versionFromDumpsys(output) != null && signatureHashes(output).any { it.equals(PLAY_SIGNATURE_HASH, ignoreCase = true) }
 
         private val userInstalled = Regex("""^\s*User (\d+):.*?\binstalled=(true|false)\b""", RegexOption.MULTILINE)
 
@@ -423,17 +438,18 @@ class AndroidTvInstaller(
             val installed = installedVersionFromDumpsys(dumpsys)
             val fromPlay = installedFromPlay(dumpsys)
             val ours = isOurs(dumpsys)
+            val playCopy = isPlaySigned(dumpsys)
             if (isLeftover(dumpsys)) log.write("TV'de CouchSubs'ın kaydı kalmış ama uygulama kurulu değil; yeniden kuruluyor.")
-            log.write("TV'deki CouchSubs: ${installed ?: "yok"}${if (fromPlay) " (Google Play'den)" else ""}")
+            log.write("TV'deki CouchSubs: ${installed ?: "yok"}${if (fromPlay) " (Google Play'den)" else ""}${if (playCopy) " (Play imzası)" else ""}")
             // Unknown signatures must not make another app with this package name appear up to date.
-            if (installed != null && ours && version != null && !SamsungDiagnostics.isNewer(version, installed)) {
+            if (installed != null && (ours || playCopy) && version != null && !SamsungDiagnostics.isNewer(version, installed)) {
                 grantOverlay(adb, log)
                 launch(adb)
                 return Result(installed, false)
             }
 
-            // CouchSubs TV Play'de ve TV'de Play Store varsa uygulama Play'den kurulur/güncellenir (Play kopyası
-            // kendiliğinden güncel kalır). Kullanıcı Play sayfasında Yükle'ye basmazsa APK ile kurulur.
+            // Play sayfasına yönlendirme kapalı ([playListed] varsayılanı false): Play'deki sürüm hep geride kalıyor ve Play
+            // kopyası başka anahtarla imzalı; Play'den kurulunca TV eski sürümde kalıp her açılışta "güncelle" deniyordu.
             installFromPlay(adb, installed, fromPlay)?.let { return it }
 
             // Güncellemede TV'de çalışan eski uygulama önce kapatılır; kurulumdan sonra temiz açılır.
@@ -441,19 +457,27 @@ class AndroidTvInstaller(
                 stall?.enter("closing")
                 log.write("Güncellemeden önce eski uygulama kapatılıyor: ${stopApp(adb)}")
             }
+            // Play'den kurulmuş (Play imzalı) eski kopya: bizim APK'mız onun üstüne kurulamaz. Kendi uygulamamız olduğu için
+            // sorulmadan kaldırılıp bu sürüm kurulur; TV uygulamasının ayarları (giriş, görüntü modu) sıfırlanır.
+            if (playCopy) {
+                step(InstallStep.UNINSTALLING)
+                log.write("TV'deki CouchSubs TV $installed Google Play'den (Play imzası $PLAY_SIGNATURE_HASH); bu sürüm onun üstüne " +
+                    "kurulamaz, Play kopyası kaldırılıp $version kuruluyor: ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
+            }
             step(InstallStep.INSTALLING)
             val bytes = apk()
             var output = install(adb, bytes)
             if (needsReplace(output)) {
                 // İmza tutmuyor (ya da imzası doğrulanamayan kopya daha yeni): başka bir uygulama olabilir, aynı onay sorulur.
                 // Yalnız imzası bizim olduğu bilinen kopyanın sürüm düşürmesinde eski "kopyayı kaldırıp kur" önerisi kalır.
-                if (!allowReplace) {
+                // Play kopyası kaldırılamadıysa bir kez daha denenir; olmazsa "TV'de kendin kaldır" (INSTALL_FAILED).
+                if (!allowReplace && !playCopy) {
                     val error = if (ours && !output.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) AndroidInstallError.REPLACE_NEEDED
                     else AndroidInstallError.FOREIGN_APP
                     throw AndroidInstallException(error, output.trim(), fromPlay)
                 }
                 step(InstallStep.UNINSTALLING)
-                log.write("Eski kopya kaldırılıyor (kullanıcı onayladı): ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
+                log.write("Eski kopya kaldırılıyor (${if (allowReplace) "kullanıcı onayladı" else "Play kopyası"}): ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
                 step(InstallStep.INSTALLING)
                 output = install(adb, bytes)
             }

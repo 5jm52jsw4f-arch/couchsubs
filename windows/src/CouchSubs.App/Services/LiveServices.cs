@@ -449,8 +449,8 @@ public sealed class LiveServices : IAppServices
             OnApprovalNeeded = Approve,
             LaunchParams = launchParams,
             ReplaceForeign = replaceForeign,
-            // CouchSubs TV Play'de ve TV'de Play Store varsa TV'de Play sayfası açılır (PlayStoreRedirect.cs).
-            PlayListed = AndroidTvInstaller.IsListedOnPlayAsync,
+            // TV'de Play sayfası açılmaz (PlayListed verilmez): Play'deki sürüm geride, Play kopyası başka anahtarla
+            // imzalı; Play'den kurulunca TV eski sürümde kalıp hep "güncelle" deniyordu (16 Ara). APK ile kurulur.
             OnPlayOpened = () => onEvent(new TvInstallEvent(TvInstallEventKind.Progress, Step: "play")),
         };
         try

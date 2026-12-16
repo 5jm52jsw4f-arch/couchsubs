@@ -71,8 +71,8 @@ try
             {
                 Pairing = pairing,
                 OnApprovalNeeded = Approve,
-                // CouchSubs TV Play'de ve TV'de Play Store varsa TV'de Play sayfası açılır.
-                PlayListed = AndroidTvInstaller.IsListedOnPlayAsync,
+                // TV'de Play sayfası açılmaz (PlayListed verilmez): Play'deki sürüm geride, Play kopyası başka anahtarla
+                // imzalı; Play'den kurulunca TV eski sürümde kalıp hep "güncelle" deniyordu (16 Ara). APK ile kurulur.
                 OnPlayOpened = () => Emit("progress", ("step", "play")),
                 // --replace-foreign: kullanıcı "Kaldırıp Kur" dedi; yoksa başka imzalı uygulamada ForeignApp hatası döner.
                 ReplaceForeign = args.Contains("--replace-foreign"),

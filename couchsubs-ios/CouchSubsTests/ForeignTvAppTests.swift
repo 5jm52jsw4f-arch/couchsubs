@@ -31,6 +31,17 @@ final class ForeignTvAppTests: XCTestCase {
         XCTAssertFalse(AndroidTvInstaller.signatureIsOurs(dumpsys("PackageSignatures{41ab21 [deadbeef]}")))
     }
 
+    /// Play'den kurulan kopya Google'ın uygulama imza anahtarını taşır (Play App Signing): bizimdir, başka uygulama değildir;
+    /// eskiyse sorulmadan kaldırılıp APK kurulur (16 Ara Play yorumları: "0.9.140'ta kalıyor").
+    func testPlaySignedCopyIsOursNotForeign() {
+        let play = dumpsys("PackageSignatures{a1b2c3 version:2, signatures:[186474d9], past signatures:[]}")
+        XCTAssertFalse(AndroidTvInstaller.isForeign(play))
+        XCTAssertFalse(AndroidTvInstaller.signatureIsOurs(play))
+        XCTAssertTrue(AndroidTvInstaller.isPlaySigned(play))
+        XCTAssertFalse(AndroidTvInstaller.isPlaySigned(dumpsys("PackageSignatures{41ab21 [32d37cf9]}")))
+        XCTAssertFalse(AndroidTvInstaller.isPlaySigned(dumpsys(nil)))
+    }
+
     func testUnknownSignatureOrMissingAppIsNotForeign() {
         XCTAssertFalse(AndroidTvInstaller.isForeign(dumpsys(nil)))
         XCTAssertFalse(AndroidTvInstaller.isForeign(dumpsys("PackageSignatures{a1b2c3 version:0, signatures:[], past signatures:[]}")))

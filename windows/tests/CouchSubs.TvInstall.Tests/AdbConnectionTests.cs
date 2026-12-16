@@ -425,6 +425,54 @@ public class AdbConnectionTests
         Assert.False(installed);
     }
 
+    private const string PlayDumpsys =
+        "  versionName=0.9.140\n  installerPackageName=com.android.vending\n  signatures=PackageSignatures{a1b2c3 version:2, signatures:[186474d9], past signatures:[]}\n";
+
+    [Fact]
+    public async Task OutdatedPlayCopyIsReplacedWithoutAsking()
+    {
+        // Play'den kurulmuş 0.9.140 (Play imzalı): APK'mız onun üstüne kurulamıyordu, TV hep "güncelle" diyordu (16 Ara).
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var apk = Path.Combine(dir, "couchsubs.apk");
+        await File.WriteAllBytesAsync(apk, RandomNumberGenerator.GetBytes(3000));
+        using var key = AndroidTvInstaller.LoadOrCreateKey(dir);
+        var removed = false;
+        await using var tv = new FakeAdbd
+        {
+            TrustedKey = key,
+            ReplyFor = service =>
+            {
+                if (service == "shell:pm uninstall com.couchsubs.tv") { removed = true; return "Success\n"; }
+                if (service.StartsWith("shell:dumpsys", StringComparison.Ordinal)) return removed ? "Unable to find package\n" : PlayDumpsys;
+                return null;
+            },
+        };
+        tv.Serve();
+        var lines = new List<string>();
+        var installer = new AndroidTvInstaller("127.0.0.1", dir, tv.Port) { Log = lines.Add };
+        var (version, installed) = await installer.EnsureInstalledAsync(apk, "0.9.144");
+        Assert.True(installed);
+        Assert.Equal("0.9.144", version);
+        var uninstall = tv.OpenedServices.IndexOf("shell:pm uninstall com.couchsubs.tv");
+        var install = tv.OpenedServices.FindIndex(s => s.StartsWith("exec:cmd package install"));
+        Assert.True(uninstall >= 0 && install > uninstall, string.Join(" | ", tv.OpenedServices));
+        Assert.DoesNotContain(tv.OpenedServices, s => s.Contains("market://"));
+        Assert.Contains(lines, l => l.Contains("Google Play'den") && l.Contains("186474d9"));
+    }
+
+    [Fact]
+    public async Task CurrentPlayCopyIsLeftAlone()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        using var key = AndroidTvInstaller.LoadOrCreateKey(dir);
+        await using var tv = new FakeAdbd { TrustedKey = key, Reply = PlayDumpsys.Replace("0.9.140", "0.9.150") };
+        tv.Serve();
+        var (version, installed) = await new AndroidTvInstaller("127.0.0.1", dir, tv.Port).EnsureInstalledAsync("yok.apk", "0.9.144");
+        Assert.Equal("0.9.150", version);
+        Assert.False(installed);
+        Assert.DoesNotContain(tv.OpenedServices, s => s.Contains("uninstall"));
+    }
+
     [Fact]
     public async Task IncompatibleSignatureAsksInsteadOfRemoving()
     {
@@ -452,6 +500,8 @@ public class AdbConnectionTests
     [Theory]
     [InlineData("versionName=1.0\nsignatures=PackageSignatures{x version:3, signatures:[deadbeef], past signatures:[]}", true)]
     [InlineData("versionName=1.0\nsignatures=PackageSignatures{x version:3, signatures:[32d37cf9], past signatures:[]}", false)]
+    // Play'in uygulama imza anahtarı (Play'den kurulan kopya): bizimdir, yabancı değil.
+    [InlineData("versionName=1.0\nsignatures=PackageSignatures{x version:3, signatures:[186474d9], past signatures:[]}", false)]
     // İmza okunamıyor ya da uygulama yok: yabancı sayılmaz.
     [InlineData("versionName=1.0", false)]
     [InlineData("signatures=PackageSignatures{x [deadbeef]}", false)]

@@ -162,20 +162,31 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
             installed = null;
             dumpsys = "";
         }
+        var playCopy = IsPlaySigned(dumpsys);
         // Unknown signature must not make another app with this package name appear up to date.
-        if (installed is not null && IsOurs(dumpsys) && !Versions.IsNewer(version, installed))
+        if (installed is not null && (IsOurs(dumpsys) || playCopy) && !Versions.IsNewer(version, installed))
         {
             // Bu izni vermeyen eski bir CouchSubs'ın kurduğu güncel uygulama da izni alsın.
             await GrantOverlayAsync(adb, cancellationToken);
             return (installed, false);
         }
-        // Play'de ve TV'de Play Store varsa Play'den (PlayStoreRedirect.cs); olmazsa APK ile.
+        // Play sayfasına yönlendirme kapalı (PlayListed verilmiyor): Play'deki sürüm hep geride kalıyor ve Play kopyası başka
+        // anahtarla imzalı; Play'den kurulunca TV eski sürümde kalıp her açılışta "güncelle" deniyordu (16 Ara).
         if (await InstallFromPlayAsync(adb, installed, InstalledFromPlay(dumpsys), cancellationToken) is { } fromPlay)
             return (fromPlay, true);
         // Güncellemede TV'de çalışan eski uygulama önce kapatılır (am force-stop); kurulumdan sonra temiz açılır.
         if (installed is not null) await ForceStopAsync(adb, Stall, cancellationToken);
+        // Play'den kurulmuş (Play imzalı) eski kopya: APK'mız onun üstüne kurulamaz. Kendi uygulamamız olduğu için sorulmadan
+        // kaldırılıp bu sürüm kurulur; TV uygulamasının ayarları (giriş, görüntü modu) sıfırlanır.
+        if (playCopy)
+        {
+            Stall?.Enter("uninstalling");
+            var removed = await adb.RunAsync($"shell:pm uninstall {PackageName}", cancellationToken: cancellationToken);
+            Log?.Invoke($"Android TV: CouchSubs TV {installed} Google Play'den (Play imzası {PlaySignature}); bu sürüm onun üstüne " +
+                $"kurulamaz, Play kopyası kaldırılıp {version} kuruluyor: {removed.Trim()}");
+        }
         Stall?.Enter("installing");
-        await InstallAsync(adb, apkPath, ReplaceForeign || IsOurs(dumpsys), cancellationToken);
+        await InstallAsync(adb, apkPath, ReplaceForeign || IsOurs(dumpsys) || playCopy, cancellationToken);
         Installed = true;
         Stall?.Enter("launching");
         await GrantOverlayAsync(adb, cancellationToken);
@@ -185,6 +196,9 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
 
     /// <summary>Kurulumun bekçisi (AndroidTvApp verir); adımların süresini ölçer, takılınca bağlantıyı kapatır.</summary>
     internal TvStall? Stall { get; set; }
+
+    /// <summary>Kurulum günlüğü (AndroidTvApp verir); Play kopyasının kaldırılması buraya yazılır.</summary>
+    internal Action<string>? Log { get; set; }
 
     /// <summary>Bu kurucu APK ile kurdu (ikinci deneme güncel bulsa da "kuruldu" sayılır).</summary>
     internal bool Installed { get; set; }
@@ -229,9 +243,20 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
     /// <summary>
     /// CouchSubs TV'nin imza sertifikasının (TV_KEYSTORE, CN=CouchSubs TV, O=Enmera; SHA-256 5FFE122E…D0D5FB) Android'deki
     /// özeti: <c>Signature.hashCode()</c> (sertifikanın DER baytlarında <c>Arrays.hashCode</c>), dumpsys'in yazdığı biçimde.
-    /// Play'in uygulama imza anahtarı da budur; Play'den ve ADB ile kurulan kopyanın ikisi de bunu taşır.
+    /// ADB ile kurulan APK bununla imzalıdır.
     /// </summary>
     public const string OurSignature = "32d37cf9";
+
+    /// <summary>
+    /// Google Play'in com.couchsubs.tv için uygulama imza anahtarı (Play App Signing; SHA-256 2D6248B4…904AD0FC): Play'den
+    /// kurulan kopya bununla imzalıdır, bizimkiyle değil. Bizim uygulamamızdır (başka uygulama değil) ama APK'mız onun
+    /// üstüne kurulamaz; Play'deki sürüm geride kalınca TV hep "güncelle" diyordu (Play yorumları, 16 Ara). Telefonlarla aynı.
+    /// </summary>
+    public const string PlaySignature = "186474d9";
+
+    /// <summary>TV'deki kopya Google Play'in imzasını taşıyor (Play'den kurulmuş CouchSubs TV).</summary>
+    internal static bool IsPlaySigned(string dumpsys) =>
+        VersionFromDumpsys(dumpsys) is not null && SignaturesFromDumpsys(dumpsys).Contains(PlaySignature);
 
     /// <summary>
     /// dumpsys'teki imza özetleri: <c>signatures=PackageSignatures{… version:2, signatures:[32d37cf9], past signatures:[]}</c>
@@ -256,7 +281,8 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
     /// (bilinmiyor) yabancı sayılmaz; o zaman da imza farkı kurulumda INSTALL_FAILED_UPDATE_INCOMPATIBLE ile yakalanır.
     /// </summary>
     internal static bool IsForeign(string dumpsys) =>
-        VersionFromDumpsys(dumpsys) is not null && SignaturesFromDumpsys(dumpsys) is { Count: > 0 } signatures && !signatures.Contains(OurSignature);
+        VersionFromDumpsys(dumpsys) is not null && SignaturesFromDumpsys(dumpsys) is { Count: > 0 } signatures
+        && !signatures.Contains(OurSignature) && !signatures.Contains(PlaySignature);
 
     private static string ForeignDetail(string dumpsys, string? version) =>
         $"TV'de {PackageName} {version ?? "?"} başka bir imzayla kurulu ({string.Join(", ", SignaturesFromDumpsys(dumpsys))}; CouchSubs {OurSignature})";

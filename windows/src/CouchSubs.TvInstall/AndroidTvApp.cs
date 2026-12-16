@@ -75,6 +75,7 @@ public static partial class AndroidTvApp
             + (installer.Pairing is { } pairing ? $", eşleme portu {pairing.Port}" : ""), log, async () =>
         {
             installer.Installed = false;
+            installer.Log = log;
             if (installer.Pairing is { } code)
             {
                 // Kablosuz hata ayıklama: önce eşleme kodu ile eşlenir (kod tek kullanımlık, yeniden denemede tekrarlanmaz).

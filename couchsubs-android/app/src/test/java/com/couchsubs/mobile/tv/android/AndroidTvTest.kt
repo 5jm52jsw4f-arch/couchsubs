@@ -438,6 +438,59 @@ class AndroidTvTest {
     }
 
     @Test
+    fun playSignedCopyIsOursNotForeign() {
+        val play = dumpsys("0.9.140", "com.android.vending", AndroidTvInstaller.PLAY_SIGNATURE_HASH)
+        assertFalse(AndroidTvInstaller.isForeign(play))
+        assertFalse(AndroidTvInstaller.isOurs(play))
+        assertTrue(AndroidTvInstaller.isPlaySigned(play))
+        assertFalse(AndroidTvInstaller.isPlaySigned(dumpsys("0.9.140")))
+        assertFalse(AndroidTvInstaller.isPlaySigned(dumpsys(null)))
+    }
+
+    @Test
+    fun outdatedPlayCopyIsReplacedWithoutAsking() {
+        // Play'den kurulmuş 0.9.140 (Play imzalı): bizim APK'mız onun üstüne kurulamıyordu, TV hep "güncelle" diyordu.
+        val key = tempKey()
+        var removed = false
+        val adbd = FakeAdbd(services = { service, _ ->
+            when {
+                service.startsWith("shell:dumpsys") ->
+                    if (removed) dumpsys("0.9.144") else dumpsys("0.9.140", "com.android.vending", AndroidTvInstaller.PLAY_SIGNATURE_HASH)
+                service.startsWith("exec:cmd package install") ->
+                    if (removed) "Success\n" else "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]\n"
+                service == "shell:pm uninstall com.couchsubs.tv" -> { removed = true; "Success\n" }
+                else -> ""
+            }
+        }).start()
+        val steps = mutableListOf<InstallStep>()
+        val result = installer(adbd, key, steps).ensureInstalled({ apk }, "0.9.144")
+        assertTrue(result.installed)
+        assertEquals("0.9.144", result.version)
+        assertTrue(removed)
+        assertTrue(InstallStep.UNINSTALLING in steps)
+        // Kaldırma kurulumdan önce: boşuna bir APK gönderimi ve imza hatası yok.
+        val opened = adbd.opened
+        assertTrue(opened.indexOfFirst { it.contains("uninstall") } < opened.indexOfFirst { it.startsWith("exec:cmd package install") })
+        adbd.join()
+    }
+
+    @Test
+    fun currentPlayCopyIsLeftAlone() {
+        val key = tempKey()
+        val adbd = FakeAdbd(services = { service, _ ->
+            when {
+                service.startsWith("shell:dumpsys") -> dumpsys("0.9.150", "com.android.vending", AndroidTvInstaller.PLAY_SIGNATURE_HASH)
+                else -> ""
+            }
+        }).start()
+        val result = installer(adbd, key).ensureInstalled({ apk }, "0.9.144")
+        assertFalse(result.installed)
+        assertEquals("0.9.150", result.version)
+        assertFalse(adbd.opened.any { it.contains("uninstall") || it.startsWith("exec:") })
+        adbd.join()
+    }
+
+    @Test
     fun otherAppWithOurIdIsRemovedOnlyWithConsent() {
         val key = tempKey()
         var removed = false
