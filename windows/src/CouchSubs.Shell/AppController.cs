@@ -479,11 +479,39 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         host = host.Trim();
         var now = Clock();
         var saved = tv;
-        var precheck = SamsungTvFollow.Precheck(saved, host, samsungTvFollow.Note(host, now));
+        var others = samsungTvFollow.Note(host, now);
+        var precheck = SamsungTvFollow.Precheck(saved, host, others);
         if (precheck.Kind == SamsungTvPrecheckKind.Skip || saved is null) return;
         try
         {
-            if (precheck.Refusal is { } early)
+            // Kayıt Android TV, TV ise Samsung olabilir (#1862, CS-3C4DQ9: #1868'den önceki Android ağ araması Samsung'u Android TV
+            // sayıyordu): koşullar tutarsa kayıt Samsung'a çevrilir, ardından Samsung kuralı işler.
+            if (precheck.Refusal is { Kind: SamsungTvRefusalKind.SavedNotSamsung, Brand: TvBrand.AndroidTv } && TvBrandRepair.WorthChecking(saved, host))
+            {
+                if (!samsungTvFollow.Due(host, now)) return;
+                var repair = await services.RepairTvBrandAsync(saved, host, others);
+                if (repair.Repaired is not { } repaired)
+                {
+                    // Bağlanan Samsung değilse (Android TV'nin kendi uygulaması olabilir) satır yazılmaz.
+                    if (repair.Refusal is not { } why || why.Kind == TvBrandRepairRefusalKind.ReporterNotSamsung) return;
+                    SamsungTvRefused(precheck.Refusal, saved.Host, host);
+                    TvBrandRepairRefused(why, saved.Host, host);
+                    return;
+                }
+                // Arada kayıt değiştiyse (eşleşme kaldırıldı, başka TV seçildi) eski kayıt onarılmaz.
+                if (tv != saved)
+                {
+                    TvBrandRepairRefused(TvBrandRepairRefusal.RecordChanged, saved.Host, host);
+                    return;
+                }
+                var repairedLine = TvBrandRepair.RepairedLine(saved.Host);
+                services.WriteTvInstallLog(repairedLine);
+                SubtitleLog.Write(repairedLine);
+                TvMoved(repaired);
+                RestartKeeperForMovedTv();
+                saved = repaired;
+            }
+            else if (precheck.Refusal is { } early)
             {
                 // Kayıtlı TV Samsung değil: yalnız bağlanan adres Samsung ise yazılır (CS-WPZ6CY'de kayıt Android TV görünüyordu).
                 if (early.Kind == SamsungTvRefusalKind.SavedNotSamsung
@@ -491,7 +519,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 SamsungTvRefused(early, saved.Host, host);
                 return;
             }
-            if (!samsungTvFollow.Due(host, now)) return;
+            else if (!samsungTvFollow.Due(host, now)) return;
             var outcome = await services.ExamineSamsungTvAsync(saved, host);
             if (outcome.Moved is not { } found)
             {
@@ -516,6 +544,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         {
             SubtitleLog.Write($"Samsung TV yeni adres denetimi olmadı: {error.Message}");
         }
+    }
+
+    /// <summary>"TV kaydı düzeltilmedi" satırlarının seyreltilmesi (aynı adres ve neden oturumda bir kez).</summary>
+    private readonly TvBrandRepair.RefusalLog tvBrandRepairRefusals = new();
+
+    /// <summary>Android TV kaydı Samsung'a çevrilmedi: nedeni günlüğe (aynı adres ve neden oturumda bir kez; Mac, iPhone, Android ile aynı).</summary>
+    private void TvBrandRepairRefused(TvBrandRepairRefusal refusal, string savedHost, string reporter)
+    {
+        if (!tvBrandRepairRefusals.ShouldWrite(reporter, refusal)) return;
+        var line = TvBrandRepair.RefusedLine(refusal, savedHost, reporter);
+        services.WriteTvInstallLog(line);
+        SubtitleLog.Write(line);
     }
 
     /// <summary>"Samsung TV yeni adreste değil" satırlarının seyreltilmesi (aynı adres ve neden oturumda bir kez).</summary>

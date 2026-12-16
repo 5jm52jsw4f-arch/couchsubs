@@ -235,6 +235,8 @@ public sealed class LiveServices : IAppServices
     public Task<(LgTv Tv, TvMatch How)?> FindMovedSamsungTvAsync(LgTv saved, string reporter) => SamsungTvFollow.FindAsync(saved, reporter);
     public Task<SamsungTvOutcome> ExamineSamsungTvAsync(LgTv saved, string reporter) => SamsungTvFollow.ExamineAsync(saved, reporter);
     public Task<bool> ReporterIsSamsungTvAsync(string reporter) => SamsungTvFollow.ReporterIsSamsungAsync(reporter);
+    public Task<TvBrandRepairOutcome> RepairTvBrandAsync(LgTv saved, string reporter, IReadOnlySet<string> recentOthers) =>
+        TvBrandRepair.ExamineAsync(saved, reporter, recentOthers);
 
     // LG kurulumunun adımları da tvinstall.log'a telefonlardaki satırlarla yazılır (LgInstallLog); önceden yalnız Samsung
     // ve Android TV kurulumu günlük tutuyordu.

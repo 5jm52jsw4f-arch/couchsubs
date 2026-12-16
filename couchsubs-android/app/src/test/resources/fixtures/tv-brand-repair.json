@@ -1,0 +1,154 @@
+{
+  "about": "Android TV olarak kaydedilmiş Samsung TV'nin kaydını onarma (#1862, CS-3C4DQ9). Mac/iPhone TVBrandRepairTests, Windows TvBrandRepairTests, Android TvBrandRepairTest bu dosyayı okur (Android'de fixtures/ kopyası). platforms: User-Agent başlığından TV sistemi (null: tanınmaz). cases: saved: kayıtlı Android TV kaydı; reporter: TV uygulamasının bağlandığı adres; platform: bağlanan uygulamanın bildirdiği sistem; others: son dakikalarda kayıtsız adreslerden bağlananlar; adbOpen: 5555'i açık adresler; identify: adreslerin tanınması (yoksa yanıt yok); network: ağ araması (null: aranmamalı); expect: Samsung'a çevrilen kayıt (kayıtlı adreste, kimliksiz; null: çevrilmez); reason: çevrilmezse nedenin kodu. lines: günlük satırları.",
+  "platforms": [
+    {"ua": "Mozilla/5.0 (SMART-TV; LINUX; Tizen 4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/4.0 TV Safari/538.1", "platform": "tizen"},
+    {"ua": "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.3) AppleWebkit/538.1 (KHTML, like Gecko) SamsungBrowser/1.0 TV Safari/538.1", "platform": "tizen"},
+    {"ua": "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/38.0.2125.122 Safari/537.36 WebAppManager", "platform": "webos"},
+    {"ua": "Mozilla/5.0 (Linux; Android 11; BRAVIA 4K VH2 Build/RTT2.220222.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36", "platform": "android"},
+    {"ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", "platform": null},
+    {"ua": "", "platform": null}
+  ],
+  "cases": [
+    {
+      "name": "CS-3C4DQ9: kayıt Android TV (.172), Samsung TV'deki uygulama .103'ten Tizen olarak bağlandı",
+      "saved": {"name": "[TV] Samsung 7 Series (55)", "host": "192.168.1.172", "uuid": "uuid:0ee6b280-00fa-1000-ab3f-5c497dc0f9e7"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": ["192.168.1.103"],
+      "adbOpen": [],
+      "identify": {"192.168.1.103": {"name": "Samsung 7 Series (55)", "brand": "samsung"}},
+      "network": [{"name": "Samsung 7 Series (55)", "host": "192.168.1.103", "brand": "samsung"}],
+      "expect": {"name": "[TV] Samsung 7 Series (55)", "host": "192.168.1.172"}
+    },
+    {
+      "name": "kayıttaki ad varsayılan 'Android TV': Samsung'un adı alınır",
+      "saved": {"name": "Android TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": [],
+      "adbOpen": [],
+      "identify": {"192.168.1.103": {"name": "Samsung 7 Series (55)", "brand": "samsung"}},
+      "network": [],
+      "expect": {"name": "Samsung 7 Series (55)", "host": "192.168.1.172"}
+    },
+    {
+      "name": "ağdaki Chromecast (ADB kapalı) engel değil",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": [],
+      "adbOpen": [],
+      "identify": {"192.168.1.103": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": [
+        {"name": "Samsung TV", "host": "192.168.1.103", "brand": "samsung"},
+        {"name": "Mutfak Chromecast", "host": "192.168.1.120", "brand": "androidTV"}
+      ],
+      "expect": {"name": "Salon TV", "host": "192.168.1.172"}
+    },
+    {
+      "name": "bağlanan uygulama webOS: çevrilmez, ağa çıkılmaz",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "webos",
+      "others": [],
+      "adbOpen": [],
+      "identify": {"192.168.1.103": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": null,
+      "expect": null,
+      "reason": "notTizen"
+    },
+    {
+      "name": "bağlanan uygulama sistemini bildirmedi",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": null,
+      "others": [],
+      "adbOpen": [],
+      "identify": {"192.168.1.103": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": null,
+      "expect": null,
+      "reason": "notTizen"
+    },
+    {
+      "name": "bağlanan adres 8001'de Samsung değil (Android TV'nin kendi uygulaması)",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "android",
+      "others": [],
+      "adbOpen": ["192.168.1.103"],
+      "identify": {"192.168.1.103": {"name": "Android TV", "brand": "androidTV"}},
+      "network": null,
+      "expect": null,
+      "reason": "reporterNotSamsung"
+    },
+    {
+      "name": "kayıtlı adreste ADB açık",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": [],
+      "adbOpen": ["192.168.1.172"],
+      "identify": {"192.168.1.103": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": null,
+      "expect": null,
+      "reason": "androidTVAtSaved"
+    },
+    {
+      "name": "kayıtlı adres Android TV olarak tanınıyor (ADB kapalı)",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": [],
+      "adbOpen": [],
+      "identify": {
+        "192.168.1.103": {"name": "Samsung TV", "brand": "samsung"},
+        "192.168.1.172": {"name": "BRAVIA", "brand": "androidTV"}
+      },
+      "network": null,
+      "expect": null,
+      "reason": "androidTVAtSaved"
+    },
+    {
+      "name": "son dakikalarda başka kayıtsız adresten de TV uygulaması bağlandı",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": ["192.168.1.103", "192.168.1.150"],
+      "adbOpen": [],
+      "identify": {"192.168.1.103": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": null,
+      "expect": null,
+      "reason": "otherAddresses"
+    },
+    {
+      "name": "ağda ADB'si açık Android TV var (kayıtlı Android TV yeni adreste olabilir)",
+      "saved": {"name": "Salon TV", "host": "192.168.1.172"},
+      "reporter": "192.168.1.103",
+      "platform": "tizen",
+      "others": [],
+      "adbOpen": ["192.168.1.140"],
+      "identify": {"192.168.1.103": {"name": "Samsung TV", "brand": "samsung"}},
+      "network": [
+        {"name": "Samsung TV", "host": "192.168.1.103", "brand": "samsung"},
+        {"name": "BRAVIA", "host": "192.168.1.140", "brand": "androidTV"}
+      ],
+      "expect": null,
+      "reason": "androidTVOnNetwork"
+    }
+  ],
+  "repaired": {"host": "192.168.1.172", "line": "TV kaydı düzeltildi: Android TV → Samsung (adres 192.168.1.172)"},
+  "lines": [
+    {"reason": "notTizen", "platform": "webos", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "TV kaydı düzeltilmedi: bağlanan TV uygulaması kendini Samsung/Tizen olarak bildirmedi (LG/webOS) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "notTizen", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "TV kaydı düzeltilmedi: bağlanan TV uygulaması kendini Samsung/Tizen olarak bildirmedi (bilinmiyor) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "otherAddresses", "others": ["192.168.1.150", "192.168.1.160"], "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "TV kaydı düzeltilmedi: son dakikalarda başka kayıtsız adresten de TV uygulaması bağlandı (192.168.1.150, 192.168.1.160) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "androidTVAtSaved", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "TV kaydı düzeltilmedi: kayıtlı adreste Android TV yanıt veriyor (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "androidTVOnNetwork", "other": "192.168.1.140", "saved": "192.168.1.172", "reporter": "192.168.1.103",
+     "line": "TV kaydı düzeltilmedi: ağda Android TV var (192.168.1.140) (kayıt 192.168.1.172, bağlanan 192.168.1.103)"},
+    {"reason": "recordChanged", "saved": "", "reporter": "192.168.1.103",
+     "line": "TV kaydı düzeltilmedi: denetim sürerken kayıtlı TV değişti (kayıt -, bağlanan 192.168.1.103)"}
+  ]
+}

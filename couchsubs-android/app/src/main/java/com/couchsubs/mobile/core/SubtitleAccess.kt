@@ -39,7 +39,8 @@ object SubtitleAccess {
     private fun localIPv4(b: List<Int>): Boolean = b[0] == 127 || b[0] == 10 || b[0] == 172 && b[1] in 16..31 ||
         b[0] == 192 && b[1] == 168 || b[0] == 169 && b[1] == 254 || b[0] == 100 && b[1] in 64..127
 
-    data class Request(val method: String, val target: String, val origin: String?, val host: String) {
+    /** [userAgent]: isteği gönderenin `User-Agent` başlığı (TV uygulamasının sistemi bundan okunur, [TvAppPlatform]). */
+    data class Request(val method: String, val target: String, val origin: String?, val host: String, val userAgent: String? = null) {
         val path get() = target.substringBefore('?')
         fun parameter(name: String): String? {
             if (!target.contains('?')) return null
@@ -60,6 +61,7 @@ object SubtitleAccess {
         if (first.size != 3 || !first[1].startsWith('/')) return null
         var origin: String? = null
         var host: String? = null
+        var userAgent: String? = null
         for (line in lines.drop(1)) {
             if (line.isEmpty()) break
             val colon = line.indexOf(':')
@@ -69,8 +71,9 @@ object SubtitleAccess {
             if (value.any { it.code !in 32..126 }) return null
             if (name.equals("Origin", ignoreCase = true)) { if (origin != null) return null; origin = value }
             if (name.equals("Host", ignoreCase = true)) { if (host != null) return null; host = value }
+            if (name.equals("User-Agent", ignoreCase = true)) userAgent = value
         }
-        return Request(first[0], first[1], origin, host ?: "")
+        return Request(first[0], first[1], origin, host ?: "", userAgent)
     }
     private fun uri(value: String): URI? = try { URI(value) } catch (_: Exception) { null }
     private fun packagedOrigin(origin: String): Boolean {

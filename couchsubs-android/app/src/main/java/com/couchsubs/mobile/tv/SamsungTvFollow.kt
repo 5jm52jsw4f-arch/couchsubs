@@ -166,6 +166,17 @@ object SamsungTvFollow {
                     refused(context, refusal, saved?.host.orEmpty(), reporter)
                     return
                 }
+                // Kayıt Android TV, TV ise Samsung olabilir (#1862, CS-3C4DQ9: #1868'den önceki ağ araması Samsung'u Android TV
+                // sayıyordu): koşullar tutarsa kayıt Samsung'a çevrilir, ardından Samsung kuralı işler.
+                if (refusal.brand == TvBrand.ANDROID_TV && TvBrandRepair.worthChecking(saved, reporter)) {
+                    if (!tracker.due(reporter, now)) return
+                    Thread({
+                        runCatching {
+                            if (repair(context, saved!!, reporter, others) && follow(context, reporter)) TvAppUpdate.reported(context, version, host)
+                        }.onFailure { error -> runCatching { TvRelocation.log(context).write("TV kaydı onarımı olmadı: ${error.message}") } }
+                    }, "CouchSubsTvBrandRepair").apply { isDaemon = true }.start()
+                    return
+                }
                 // Kayıtlı TV Samsung değil: yalnız bağlanan adres 8001'de Samsung ise yazılır (CS-WPZ6CY'de kayıt Android TV
                 // görünüyordu, Samsung TV'nin yeni adresi hiç denenmedi ve günlükte iz kalmadı).
                 if (!tracker.due(reporter, now)) return
@@ -183,6 +194,45 @@ object SamsungTvFollow {
                 if (follow(context, reporter)) TvAppUpdate.reported(context, version, host)
             }.onFailure { error -> runCatching { TvRelocation.log(context).write("Samsung TV yeni adres denetimi olmadı: ${error.message}") } }
         }, "CouchSubsSamsungTvFollow").apply { isDaemon = true }.start()
+    }
+
+    /** "TV kaydı düzeltilmedi" satırlarının seyreltilmesi. */
+    private val repairRefusals = TvBrandRepair.RefusalLog()
+
+    /**
+     * Bloklar. Android TV olarak kaydedilmiş Samsung TV (#1862, CS-3C4DQ9): koşullar tutarsa kayıt Samsung'a çevrilir ("TV kaydı
+     * düzeltildi: Android TV → Samsung"), true döner; ardından [follow] kaydı bağlanan adrese taşır. Mac, iPhone ve Windows ile
+     * aynı kural ([TvBrandRepair]).
+     */
+    internal fun repair(context: Context, saved: FoundTv, reporter: String, recentOthers: Set<String>): Boolean {
+        val outcome = TvBrandRepair.examine(saved, reporter, recentOthers)
+        val repaired = outcome.repaired ?: run {
+            val why = outcome.refusal
+            // Bağlanan Samsung değilse (Android TV'nin kendi uygulaması olabilir) satır yazılmaz.
+            if (why != null && why != TvBrandRepair.Refusal.ReporterNotSamsung) {
+                refused(context, Refusal.SavedNotSamsung(TvBrand.ANDROID_TV), saved.host, reporter)
+                repairRefused(context, why, saved.host, reporter)
+            }
+            return false
+        }
+        val settings = Services.settings
+        val current = settings.installedTv
+        // Arada kayıt değiştiyse (eşleşme kaldırıldı, başka TV seçildi) eski kayıt onarılmaz.
+        if (current == null || current.brand != TvBrand.ANDROID_TV || current.host != saved.host) {
+            repairRefused(context, TvBrandRepair.Refusal.RecordChanged, saved.host, reporter)
+            return false
+        }
+        TvRelocation.log(context).write(TvBrandRepair.repairedLine(saved.host))
+        // Android TV'ye özgü ADB kapısı ve eski kimlik (DIAL UDN ya da Cast) bırakılır; Samsung kimliği 8001'den öğrenilir.
+        settings.installedTv = current.copy(brand = TvBrand.SAMSUNG, port = 0, uuid = null, mac = null)
+        if (settings.tvName == null || settings.tvName == "Android TV") settings.tvName = repaired.name
+        TvAppUpdate.forget()
+        return true
+    }
+
+    private fun repairRefused(context: Context, refusal: TvBrandRepair.Refusal, saved: String, reporter: String) {
+        if (!repairRefusals.shouldWrite(reporter, refusal)) return
+        TvRelocation.log(context).write(TvBrandRepair.refusedLine(refusal, saved, reporter))
     }
 
     /** Taşınmama nedeni günlüğe (aynı adres ve neden oturumda bir kez; Mac, iPhone, Windows ile aynı). */

@@ -35,7 +35,8 @@ public static class SubtitleAccess
         return address.ToString();
     }
 
-    public sealed record Request(string Method, string Target, string? Origin, string Host)
+    /// <param name="UserAgent">İsteği gönderenin <c>User-Agent</c> başlığı (TV uygulamasının sistemi bundan okunur, <c>TvAppPlatforms</c>).</param>
+    public sealed record Request(string Method, string Target, string? Origin, string Host, string? UserAgent = null)
     {
         public string Path => Target.Split('?')[0];
         public string? Parameter(string name)
@@ -61,6 +62,7 @@ public static class SubtitleAccess
         if (first.Length != 3 || !first[1].StartsWith('/')) return null;
         string? origin = null;
         string? host = null;
+        string? userAgent = null;
         foreach (var line in lines.Skip(1).TakeWhile(l => l.Length > 0))
         {
             var colon = line.IndexOf(':');
@@ -78,8 +80,9 @@ public static class SubtitleAccess
                 if (host is not null) return null;
                 host = value;
             }
+            if (name.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)) userAgent = value;
         }
-        return new(first[0], first[1], origin, host ?? "");
+        return new(first[0], first[1], origin, host ?? "", userAgent);
     }
 
     // Paketli TV uygulamaları: webOS/Android TV "null", Samsung Tizen ise (en az 5.0'da, POST isteklerinde) "file://" gönderir.

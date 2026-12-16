@@ -1247,6 +1247,8 @@ public final class SubtitleServer: @unchecked Sendable {
                 unreported = version.isEmpty
                 var peer = ""
                 if case let .hostPort(host, _) = connection.endpoint { peer = SubtitleAccess.tvHost(fromPeer: "\(host)") }
+                // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).
+                TVAppPlatform.Registry.shared.record(host: peer, userAgent: request.userAgent)
                 if let handler = onTVAppVersion { DispatchQueue.main.async { handler(version, peer) } }
             }
             openStream(connection, viewer: obs, legacy: unreported, cors: cors,

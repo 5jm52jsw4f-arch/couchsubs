@@ -1229,7 +1229,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                     var version = ParseTvAppVersion(request.Parameter("v"));
                     lock (gate) tvAppVersion = version;
                     unreported = version.Length == 0;
-                    TvAppVersionReported?.Invoke(version, tcp.Client.RemoteEndPoint is System.Net.IPEndPoint reporter ? SubtitleAccess.TvHost(reporter.Address) : "");
+                    var peer = tcp.Client.RemoteEndPoint is System.Net.IPEndPoint reporter ? SubtitleAccess.TvHost(reporter.Address) : "";
+                    // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).
+                    global::CouchSubs.Core.LgTv.TvAppPlatforms.Record(peer, request.UserAgent);
+                    TvAppVersionReported?.Invoke(version, peer);
                 }
                 await OpenStream(tcp, obs, cors, checkedKey, obs ? null : ParseHdmiPort(request.Parameter("hdmi")), unreported, viewerKind);
             }

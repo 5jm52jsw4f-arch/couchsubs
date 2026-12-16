@@ -1012,6 +1012,14 @@ public interface IAppServices
             : SamsungTvOutcome.Refused(SamsungTvRefusal.ReporterNotSamsung);
     /// <summary>Kayıtlı TV Samsung değilken bağlanan adres 8001'de Samsung mu (yalnız günlük satırı için).</summary>
     Task<bool> ReporterIsSamsungTvAsync(string reporter) => Task.FromResult(false);
+    /// <summary>
+    /// Kayıtlı TV Android TV iken bağlanan TV uygulaması Samsung'daysa kayıt Samsung'a çevrilmeli mi (#1862, CS-3C4DQ9;
+    /// <see cref="TvBrandRepair.ExamineAsync(LgTv, string, IReadOnlySet{string})"/>). Varsayılan onarmaz: bağlanan Samsung ise
+    /// nedeni "Tizen bildirmedi" olur.
+    /// </summary>
+    async Task<TvBrandRepairOutcome> RepairTvBrandAsync(LgTv saved, string reporter, IReadOnlySet<string> recentOthers) =>
+        TvBrandRepairOutcome.Refused(await ReporterIsSamsungTvAsync(reporter)
+            ? TvBrandRepairRefusal.NotTizen(null) : TvBrandRepairRefusal.ReporterNotSamsung);
     Task<string> FetchDevKeyAsync(string host, string passphrase);
     /// <summary>TV'deki sürüm; TV'de CouchSubs'ın kimliğiyle başka bir uygulama varsa DevModeError.ForeignApp fırlatır.</summary>
     Task<string?> InstalledTvAppVersionAsync(string host, string devKey);

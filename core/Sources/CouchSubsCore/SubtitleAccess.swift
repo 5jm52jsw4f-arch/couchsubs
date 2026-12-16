@@ -52,6 +52,8 @@ public enum SubtitleAccess {
         public let target: String
         public let origin: String?
         public let host: String
+        /// İsteği gönderenin `User-Agent` başlığı (TV uygulamasının sistemi bundan okunur, `TVAppPlatform`).
+        public var userAgent: String? = nil
         public var path: String { String(target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0]) }
         public func parameter(_ name: String) -> String? {
             guard let query = target.firstIndex(of: "?") else { return nil }
@@ -72,6 +74,7 @@ public enum SubtitleAccess {
         guard first.count == 3, first[1].hasPrefix("/") else { return nil }
         var origin: String?
         var host: String?
+        var userAgent: String?
         for line in lines.dropFirst() {
             if line.isEmpty { break }
             guard let colon = line.firstIndex(of: ":"), colon != line.startIndex, line.first?.isWhitespace == false else { return nil }
@@ -80,8 +83,9 @@ public enum SubtitleAccess {
             guard value.utf8.allSatisfy({ $0 >= 32 && $0 <= 126 }) else { return nil }
             if name == "origin" { if origin != nil { return nil }; origin = value }
             if name == "host" { if host != nil { return nil }; host = value }
+            if name == "user-agent" { userAgent = value }
         }
-        return Request(method: first[0], target: first[1], origin: origin, host: host ?? "")
+        return Request(method: first[0], target: first[1], origin: origin, host: host ?? "", userAgent: userAgent)
     }
 
     private static func packagedOrigin(_ origin: String) -> Bool {

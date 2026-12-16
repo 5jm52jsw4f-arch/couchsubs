@@ -1096,7 +1096,10 @@ class SubtitleServer(
                         val version = tvAppVersion(request.parameter("v"))
                         tvAppVersion = version
                         unreported = version.isEmpty()
-                        onTvAppVersion?.invoke(version, SubtitleAccess.tvHost(socket.inetAddress))
+                        val peer = SubtitleAccess.tvHost(socket.inetAddress)
+                        // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).
+                        TvAppPlatform.record(peer, request.userAgent)
+                        onTvAppVersion?.invoke(version, peer)
                     }
                     openStream(socket, obs, cors, checkedKey, unreported, ViewerLinkLog.kind(request.parameter("viewer")))
                 }
