@@ -360,9 +360,17 @@ class GamePackLibrary(
         disabled = ids
     }
 
-    fun reload() = synchronized(lock) {
-        loaded = false
-        loadIfNeeded()
+    /**
+     * Paketleri yeniden okur. Dosyalar kilidin dışında okunur, kilit altında yalnız yeni liste takılır: bütün paketleri
+     * çözmek yavaş telefonda saniyeler sürüyor, kilidi o süre tutan yeniden okuma her paket sorgusunu bekletiyordu
+     * (iPhone'da açılışta 0x8BADF00D, CS-E4NP92). Okuma sürerken sorgular eski paketlerle yanıtlanır.
+     */
+    fun reload() {
+        val list = readPacks()
+        synchronized(lock) {
+            loaded = true
+            install(list)
+        }
     }
 
     /** Yüklemeyi şimdi yapar (açılışta arka planda; ilk altyazı beklemesin). */
@@ -551,6 +559,20 @@ class GamePackLibrary(
     private fun loadIfNeeded() {
         if (loaded) return
         loaded = true
+        install(readPacks())
+    }
+
+    /** Kilit altında çağrılır; yalnız takas. */
+    private fun install(list: List<Pair<GamePack, Boolean>>) {
+        packs = list
+        scope = null
+        distinctive = null
+        // Günlük başlığındaki yüklü paket sayısı (PackLogSummary; CS-23K2TN).
+        PackLogSummary.noteInstalled(list.size)
+    }
+
+    /** Paket dosyalarını okur (yükleme sırasıyla); kilit gerektirmez. */
+    private fun readPacks(): List<Pair<GamePack, Boolean>> {
         val list = mutableListOf<Pair<GamePack, Boolean>>()
         fun add(fileName: String, data: ByteArray, builtIn: Boolean) {
             val pack = try {
@@ -580,11 +602,7 @@ class GamePackLibrary(
                 add(file.name, data, false)
             }
         }
-        packs = list
-        scope = null
-        distinctive = null
-        // Günlük başlığındaki yüklü paket sayısı (PackLogSummary; CS-23K2TN).
-        PackLogSummary.noteInstalled(list.size)
+        return list
     }
 
     companion object {

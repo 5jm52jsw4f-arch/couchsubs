@@ -56,7 +56,7 @@ final class AppModel: ObservableObject {
             let downloaded = try await packStore.refresh(force: force, maxAge: maxAge)
             await logPackRefresh(packStore)
             if downloaded > 0 {
-                library.reload()
+                await reloadLibrary()
                 analytics.log(.packsUpdated(count: downloaded))
                 onPacksChanged?()
                 // "Yeni paketler ve güncellemeler" (Profil; Android ile aynı kural): ilk indirme bildirilmez.
@@ -78,6 +78,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Paketler ana iş parçacığının dışında yeniden okunur: 38 paketi çözmek iPhone 13'te 10 sn'yi aşıyor, açılışta paket
+    /// güncellemesi inince ekran donuyor ve iOS uygulamayı kapatıyordu (0x8BADF00D, AppModel.start → reload; CS-E4NP92,
+    /// muhtemelen 1.0.25 incelemesindeki "açılıştan sonra çöktü" de). Mac'te zaten böyle.
+    private func reloadLibrary() async {
+        let library = self.library
+        await Task.detached(priority: .utility) { library.reload() }.value
+    }
+
+    /// Kurulu paket listesi; ilk yükleme sürüyorsa ana iş parçacığı beklemesin.
+    private func installedPacks() async -> [GamePackLibrary.Info] {
+        let library = self.library
+        return await Task.detached(priority: .userInitiated) { library.packs }.value
+    }
+
     /// Paket indirme ve doğrulamanın sonucu günlükte (Android, Mac ve Windows ile aynı): neden inen, değişmeyen, inemeyen
     /// paketler (#1465). Liste hiç alınamadıysa nedeni.
     private func logPackRefresh(_ packStore: PackStore, failure: String? = nil) async {
@@ -90,9 +104,9 @@ final class AppModel: ObservableObject {
     /// değişen paketleri indirir ve neyin geldiğini özetler. Paket sunucusu yapılandırılmamışsa nil.
     func updatePacksNow() async -> PackUpdateOutcome? {
         guard let packStore else { return nil }
-        let before = library.packs.map { (id: $0.id, lines: $0.entries) }
+        let before = await installedPacks().map { (id: $0.id, lines: $0.entries) }
         let failure = await refreshPacks(force: true)
-        let after = library.packs
+        let after = await installedPacks()
         let downloaded = await packStore.lastDownloaded.map { entry in
             // Satır sayısı yeniden okunan kitaplıktan (gerçekte yüklenen), yoksa sunucudaki listeden.
             PackUpdateSummary.Downloaded(id: entry.id, title: entry.title,
@@ -118,7 +132,7 @@ final class AppModel: ObservableObject {
     private func packsArrivedDespite(_ packStore: PackStore) async {
         let downloaded = await packStore.lastDownloadCount
         guard downloaded > 0 else { return }
-        library.reload()
+        await reloadLibrary()
         analytics.log(.packsUpdated(count: downloaded))
         onPacksChanged?()
     }

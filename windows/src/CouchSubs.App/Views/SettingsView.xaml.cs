@@ -983,7 +983,7 @@ public partial class SettingsView : UserControl
         // Kaç satır kabul edildi, kaçı neden atlandı (#1355).
         SubtitleLog.Write(preview.LogLine(Path.GetFileName(sourcePath)));
         if (IsLoaded && new GamePackImportWindow(preview, sourcePath) { Owner = Host }.ShowDialog() == true)
-            controller.ReloadGamePacks();
+            _ = controller.ReloadGamePacks();
     }
 
     private void OnSharePool(object sender, RoutedEventArgs e) => Update(s => s with { SharePool = SharePool.IsChecked == true });

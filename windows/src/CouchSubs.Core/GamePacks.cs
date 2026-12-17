@@ -287,13 +287,19 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
         get { lock (gate) { LoadIfNeeded(); return infos; } }
     }
 
-    /// <summary>Paketleri (yeniden) okur. Bozuk dosya sessizce atlanır.</summary>
+    /// <summary>
+    /// Paketleri (yeniden) okur. Bozuk dosya sessizce atlanır. Dosyalar kilidin dışında okunur, kilit altında yalnız yeni
+    /// liste takılır: bütün paketleri çözmek saniyeler sürüyor, kilidi o süre tutan yeniden okuma her paket sorgusunu
+    /// (arayüzdeki paket listesi dahil) bekletiyordu (iPhone'da açılışta 0x8BADF00D, CS-E4NP92). Okuma sürerken sorgular
+    /// eski paketlerle yanıtlanır.
+    /// </summary>
     public void Reload()
     {
+        var snapshot = Read();
         lock (gate)
         {
-            loaded = false;
-            LoadIfNeeded();
+            loaded = true;
+            Apply(snapshot);
         }
     }
 
@@ -544,6 +550,14 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
     {
         if (loaded) return;
         loaded = true;
+        Apply(Read());
+    }
+
+    /// <summary>Okunan ve birleştirilen paketler; kilit gerektirmeden hazırlanır.</summary>
+    private sealed record Snapshot(Dictionary<ulong, string> Entries, List<(GamePack Pack, bool BuiltIn)> Packs);
+
+    private Snapshot Read()
+    {
         var packs = new List<(GamePack Pack, bool BuiltIn)>();
         void Add(string fileName, byte[] data, bool builtIn)
         {
@@ -573,7 +587,14 @@ public sealed class GamePackLibrary(Func<IEnumerable<(string Name, byte[] Data)>
             foreach (var (key, value) in pack.Segments) merged[key] = value;
         foreach (var (pack, _) in packs)
             foreach (var (key, value) in pack.Entries) merged[key] = value;
-        entries = merged;
+        return new Snapshot(merged, packs);
+    }
+
+    /// <summary>Kilit altında çağrılır; yalnız takas.</summary>
+    private void Apply(Snapshot snapshot)
+    {
+        var packs = snapshot.Packs;
+        entries = snapshot.Entries;
         loadedPacks = [.. packs.Select(p => p.Pack)];
         scope = null;
         distinctive = null;

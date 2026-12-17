@@ -3643,11 +3643,15 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Ayarlarda listelenen paketler (açılışta arka planda yüklenince dolar).</summary>
     public IReadOnlyList<GamePackLibrary.Info> InstalledPacks { get => installedPacks; private set => Set(ref installedPacks, value); }
 
-    public void ReloadGamePacks()
+    /// <summary>Paketler arayüz iş parçacığının dışında yeniden okunur (bütün paketleri çözmek saniyeler sürebilir; CS-E4NP92).</summary>
+    public async Task ReloadGamePacks()
     {
         if (services.GamePacks is not { } packs) return;
-        packs.Reload();
-        InstalledPacks = packs.Packs;
+        InstalledPacks = await Task.Run(() =>
+        {
+            packs.Reload();
+            return packs.Packs;
+        });
     }
 
     /// <summary>Oynanan oyunun adı (bilinmiyorsa null): ana ekrandaki "Oynanan oyun: X · Değiştir".</summary>

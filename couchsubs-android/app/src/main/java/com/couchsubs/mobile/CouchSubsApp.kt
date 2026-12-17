@@ -314,7 +314,9 @@ object Services {
     fun localPacksChanged() {
         packInfos.invalidate()
         packsVersion.value++
-        onLocalPacksChanged?.invoke()
+        // Çalışan çevirinin paketleri ana iş parçacığının dışında yeniden okunur (bütün paketleri çözmek saniyeler
+        // sürebilir; ekran donmasın, CS-E4NP92).
+        onLocalPacksChanged?.let { reload -> kotlin.concurrent.thread(name = "packs-reload", isDaemon = true) { reload() } }
     }
 
     fun deleteImportedPack(pack: ImportedPack) {

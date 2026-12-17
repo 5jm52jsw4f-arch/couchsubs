@@ -261,11 +261,15 @@ public final class GamePackLibrary: @unchecked Sendable {
         }
     }
 
-    /// Paketleri (yeniden) okur. Bozuk dosya sessizce atlanır.
+    /// Paketleri (yeniden) okur. Bozuk dosya sessizce atlanır. Dosyalar kilidin dışında okunur, kilit altında yalnız yeni
+    /// liste takılır: 38 paketi çözmek iPhone 13'te 10 sn'yi aşıyor, kilidi o süre tutan yeniden okuma ana iş parçacığındaki
+    /// her paket sorgusunu bekletiyor, iOS da açılışta uygulamayı öldürüyordu (0x8BADF00D, CS-E4NP92). Okuma sürerken
+    /// sorgular eski paketlerle yanıtlanır.
     public func reload() {
+        let snapshot = Self.load(directories)
         lock.withLock {
-            loaded = false
-            loadIfNeeded()
+            loaded = true
+            apply(snapshot)
         }
     }
 
@@ -466,11 +470,23 @@ public final class GamePackLibrary: @unchecked Sendable {
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
+        apply(Self.load(directories))
+    }
+
+    /// Okunan ve birleştirilen paketler; kilit gerektirmeden hazırlanır.
+    private struct Snapshot {
+        let entries: [UInt64: String]
+        let searchable: [Searchable]
+        let infos: [Info]
+        let files: [URL]
+    }
+
+    private static func load(_ directories: [(url: URL, builtIn: Bool)]) -> Snapshot {
         var packs: [(pack: GamePack, builtIn: Bool, file: URL)] = []
         for (directory, builtIn) in directories {
-            for file in Self.packFiles(in: directory) {
+            for file in packFiles(in: directory) {
                 guard let data = try? Data(contentsOf: file),
-                      let pack = try? GamePack.decode(data, name: Self.baseName(file)) else { continue }
+                      let pack = try? GamePack.decode(data, name: baseName(file)) else { continue }
                 packs.removeAll { $0.pack.id == pack.id }
                 packs.append((pack, builtIn, file))
             }
@@ -480,13 +496,22 @@ public final class GamePackLibrary: @unchecked Sendable {
         merged.reserveCapacity(packs.reduce(0) { $0 + $1.pack.entries.count + $1.pack.segments.count })
         for (pack, _, _) in packs { merged.merge(pack.segments) { _, later in later } }
         for (pack, _, _) in packs { merged.merge(pack.entries) { _, later in later } }
-        entries = merged
-        searchable = packs.map { Searchable(keys: $0.pack.keys, fuzzy: $0.pack.fuzzy) }
+        return Snapshot(entries: merged,
+                        searchable: packs.map { Searchable(keys: $0.pack.keys, fuzzy: $0.pack.fuzzy) },
+                        infos: packs.map { Info(id: $0.pack.id, title: $0.pack.title, entries: $0.pack.entries.count,
+                                                builtIn: $0.builtIn) },
+                        files: packs.map(\.file))
+    }
+
+    /// Kilit altında çağrılır; yalnız takas.
+    private func apply(_ snapshot: Snapshot) {
+        entries = snapshot.entries
+        searchable = snapshot.searchable
         scope = nil
         distinctive = nil
         limited = nil
-        infos = packs.map { Info(id: $0.pack.id, title: $0.pack.title, entries: $0.pack.entries.count, builtIn: $0.builtIn) }
-        files = packs.map(\.file)
+        infos = snapshot.infos
+        files = snapshot.files
         // Günlük başlığındaki yüklü paket sayısı (PackLogSummary; CS-23K2TN).
         PackLogSummary.noteInstalled(count: infos.count)
     }

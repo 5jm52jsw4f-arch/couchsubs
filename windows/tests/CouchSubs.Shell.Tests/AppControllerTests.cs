@@ -570,7 +570,7 @@ public class AppControllerTests
 
             File.WriteAllText(Path.Combine(directory.FullName, "community-test-game.json"),
                 """{"format":1,"id":"community-test-game","title":"Test Game","entries":{"ebf811f2fee9a8cc":"Yere yat!"}}""");
-            controller.ReloadGamePacks();
+            await controller.ReloadGamePacks();
 
             var pack = Assert.Single(controller.InstalledPacks);
             Assert.Equal("Test Game", pack.Title);
