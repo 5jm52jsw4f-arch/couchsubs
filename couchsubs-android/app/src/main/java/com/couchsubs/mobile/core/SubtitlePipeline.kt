@@ -446,8 +446,8 @@ class SubtitlePipeline(
     }
     private var held: Held? = null
     private var lastSent: Sent? = null
-    /** Çeviriye verilen son kart (önceki kartla birleştiyse birleşmiş cümlesiyle) ve zamanı ([CardContinuation]). */
-    private var lastCard: kotlin.Pair<String, Long>? = null
+    /** Çeviriye verilen son kart, önüne eklenen önceki kart ve zamanı ([CardContinuation]). */
+    private var lastCard: Triple<String, String?, Long>? = null
     private var lastClearAt = Long.MIN_VALUE
 
     /**
@@ -1130,13 +1130,13 @@ class SubtitlePipeline(
             }
         }
         val card = lastCard
-        if (request.replyAt == null && card != null && now() - card.second < CardContinuation.WITHIN_MS) {
-            CardContinuation.leadIn(source, card.first)?.let { lead ->
+        if (request.replyAt == null && card != null && now() - card.third < CardContinuation.WITHIN_MS) {
+            CardContinuation.leadIn(source, card.first, card.second)?.let { lead ->
                 request.leadIn = lead
                 onLog?.invoke("#${request.number} önceki kartın süren cümlesi: iki kart birlikte çevrilir")
             }
         }
-        lastCard = kotlin.Pair(CardContinuation.cardText(source, request.leadIn), now())
+        lastCard = Triple(source, request.leadIn, now())
         lastSent = Sent(source, Rereads.score(source), now())
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.

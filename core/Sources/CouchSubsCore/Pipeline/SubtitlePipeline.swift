@@ -72,8 +72,8 @@ public final class SubtitlePipeline {
     private let packOnly: Bool
     /// Son çevrilen (motora ya da pakete giden) okuma, puanı ve zamanı.
     private var lastSent: (source: String, score: Int, at: Int)?
-    /// Çeviriye verilen son kart (önceki kartla birleştiyse birleşmiş cümlesiyle) ve zamanı (`CardContinuation`).
-    private var lastCard: (text: String, at: Int)?
+    /// Çeviriye verilen son kart, önüne eklenen önceki kart ve zamanı (`CardContinuation`).
+    private var lastCard: (text: String, lead: String?, at: Int)?
     private var lastClearAt = Int.min
     /// Yarım ya da bozuk okuma kısa süre bekletilip aynı satırın en iyi okuması mı çevrilsin (Windows'ta yazım denetimiyle
     /// açık). Mac ve iPhone'da açık (Windows ve Android ile aynı); kapalıyken her kararlı okuma hemen çevrilir.
@@ -1223,11 +1223,11 @@ public final class SubtitlePipeline {
             log(request, "alttaki satır başka konuşanın sözü (üstteki az önce tek başına gösterildi): ayrı çevrilir")
         }
         if request.replyAt == nil, let card = lastCard, now() - card.at < CardContinuation.withinMs,
-           let lead = CardContinuation.leadIn(source: source, shown: card.text) {
+           let lead = CardContinuation.leadIn(source: source, shown: card.text, shownLead: card.lead) {
             request.leadIn = lead
             log(request, "önceki kartın süren cümlesi: iki kart birlikte çevrilir")
         }
-        lastCard = (CardContinuation.cardText(source, leadIn: request.leadIn), now())
+        lastCard = (source, request.leadIn, now())
         lastSent = (source, Rereads.score(source), now())
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.

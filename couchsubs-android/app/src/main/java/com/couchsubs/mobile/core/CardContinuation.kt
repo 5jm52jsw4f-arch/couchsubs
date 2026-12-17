@@ -9,6 +9,9 @@ package com.couchsubs.mobile.core
  * harfle, bilinen bir İngilizce sözcükle başlıyorsa ikincisi öncekinin devamıdır: iki kart birlikte çevrilir, ikinci kartta
  * cümlenin tamamının Türkçesi görünür. Başka konuşanın kartı (farklı ad) birleşmez. Mac/iPhone (CardContinuation.swift) ve
  * Windows (CardContinuation.cs) aynı kuralı uygular; ortak deneme dosyası card-continuation.json.
+ * Tek başına anlamlı cümle ("and I met that bachelorette party", "but I know you didn't plan on seeing me.") birleşmez ve
+ * zincir büyümez (yalnız hemen önceki kart eklenir): telefon görüşmesinde üç kartın her birinde önceki kartların Türkçesi
+ * yeniden gösteriliyordu (GitHub #1735 g1035-1217, Windows beta.129).
  */
 object CardContinuation {
     /** Önceki kartın ilk gönderilmesinden sonra en çok bu kadar süre içinde gelen kart devam sayılır. */
@@ -16,8 +19,18 @@ object CardContinuation {
     /** Birleşen cümlenin en çok uzunluğu. */
     internal const val MAX_CHARS = 300
 
-    /** [source] kartı [shown] kartının süren cümlesiyse önüne eklenecek metin (öncekinin adsız, tek satır cümlesi); değilse null. */
-    fun leadIn(source: String, shown: String): String? {
+    private val connectives = setOf("and", "but", "so", "or", "then", "because", "cause", "plus", "yet")
+    private val openers = setOf("now", "then", "maybe", "really", "if", "when", "yeah")
+    private val subjects = setOf("i", "you", "he", "she", "it", "we", "they", "there")
+    /** Yalnız kısaltmayla ("that's", "what's") özne sayılanlar; "that you..." yan cümledir. */
+    private val contractedSubjects = setOf("that", "this", "what", "who", "everybody", "everyone", "nobody", "somebody", "someone")
+    private val contractions = setOf("m", "re", "s", "ve", "ll", "d")
+
+    /**
+     * [source] kartı [shown] kartının süren cümlesiyse önüne eklenecek metin (öncekinin adsız, tek satır cümlesi); değilse null.
+     * [shownLead]: önceki kartın kendi önüne eklenmiş metin; [source] aynı kartın uzamış ya da yeniden okunuşuysa o kullanılır.
+     */
+    fun leadIn(source: String, shown: String, shownLead: String? = null): String? {
         val before = SpeakerPrefix.split(shown)
         val after = SpeakerPrefix.split(source)
         if (before != null && after != null && !before.name.equals(after.name, ignoreCase = true)) return null
@@ -33,16 +46,29 @@ object CardContinuation {
         // Önceki kartın sonunun yeniden okunuşu devam değildir.
         val a = TextMatch.normalize(head)
         val b = TextMatch.normalize(tail)
-        if (b.isEmpty() || a.contains(b)) return null
+        if (b.isEmpty()) return null
+        // Aynı kart uzadı ya da harf farkıyla yeniden okundu: kendi önüne eklenmez.
+        if (b.contains(a) || TextMatch.isSimilar(a, b)) return shownLead
+        if (a.contains(b) || standsAlone(tail, head)) return null
         return head
     }
 
-    /** Kartın birleşmiş cümlesi: önceki kartla birleştiyse adı (varsa) ve iki kartın tek satır cümlesi. */
-    fun cardText(source: String, leadIn: String?): String {
-        if (leadIn == null) return source
-        val split = SpeakerPrefix.split(source)
-        val sentence = "$leadIn ${flat(split?.body ?: source)}"
-        return if (split == null) sentence else "${split.name}: $sentence"
+    /**
+     * Kart kendi öznesiyle başlayan tam cümle mi: bağlaç + özne ("and I met", "but now you've gotta") ya da virgülle biten
+     * karttan sonra özne ("we're gonna have to").
+     */
+    internal fun standsAlone(tail: String, head: String): Boolean {
+        val words = tail.lowercase().replace('’', '\'').split(' ').filter { it.isNotEmpty() }
+        var index = 0
+        if (words[0] in connectives) {
+            index = 1
+            if (words.size > 1 && words[1].removeSuffix(",") in openers) index = 2
+        } else if (!head.endsWith(",")) return false
+        if (words.size <= index + 1 || words[index + 1].none { it.isLetterOrDigit() }) return false
+        if (words[index] == "y'all") return true
+        val parts = words[index].split("'", limit = 2)
+        if (parts.size == 1) return parts[0] in subjects
+        return parts[1] in contractions && parts[0] in subjects || parts[1] == "s" && parts[0] in contractedSubjects
     }
 
     /** Satırları tek satıra indirilmiş metin. */

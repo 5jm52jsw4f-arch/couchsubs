@@ -11,7 +11,7 @@ import CoreGraphics
 /// (Fixtures/card-continuation.json; Windows CardContinuationTests.cs ve Android CardContinuationTest.kt aynı).
 final class CardContinuationTests: XCTestCase {
     private struct Vectors: Decodable {
-        struct Case: Decodable { let shown: String; let source: String; let leadIn: String? }
+        struct Case: Decodable { let shown: String; let source: String; let leadIn: String?; let shownLead: String? }
         let cases: [Case]
     }
 
@@ -19,14 +19,8 @@ final class CardContinuationTests: XCTestCase {
         let url = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!.appendingPathComponent("card-continuation.json")
         let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
         for vector in vectors.cases {
-            XCTAssertEqual(CardContinuation.leadIn(source: vector.source, shown: vector.shown), vector.leadIn, vector.source)
+            XCTAssertEqual(CardContinuation.leadIn(source: vector.source, shown: vector.shown, shownLead: vector.shownLead), vector.leadIn, vector.source)
         }
-    }
-
-    func testCardText() {
-        XCTAssertEqual(CardContinuation.cardText("Niko: since 2012.", leadIn: "I haven't killed anybody"),
-                       "Niko: I haven't killed anybody since 2012.")
-        XCTAssertEqual(CardContinuation.cardText("since 2012.", leadIn: nil), "since 2012.")
     }
 
     #if canImport(CoreGraphics)
@@ -78,6 +72,17 @@ final class CardContinuationTests: XCTestCase {
 
         let (late, _) = await replay(["I haven't killed anybody", "since 2012."], gap: 5000)
         XCTAssertEqual(late.requested, ["I haven't killed anybody", "since 2012."])
+    }
+
+    /// Telefon görüşmesi (g1035-1217): tam cümle olan kartlar ayrı çevrilir, önceki kart yeniden gösterilmez; zincir büyümez.
+    @MainActor
+    func testPhoneCallCardsAreNotRepeated() async {
+        let cards = ["Hey, buddy, I was just thinking.", "You remember that time we went out to the Rusty", "and I met that bachelorette party", "and I got all kinds of fucked up and got a tattoo."]
+        let (call, _) = await replay(cards)
+        XCTAssertEqual(call.requested, cards)
+
+        let (chain, _) = await replay(["He was a pathetic pussy", "without shitting his pants", "since 2012."])
+        XCTAssertEqual(chain.requested, ["He was a pathetic pussy", "He was a pathetic pussy without shitting his pants", "without shitting his pants since 2012."])
     }
     #endif
 }

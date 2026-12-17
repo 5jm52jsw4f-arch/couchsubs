@@ -118,8 +118,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     private (string Source, TextBox? Box, long Since, int Wait, int Score, ReadInfo? Read)? held;
     /// <summary>Son çevrilen (motora ya da pakete giden) okuma, puanı ve zamanı.</summary>
     private (string Source, int Score, long At)? lastSent;
-    /// <summary>Çeviriye verilen son kart (önceki kartla birleştiyse birleşmiş cümlesiyle) ve zamanı (<see cref="CardContinuation"/>).</summary>
-    private (string Text, long At)? lastCard;
+    /// <summary>Çeviriye verilen son kart, önüne eklenen önceki kart ve zamanı (<see cref="CardContinuation"/>).</summary>
+    private (string Text, string? Lead, long At)? lastCard;
     private long lastClearAt = long.MinValue;
 
     private readonly object gate = new();
@@ -1573,12 +1573,12 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             Write(request, "alttaki satır başka konuşanın sözü (üstteki az önce tek başına gösterildi): ayrı çevrilir");
         }
         if (request.ReplyAt is null && lastCard is { } card && now() - card.At < CardContinuation.WithinMs
-            && CardContinuation.LeadIn(source, card.Text) is { } lead)
+            && CardContinuation.LeadIn(source, card.Text, card.Lead) is { } lead)
         {
             request.LeadIn = lead;
             Write(request, "önceki kartın süren cümlesi: iki kart birlikte çevrilir");
         }
-        lastCard = (CardContinuation.CardText(source, request.LeadIn), now());
+        lastCard = (source, request.LeadIn, now());
         lastSent = (source, ReadingScore(source), now());
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.

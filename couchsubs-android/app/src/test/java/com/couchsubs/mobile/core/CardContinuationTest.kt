@@ -18,14 +18,9 @@ class CardContinuationTest {
             val vector = cases.getJSONObject(i)
             val source = vector.getString("source")
             val expected = if (vector.isNull("leadIn")) null else vector.getString("leadIn")
-            assertEquals(source, expected, CardContinuation.leadIn(source, vector.getString("shown")))
+            assertEquals(source, expected, CardContinuation.leadIn(source, vector.getString("shown"),
+                if (vector.has("shownLead")) vector.getString("shownLead") else null))
         }
-    }
-
-    @Test
-    fun cardText() {
-        assertEquals("Niko: I haven't killed anybody since 2012.", CardContinuation.cardText("Niko: since 2012.", "I haven't killed anybody"))
-        assertEquals("since 2012.", CardContinuation.cardText("since 2012.", null))
     }
 
     private val direct = object : java.util.concurrent.AbstractExecutorService() {
@@ -65,5 +60,14 @@ class CardContinuationTest {
         assertEquals(listOf("Niko: Çeviri 1.", "Niko: Çeviri 2."), sent)
         assertEquals(listOf("I haven't killed anybody", "since 2012."), replay(listOf("Niko: I haven't killed anybody", "Giorgio: since 2012.")).first)
         assertEquals(listOf("I haven't killed anybody", "since 2012."), replay(listOf("I haven't killed anybody", "since 2012."), gap = 5000).first)
+    }
+
+    /** Telefon görüşmesi (g1035-1217): tam cümle olan kartlar ayrı çevrilir, önceki kart yeniden gösterilmez; zincir büyümez. */
+    @Test
+    fun phoneCallCardsAreNotRepeated() {
+        val cards = listOf("Hey, buddy, I was just thinking.", "You remember that time we went out to the Rusty", "and I met that bachelorette party", "and I got all kinds of fucked up and got a tattoo.")
+        assertEquals(cards, replay(cards).first)
+        assertEquals(listOf("He was a pathetic pussy", "He was a pathetic pussy without shitting his pants", "without shitting his pants since 2012."),
+            replay(listOf("He was a pathetic pussy", "without shitting his pants", "since 2012.")).first)
     }
 }

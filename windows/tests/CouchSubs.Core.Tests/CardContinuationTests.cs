@@ -20,15 +20,9 @@ public class CardContinuationTests
         foreach (var vector in fixture.RootElement.GetProperty("cases").EnumerateArray())
         {
             var source = vector.GetProperty("source").GetString()!;
-            Assert.True(vector.GetProperty("leadIn").GetString() == CardContinuation.LeadIn(source, vector.GetProperty("shown").GetString()!), source);
+            Assert.True(vector.GetProperty("leadIn").GetString() == CardContinuation.LeadIn(source, vector.GetProperty("shown").GetString()!,
+                vector.TryGetProperty("shownLead", out var lead) ? lead.GetString() : null), source);
         }
-    }
-
-    [Fact]
-    public void CardText()
-    {
-        Assert.Equal("Niko: I haven't killed anybody since 2012.", CardContinuation.CardText("Niko: since 2012.", "I haven't killed anybody"));
-        Assert.Equal("since 2012.", CardContinuation.CardText("since 2012.", null));
     }
 
     /// <summary>Çeviriyi kaynaktan ayrı tutar (kaynağa benzeyen çeviri "zaten hedef dilde" sayılıp elenmesin).</summary>
@@ -72,5 +66,17 @@ public class CardContinuationTests
 
         var (late, _) = await Replay(["I haven't killed anybody", "since 2012."], gap: 5000);
         Assert.Equal(["I haven't killed anybody", "since 2012."], late.Requested);
+    }
+
+    /// <summary>Telefon görüşmesi (g1035-1217): tam cümle olan kartlar ayrı çevrilir, önceki kart yeniden gösterilmez; zincir büyümez.</summary>
+    [Fact]
+    public async Task PhoneCallCardsAreNotRepeated()
+    {
+        string[] cards = ["Hey, buddy, I was just thinking.", "You remember that time we went out to the Rusty", "and I met that bachelorette party", "and I got all kinds of fucked up and got a tattoo."];
+        var (call, _) = await Replay(cards);
+        Assert.Equal(cards, call.Requested);
+
+        var (chain, _) = await Replay(["He was a pathetic pussy", "without shitting his pants", "since 2012."]);
+        Assert.Equal(["He was a pathetic pussy", "He was a pathetic pussy without shitting his pants", "without shitting his pants since 2012."], chain.Requested);
     }
 }
