@@ -6,9 +6,12 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
 
 **Bu sürümde yeni**
 
-- **Google TV mağazası** (#1870): TV uygulaması Google TV mağazasından kurulduysa da telefondan ve bilgisayardan güncelleniyor; "güncelle" döngüsü bitti.
-- **Samsung TV** (#1868): TV yeni adreste bulunamayınca nedeni günlüğe yazılıyor; Android'de Samsung TV, Android TV sanılmıyor.
-- **Eski LG TV'ler** (#1869): Eski Full HD LG'lere ekrana uygun TV uygulaması, uygulama yeniden açılsa da kuruluyor.
+- **Açılış:** Oyun paketleri açılışta arka planda yükleniyor; paket güncellemesi inince uygulama donup kapanmıyor.
+- **Altyazı:** İki karta bölünen konuşmada önceki kartın çevirisi tekrar gösterilmiyor.
+- **Samsung TV:** Yanlışlıkla Android TV olarak kaydedilmiş Samsung TV kendiliğinden düzeltiliyor; yeni adreste bulunup güncelleniyor.
+- **Xbox:** Uygulama kapanınca ya da güncellenince Xbox oturumu açık kalmıyor; sonraki bağlantı takılmıyor.
+
+**beta.129'da gelenler:** Google TV mağazasından kurulmuş TV uygulamasının güncellenmesi, Samsung TV yeni adres, eski LG Full HD TV'ler.
 
 **beta.128'de gelenler:** Konuşan adları ve kırıntılar, iki karta bölünen cümleler, DeepL kısa satırlar, aksanlı satırlarda paket, Lies of P ve Indiana Jones, OBS, Samsung TV yeni adres, eski LG Full HD TV'ler, ısınma, Ekranı çevir, günlükte oyun dili.
 
