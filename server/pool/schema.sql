@@ -24,11 +24,9 @@ CREATE TABLE IF NOT EXISTS lines (
 -- yapar (tablo küçük: yalnız doğrulanmış satırlar; D1 okuma sınırı günde 5 milyon satır).
 CREATE INDEX IF NOT EXISTS lines_title ON lines(title_id) WHERE title_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS sightings (
-  key TEXT NOT NULL,
-  install TEXT NOT NULL,
-  PRIMARY KEY (key, install)
-) WITHOUT ROWID;
+-- Görülmeler dönemlik tablolardadır: sightings_p<N> (N = UTC gün sayısı / 15). Tabloları Worker kendisi kurar ve
+-- eski dönemleri DROP eder (src/sightings.js rotateSightings; DROP yazma ücreti saymaz, DELETE sayar). Biçimi:
+--   CREATE TABLE sightings_p<N> (key TEXT NOT NULL, install TEXT NOT NULL, PRIMARY KEY (key, install)) WITHOUT ROWID;
 
 -- Kimliksiz gelen oyun adı (uygulamanın paketten tanıdığı ya da kullanıcının seçtiği): kurulum başına bir oy.
 -- Gece paketi (src/autopack.js) bir adı en az iki kurulum oyladıysa ayrı paket yapar. game_key: src/games.js gameKey.

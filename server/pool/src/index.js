@@ -14,6 +14,7 @@
 import { accepts } from "./filter.js";
 import { runAutopack } from "./autopack.js";
 import { EXTRA_SUFFIX, gameKey } from "./games.js";
+import { periodOf, rotateSightings, sightingSql, upsertSql } from "./sightings.js";
 
 const MAX_LINES = 200;
 const DAILY_LIMIT = 5000;
@@ -104,7 +105,7 @@ function quotaMap(env) {
 
 /** İstek için yer ayırır: { room } ya da { status: 429 | 503 }. `install` kurulum kimliği ya da uygulamanın
  *  toplam sayacı ("app:<ad>"); quota tablosu ikisini de tutar (şema değişmez). */
-async function reserveQuota(env, install, day, wanted, limit = DAILY_LIMIT) {
+async function reserveQuota(env, install, day, wanted, limit = DAILY_LIMIT, tally = null) {
   const map = quotaMap(env);
   const id = `${install}|${day}`;
   const local = map.get(id) ?? 0;
@@ -127,6 +128,7 @@ async function reserveQuota(env, install, day, wanted, limit = DAILY_LIMIT) {
       "INSERT INTO quota(install,day,count) VALUES(?,?,?) " +
       "ON CONFLICT(install,day) DO UPDATE SET count=count+excluded.count WHERE quota.count=?"
     ).bind(install, day, grab, used).run();
+    if (tally) tally.n += written(result);
     if (result.meta?.changes > 0) {
       if (map.size >= MAX_QUOTA_ENTRIES) map.clear();
       map.set(id, (map.get(id) ?? 0) + grab);
@@ -162,6 +164,71 @@ async function releaseQuota(env, install, day, room) {
     await env.DB.prepare("UPDATE quota SET count=count-? WHERE install=? AND day=? AND count>=?")
       .bind(back, install, day, back).run().catch(() => {});
   }
+}
+
+// Günlük yazma tavanı. D1'in ücretli planında ayda 50 milyon satır yazımı ücrete dahildir, fazlası milyon başına
+// ücretlidir (18 Kasım – 18 Aralık 2026 döneminde 126 milyon yazım oldu). Havuz bir UTC gününde en çok bu kadar satır
+// yazar; tavan dolunca gönderimler UTC gece yarısına kadar 429 alır (uygulamalar satırları kuyrukta tutup sonra
+// gönderir), yani fazla yazım ücrete dönüşmek yerine havuz o gün durur. 31 gün × 1,3 milyon = 40,3 milyon; kalan pay
+// kota satırlarına, gece işine ve yönetici işlemlerine bırakılır (onlar bu sayaca girmez).
+// Sayaç quota tablosunda ("sys:writes", gün) tutulur ve kurulum kotası gibi pay pay ayrılır: dağıtım D1'den
+// BUDGET_BLOCK'luk pay alır, istekleri bellekten karşılar. İstek en kötü durumdaki yazımını önceden ayırır, D1'in
+// bildirdiği gerçek yazımı (meta.rows_written) düşer, kalanını paya geri verir. Sayaç hiçbir zaman tavanı aşamaz;
+// dağıtımların kullanılmadan kalan payları yüzünden tavan biraz erken dolabilir. Pay bilerek küçüktür: Cloudflare
+// aynı anda onlarca dağıtım çalıştırır ve sık sık yenisini açar; kapanan dağıtımın kullanmadığı pay o gün için
+// kaybolur (canlıda 5.000'lik payla ölçüldü: 12 dakikada 7.000 yazıma karşı 355.000 ayrıldı).
+// Worker değişkeni DAILY_WRITE_BUDGET ile değiştirilir (wrangler.toml [vars]); 0 havuzu tümüyle durdurur.
+export const DAILY_WRITE_BUDGET = 1300000;
+export const BUDGET_BLOCK = 100;
+export const BUDGET_ID = "sys:writes";
+// İstek başına satır dışı yazımlar: en çok üç oyun oyu (rowid'li tablo, 2'şer) ve iki kota payı (2'şer).
+const WRITE_OVERHEAD = 10;
+const budgetCache = new WeakMap();
+
+/** D1'in bildirdiği yazılan satır sayısı; bildirmezse (eski sürüm, test) değişen satır sayısı. */
+const written = (result) => result?.meta?.rows_written ?? result?.meta?.changes ?? 0;
+
+function dailyWriteBudget(env) {
+  const raw = env.DAILY_WRITE_BUDGET;
+  const value = raw == null || raw === "" ? NaN : Number(raw);
+  return Number.isSafeInteger(value) && value >= 0 ? value : DAILY_WRITE_BUDGET;
+}
+
+function budgetState(env, day) {
+  let state = budgetCache.get(env.DB);
+  if (!state || state.day !== day) budgetCache.set(env.DB, (state = { day, credit: 0, exhausted: false }));
+  return state;
+}
+
+/** Günlük tavandan `need` yazımlık yer ayırır: true, tavan dolduysa false, D1 çakışmasında "busy". */
+async function reserveWrites(env, day, need) {
+  const state = budgetState(env, day);
+  if (state.credit >= need) { state.credit -= need; return true; }
+  if (state.exhausted) return false;
+  const limit = dailyWriteBudget(env);
+  for (let attempt = 0; attempt < QUOTA_CAS_ATTEMPTS; attempt++) {
+    const q = await env.DB.prepare("SELECT count FROM quota WHERE install=? AND day=?").bind(BUDGET_ID, day).first();
+    const used = q?.count || 0;
+    const left = limit - used;
+    const grab = Math.min(left, Math.max(need - state.credit, BUDGET_BLOCK));
+    if (state.credit + grab < need) { state.exhausted = true; return false; }
+    const result = await env.DB.prepare(
+      "INSERT INTO quota(install,day,count) VALUES(?,?,?) " +
+      "ON CONFLICT(install,day) DO UPDATE SET count=count+excluded.count WHERE quota.count=?"
+    ).bind(BUDGET_ID, day, grab, used).run();
+    if (result.meta?.changes > 0) {
+      // Payı ayıran yazımın kendisi de paydan düşer.
+      state.credit += grab - need - written(result);
+      return true;
+    }
+  }
+  return "busy";
+}
+
+/** Ayrılıp kullanılmayan yazım bu dağıtımın payına geri döner (D1'e yazılmaz). */
+function refundWrites(env, day, n) {
+  const state = budgetCache.get(env.DB);
+  if (state && state.day === day && n > 0) state.credit += n;
 }
 
 // Bu kadar kurulumun gördüğü satır doğrulanmış sayılır (paket eşiği autopack MIN_INSTALLS = 2); yeni görülmesi yazılmaz.
@@ -246,16 +313,35 @@ async function submit(req, env) {
   const lines = body.lines.slice(0, MAX_LINES);
   const day = new Date().toISOString().slice(0, 10);
 
+  // Günlük yazma tavanı (yukarıda): yer yoksa D1'e hiçbir şey yazılmaz. Uygulamalar 429'da Retry-After kadar bekler;
+  // hepsi gece yarısı aynı anda dönmesin diye süreye on dakikaya kadar rastgele pay eklenir.
+  const need = lines.length * 2 + WRITE_OVERHEAD;
+  const budget = await reserveWrites(env, day, need);
+  if (budget !== true) {
+    if (budget === "busy") return json({ error: "busy" }, 503, { "retry-after": "1" });
+    return json({ error: "pool_budget" }, 429,
+      { "retry-after": String(untilMidnight() + Math.floor(Math.random() * 600)) });
+  }
+  const tally = { n: 0 };
+  try {
+    return await record(env, client, body, install, lines, day, tally);
+  } finally {
+    refundWrites(env, day, need - tally.n);
+  }
+}
+
+async function record(env, client, body, install, lines, day, tally) {
+
   // Üçüncü taraf uygulamanın günlük toplamı (kurulum sınırına ek); aynı pay düzeniyle az yazımla sayılır.
   const appId = client.name ? `app:${client.name}` : null;
   let appRoom = lines.length;
   if (appId) {
-    const app = await reserveQuota(env, appId, day, lines.length, client.daily);
+    const app = await reserveQuota(env, appId, day, lines.length, client.daily, tally);
     if (app.status === 429) return json({ error: "app_quota" }, 429, { "retry-after": String(untilMidnight()) });
     if (app.status) return json({ error: "busy" }, app.status, { "retry-after": "1" });
     appRoom = app.room;
   }
-  const quota = await reserveQuota(env, install, day, appRoom);
+  const quota = await reserveQuota(env, install, day, appRoom, DAILY_LIMIT, tally);
   if (quota.status) {
     if (appId) giveBack(env, appId, day, appRoom);
     return json({ error: quota.status === 429 ? "quota" : "busy" }, quota.status,
@@ -300,13 +386,25 @@ async function submit(req, env) {
     // UPSERT, distinct sightings sayısına göre idempotenttir; aynı kurulum tekrar gönderince sayıyı artırmaz.
     // Değişiklik yapmayan INSERT OR IGNORE ve koşulu tutmayan UPSERT D1'de rows_written'a girmez (yerel D1'de
     // ölçüldü), bu yüzden aynı kurulumun yinelenen gönderimi zaten yazım harcamaz.
-    const writes = [
-      ...pending.map(([k]) =>
-        env.DB.prepare("INSERT OR IGNORE INTO sightings(key,install) VALUES(?,?)").bind(k, install)),
+    // Görülmeler dönemlik tablolardadır (src/sightings.js).
+    const period = periodOf();
+    const writes = () => [
+      ...pending.map(([k]) => env.DB.prepare(sightingSql(period)).bind(k, install, k, install)),
       ...pending.map(([k, line]) =>
-        env.DB.prepare(UPSERT).bind(k, line.text, now, now, line.title, line.game, k)),
+        env.DB.prepare(upsertSql(period)).bind(k, line.text, now, now, line.title, line.game, k, k)),
     ];
-    const results = writes.length ? await env.DB.batch(writes) : [];
+    let results = [];
+    if (pending.length) {
+      try {
+        results = await env.DB.batch(writes());
+      } catch (error) {
+        // Dönemin tablosu henüz kurulmadıysa (gece işi çalışmadı): kur ve bir kez daha dene.
+        if (!/no such table/i.test(String(error?.message || error))) throw error;
+        await rotateSightings(env);
+        results = await env.DB.batch(writes());
+      }
+    }
+    for (const r of results) tally.n += written(r);
     recorded = results.slice(0, pending.length).filter((r) => r?.meta?.changes > 0).length;
   } catch (error) {
     // Undo the reservation if filtering, hashing, or the atomic write batch fails. A failed compensation
@@ -318,7 +416,7 @@ async function submit(req, env) {
   // The subtitle batch is already committed. A best-effort game vote must
   // not turn that success into a retryable error (and charge quota again).
   try {
-    await vote(env, install, entries);
+    await vote(env, install, entries, tally);
   } catch (error) {
     console.error(JSON.stringify({
       error: "game_vote_write",
@@ -331,7 +429,7 @@ async function submit(req, env) {
 /** Kimliksiz gelen oyun adları: kurulum başına bir oy (istekte birkaç oyun olsa da en çok üç yazma). Tek kişinin
  *  yanlış seçimi paket açmasın diye autopack en az iki kurulumun oyladığı adı ayrı paket yapar. Tablo yoksa
  *  (migrate-2026-11-15-game-votes.sql çalışmadıysa) sessizce atlanır. */
-async function vote(env, install, entries) {
+async function vote(env, install, entries, tally = null) {
   const keys = new Set();
   for (const [, line] of entries) {
     if (line.title || !line.game) continue;
@@ -340,21 +438,13 @@ async function vote(env, install, entries) {
   }
   if (!keys.size) return;
   try {
-    await env.DB.batch([...keys].slice(0, 3).map((k) =>
+    const results = await env.DB.batch([...keys].slice(0, 3).map((k) =>
       env.DB.prepare("INSERT OR IGNORE INTO game_votes(game_key,install) VALUES(?,?)").bind(k, install)));
+    if (tally) for (const r of results ?? []) tally.n += written(r);
   } catch (e) {
     if (!/no such table/i.test(String(e?.message || e))) throw e;
   }
 }
-
-// Satırı görenlerin sayısı sightings'ten okunur (az önce yazılan görülme dahil); en az ikiyse lines'a girer ya da
-// installs sayısı kesin distinct görülme sayısına eşitlenir. Tek kurulumda SELECT boş döner, yazma olmaz.
-export const UPSERT =
-  "INSERT INTO lines(key,text,installs,first_seen,last_seen,title_id,game) " +
-  "SELECT ?,?,n,?,?,?,? FROM (SELECT COUNT(*) AS n FROM sightings WHERE key=?) WHERE n>=2 " +
-  "ON CONFLICT(key) DO UPDATE SET installs=excluded.installs, last_seen=excluded.last_seen, " +
-  "title_id=COALESCE(lines.title_id,excluded.title_id), game=COALESCE(lines.game,excluded.game) " +
-  "WHERE lines.installs < excluded.installs";
 
 async function exportLines(url, env) {
   const min = Number(url.searchParams.get("min") || 2);
@@ -468,6 +558,12 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    // Görülme tablolarının dönem bakımı (src/sightings.js): hatası gece paketini düşürmez.
+    try {
+      await rotateSightings(env, new Date(event.scheduledTime));
+    } catch (e) {
+      console.error(JSON.stringify({ error: "sightings_rotate", message: String(e?.message || e).slice(0, 200) }));
+    }
     const result = await runAutopack(env, new Date(event.scheduledTime));
     console.log("autopack", JSON.stringify(result));
   },

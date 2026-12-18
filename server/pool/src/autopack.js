@@ -20,6 +20,7 @@ import { EMPTY_EVIDENCE, cleanPool, decodeEvidence } from "./packclean.js";
 import { STATS_KEY, canon, key } from "./index.js";
 import { EXTRA_SUFFIX, displayName, gameKey, gameSlug, titleGame } from "./games.js";
 import { isOfficialTurkish, officialTurkishTitle } from "./official-tr.js";
+import { periodOf, statsSql } from "./sightings.js";
 
 /** Bir satırın pakete girmesi için onu okuyan en az farklı kurulum sayısı. */
 export const MIN_INSTALLS = 2;
@@ -706,11 +707,12 @@ export async function computeStats(env, now) {
   let confirmed = previous?.confirmed;
   let approx = false;
   try {
-    const seen = await env.DB.prepare(
-      "SELECT COUNT(DISTINCT key) AS lines, COUNT(DISTINCT install) AS installs FROM sightings"
-    ).first();
-    lines = seen?.lines ?? lines;
-    installs = seen?.installs ?? installs;
+    // Görülmeler dönemlik tablolardadır ve eskileri silinir (src/sightings.js): sorgu yalnız son 15–30 günü sayar.
+    // Yayımlanan sayılar "bugüne kadar" olduğundan önceki özetin altına inmez (gerçek toplamın alt sınırı).
+    const seen = await env.DB.prepare(statsSql(periodOf(now))).first();
+    const atLeast = (count, before) => Number.isFinite(before) ? Math.max(count ?? before, before) : count;
+    lines = atLeast(seen?.lines, lines);
+    installs = atLeast(seen?.installs, installs);
   } catch (e) {
     approx = true;
     console.log("autopack: özet (sightings) sayılamadı", String(e?.message || e));

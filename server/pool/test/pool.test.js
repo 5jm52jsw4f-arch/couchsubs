@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { accepts } from "../src/filter.js";
-import worker, { key, resetStatsCache, STATS_KEY, gameName, titleId, unavailableFor, ownApp, QUOTA_BLOCK, SATURATED } from "../src/index.js";
+import worker, { key, resetStatsCache, STATS_KEY, gameName, titleId, unavailableFor, ownApp, QUOTA_BLOCK, SATURATED, BUDGET_ID, BUDGET_BLOCK } from "../src/index.js";
+import { periodOf, sightingsTable, rotateSightings, PERIOD_DAYS } from "../src/sightings.js";
 import { GENERAL, jobPackId, nameJobs, runAutopack } from "../src/autopack.js";
 import { gameKey, gameSlug } from "../src/games.js";
 
@@ -59,7 +60,24 @@ function fakeDB() {
       db.last = { sql, args };
       return { results: [] };
     }
+    // Günlük yazma tavanının sayacı (sys:writes) testlerin yazım sayımlarına girmez; ayrı sayılır.
+    if (sql.startsWith("INSERT INTO quota") && args[0] === BUDGET_ID) {
+      db.budgetWrites = (db.budgetWrites ?? 0) + 1;
+      const key = quotaKey(args[0], args[1]);
+      const used = db.quotas.get(key) ?? 0;
+      if (used !== args[3]) return { meta: { changes: 0 } };
+      db.quotas.set(key, used + args[2]);
+      return { meta: { changes: 1 } };
+    }
+    if (sql.startsWith("CREATE TABLE IF NOT EXISTS sightings_p") || sql.startsWith("DROP TABLE IF EXISTS sightings_p")) {
+      db.rotations = (db.rotations ?? 0) + 1;
+      return { meta: { changes: 0 } };
+    }
     db.writes++;
+    if (db.missingTable && sql.startsWith("INSERT OR IGNORE INTO sightings")) {
+      db.missingTable = false;
+      throw new Error("D1_ERROR: no such table: sightings_p1: SQLITE_ERROR");
+    }
     if (sql.startsWith("INSERT OR IGNORE INTO sightings")) {
       const [k, who] = args;
       const set = sightings.get(k) ?? new Set();
@@ -102,6 +120,7 @@ function fakeDB() {
       first: async () => {
         if (sql.startsWith("SELECT count FROM quota")) {
           const result = run(sql, args);
+          if (args[0] === BUDGET_ID) return result;
           await db.beforeQuotaRead?.();
           return result;
         }
@@ -109,6 +128,8 @@ function fakeDB() {
       },
       run: async () => run(sql, args), all: async () => run(sql, args), sql, args,
     }),
+    // Bağlanan değeri olmayan deyim (tablo kurma/silme) doğrudan batch'e girer.
+    sql, args: [],
   });
   // D1'de toplu yazma tek işlemdir: bir deyim hata verirse hiçbiri yazılmaz.
   db.batch = async (stmts) => {
@@ -758,4 +779,66 @@ test("admin routes reject empty, missing, wrong-length or mismatched ADMIN_TOKEN
     headers: { authorization: "Bearer secret" },
   }), { DB, ADMIN_TOKEN: "secret" });
   assert.equal(ok.status, 200);
+});
+
+// --- Günlük yazma tavanı ve dönemlik görülme tabloları ---
+
+test("günlük yazma tavanı dolunca gönderim 429 alır ve D1'e hiçbir şey yazılmaz", async () => {
+  const DB = fakeDB();
+  const env = { DB, DAILY_WRITE_BUDGET: "0" };
+  const reply = await post(env, install(1), ["Get down!", "Who is that over there?"]);
+  assert.equal(reply.status, 429);
+  assert.deepEqual(await reply.json(), { error: "pool_budget" });
+  const wait = Number(reply.headers.get("retry-after"));
+  assert.ok(wait >= 60 && wait <= 86400 + 600, String(wait));
+  assert.equal(DB.writes, 0);
+  assert.equal(DB.budgetWrites ?? 0, 0);
+});
+
+test("yazma tavanı pay pay ayrılır, sayaç tavanı aşmaz; gün içinde dolunca sonraki gönderim durur", async () => {
+  const DB = fakeDB();
+  // İlk istek 2 satır × 2 + sabit pay için yer ister; tavan tek isteğe yeter, ikincisine yetmez.
+  const env = { DB, DAILY_WRITE_BUDGET: "20" };
+  const day = new Date().toISOString().slice(0, 10);
+  assert.equal((await post(env, install(1), ["Get down!", "Who is that over there?"])).status, 200);
+  assert.equal(DB.budgetWrites, 1);
+  assert.equal(DB.quotas.get(`${BUDGET_ID}\u001f${day}`), 20);
+  const big = Array.from({ length: 30 }, (_, i) => `Keep moving number ${i} now.`);
+  assert.equal((await post(env, install(2), big)).status, 429);
+  assert.equal(DB.quotas.get(`${BUDGET_ID}\u001f${day}`), 20, "sayaç tavanı aşmaz");
+});
+
+test("varsayılan tavanda istekler paydan karşılanır: sayaç her istekte yazılmaz", async () => {
+  const DB = fakeDB();
+  const env = { DB };
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await post(env, install(1), [`Keep moving ${i} right now.`])).status, 200);
+  }
+  assert.equal(DB.budgetWrites, 1);
+  const day = new Date().toISOString().slice(0, 10);
+  assert.equal(DB.quotas.get(`${BUDGET_ID}\u001f${day}`), BUDGET_BLOCK);
+});
+
+test("dönemin görülme tablosu yoksa kurulur ve yazım bir kez daha denenir", async () => {
+  const DB = fakeDB();
+  DB.missingTable = true;
+  const reply = await post({ DB }, install(1), ["Get down!"]);
+  assert.equal(reply.status, 200);
+  assert.deepEqual(await reply.json(), { accepted: 1, recorded: 1, saturated: [] });
+  assert.equal(DB.rotations, 5, "üç tablo kurulur, iki eski tablo silinir");
+});
+
+test("dönem bakımı önceki, şimdiki ve sonraki tabloyu kurar; iki eski dönemi siler", async () => {
+  const sqls = [];
+  const env = { DB: { prepare: (sql) => ({ sql }), batch: async (stmts) => { sqls.push(...stmts.map((s) => s.sql)); } } };
+  const now = new Date("2026-12-18T03:02:00Z");
+  const n = periodOf(now);
+  assert.equal(n, Math.floor(20805 / PERIOD_DAYS));
+  await rotateSightings(env, now);
+  assert.deepEqual(sqls.map((s) => s.split(" (")[0]), [
+    `CREATE TABLE IF NOT EXISTS ${sightingsTable(n - 1)}`, `CREATE TABLE IF NOT EXISTS ${sightingsTable(n)}`,
+    `CREATE TABLE IF NOT EXISTS ${sightingsTable(n + 1)}`,
+    `DROP TABLE IF EXISTS ${sightingsTable(n - 2)}`, `DROP TABLE IF EXISTS ${sightingsTable(n - 3)}`,
+  ]);
+  assert.ok(sqls.slice(0, 3).every((s) => s.endsWith("WITHOUT ROWID")));
 });
