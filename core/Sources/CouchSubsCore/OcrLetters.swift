@@ -87,7 +87,7 @@ public enum OcrLetters {
 
     /// Satırın harf hataları düzeltilmiş hali.
     public static func repair(_ line: String) -> String {
-        var text = repairWords(repairCaps(line))
+        var text = repairWords(repairCaps(repairItalic(line)))
         if text.hasPrefix("Y ") || text.contains(": Y ") { text = replace(splitYo, in: text) { name in name + "Y" } }
         if text.contains("Pm ") { text = replace(pmIm, in: text) { head in head + "I'm " } }
         if text.contains("I-ley") { text = replace(dashedHey, in: text) { _ in "Hey" } }
@@ -103,6 +103,187 @@ public enum OcrLetters {
         if text.contains(",..") || text.contains(".-.") { text = replace(mixedDots, in: text) { _ in "..." } }
         if text.contains("..") { text = replace(twoDots, in: text) { _ in "..." } }
         return text
+    }
+
+    /// İtalik yazı tipi (GitHub #1882, Windows beta.130, Stranger Than Heaven demosu; günlüklerde motora giden ~400 satırın
+    /// ~110'unda): yazı tanıma eğik "l"yi ve "I"yı "/" okuyor, kesmenin önüne boşluk koyuyor, "t"yi "f" okuyor ("Where the
+    /// he// did he go!?", "See this fe//a here?", "/ gotta eat something...", "/t's not even a coincidence!", "You're a
+    /// slippery rat, /'// give you that.", "Why don 'f you fry looking for the ac/ua/ ki//er?", "You're not gettin ' away",
+    /// "We had fo remind him."). Bozuk satır çeviri motoruna olduğu gibi gidiyordu. Onarım:
+    /// - Tek başına "/" (satır başında ya da boşluktan sonra), ardından başka "/" ya da "to" dışında en az iki küçük harfli
+    ///   sözcük geliyorsa "I" olur ("/ saw him", "/ / was"); "press / to" (tuş simgesi) dokunulmaz.
+    /// - Harfe değen "//" "ll" olur ("he//", "ki//", "A//", "rea//y", "/'//" → "I'll").
+    /// - Sözcükteki tek "/" "l", "t" (sözcük başında "I") okunuşlarından bilinen sözcük listesinde (ocr-words.txt) tek bir
+    ///   sözcük çıkıyorsa o olur ("Fee/" → "Feel", "Be/" → "Bet", "o/d" → "old", "/t's" → "It's", "JUS/" → "JUST"); aynı
+    ///   sözcükteki "f" de "t" sayılabilir ("/itf/e" → "little"). Çıkmazsa sözcük başındaki "/" küçük harften önce "l" olur
+    ///   ("/ived" → "lived"); bilinen sözcüğün sonundaki "/" satır sonunda ya da büyük harften önce "!" olur ("Dammit/").
+    ///   "and/or", "he/she" (iki yanı da bilinen sözcük), rakama değen "/" ("1/2", "24/7") ve "km/h" dokunulmaz.
+    /// - Kesmenin önündeki boşluk atılır: "don 't", "YOU 're", "I 've" (yalnız olumsuzluk kökleri ve zamirler), "gettin '"
+    ///   → "gettin'"; olumsuzluk kökünden sonraki "'f" "'t" olur ("don 'f", "don'f").
+    /// - Tek başına "fo" sözcükten önce "to" olur (İngilizcede "fo" diye sözcük yok).
+    /// Diğer oyunların ~28 bin günlük satırında yalnız birkaç bozuk okuma değişiyor. Windows (OcrLetters.cs) ve Android
+    /// (OcrLetters.kt) aynı; ortak deneme ocr-misreads.json "letters" (#1882 örnekleri).
+    public static func repairItalic(_ line: String) -> String {
+        var text = line
+        if text.contains("/") {
+            text = replace(loneSlash, in: text) { _ in "I" }
+            text = repairSlashWords(text)
+        }
+        if text.contains("'") || text.contains("’") {
+            text = replaceMatches(spacedMark, in: text) { groups in
+                let base = groups[1], mark = groups[2], tail = groups[3]
+                let lower = base.lowercased()
+                if (tail == "t" || tail == "f") && negations.contains(lower) { return base + mark + "t" }
+                if tail != "t" && tail != "f" && pronouns.contains(lower) { return base + mark + tail }
+                return nil
+            }
+            text = replaceMatches(stuckNegation, in: text) { groups in
+                negations.contains(groups[1].lowercased()) ? groups[1] + groups[2] + "t" : nil
+            }
+            text = replace(droppedG, in: text) { mark in mark }
+        }
+        if text.contains("fo ") { text = replace(foTo, in: text) { _ in "to" } }
+        return text
+    }
+
+    private static let loneSlash = try! NSRegularExpression(pattern: #"(?<![^\s])/(?=\s+(?:/|(?!to(?!\p{L}))\p{Ll}{2}))"#)
+    private static let spacedMark = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])(\p{L}+) (['’])(t|f|re|ll|ve|m|d|s)(?![\p{L}'’])"#)
+    private static let stuckNegation = try! NSRegularExpression(pattern: #"(?<![\p{L}'’])(\p{L}+)(['’])f(?![\p{L}'’])"#)
+    private static let droppedG = try! NSRegularExpression(pattern: #"(?<=\p{Ll}in) (['’])(?=$|[\s.,!?])"#)
+    private static let foTo = try! NSRegularExpression(pattern: #"(?<![\p{L}'’/])fo(?= \p{L})"#)
+    /// Olumsuzluk kısaltmalarının kökleri ("don't", "wasn't") ve kesmeyle kısalan zamirler ("you're", "I've").
+    static let negations: Set<String> = [
+        "don", "can", "won", "didn", "doesn", "isn", "aren", "wasn", "weren", "haven", "hasn", "hadn", "shouldn", "wouldn",
+        "couldn", "ain", "mustn", "needn",
+    ]
+    static let pronouns: Set<String> = ["i", "you", "we", "they", "he", "she", "it", "that", "there", "what", "who", "let"]
+    private static let contractionTails: Set<String> = ["t", "re", "ll", "ve", "m", "d", "s"]
+
+    /// Harf, "/" ve kesmeden oluşan, "/" içeren sözcükleri onarır.
+    private static func repairSlashWords(_ text: String) -> String {
+        let chars = Array(text)
+        var result = ""
+        var index = 0
+        func isRunChar(_ c: Character) -> Bool { (c.isASCII && c.isLetter) || c == "/" || c == "'" || c == "’" }
+        while index < chars.count {
+            guard isRunChar(chars[index]) else { result.append(chars[index]); index += 1; continue }
+            var end = index
+            while end < chars.count, isRunChar(chars[end]) { end += 1 }
+            let run = String(chars[index..<end])
+            let before = index > 0 ? chars[index - 1] : nil
+            let after = end < chars.count ? chars[end] : nil
+            let rest = String(chars[end...])
+            // "/'//" ("I'll") harfsiz olsa da kesmeli kısaltmadır.
+            if run.contains("/"), run.contains(where: { ($0.isASCII && $0.isLetter) || $0 == "'" || $0 == "’" }),
+               before?.isNumber != true, after?.isNumber != true,
+               let fixed = repairedSlashRun(run, rest: rest) {
+                result += fixed
+            } else {
+                result += run
+            }
+            index = end
+        }
+        return result
+    }
+
+    private static func repairedSlashRun(_ run: String, rest: String) -> String? {
+        // Baştaki ve sondaki kesme ("'em", alıntı) dokunulmadan kalır.
+        var body = Substring(run)
+        var lead = "", trail = ""
+        while let first = body.first, first == "'" || first == "’" { lead.append(first); body.removeFirst() }
+        while let last = body.last, last == "'" || last == "’" { trail = String(last) + trail; body.removeLast() }
+        let marks = body.filter { $0 == "'" || $0 == "’" }
+        guard marks.count <= 1 else { return nil }
+        if let markIndex = body.firstIndex(where: { $0 == "'" || $0 == "’" }) {
+            let head = String(body[..<markIndex]), tail = String(body[body.index(after: markIndex)...])
+            let realTail = tail.replacingOccurrences(of: "/", with: "l")
+            guard contractionTails.contains(realTail.lowercased()) else { return nil }
+            let fixedTail = realTail.count > 1 && realTail.allSatisfy(\.isUppercase) ? realTail.uppercased() : realTail.lowercased()
+            let fixedHead: String
+            if head == "/" { fixedHead = "I" } else if head.contains("/") {
+                guard let word = repairedSlashWord(head, lineEnd: false) else { return nil }
+                fixedHead = word
+            } else { fixedHead = head }
+            guard !fixedHead.isEmpty else { return nil }
+            return lead + fixedHead + String(body[markIndex]) + fixedTail + trail
+        }
+        let lineEnd = trail.isEmpty && rest.range(of: #"^(?:\s*$|\s+["“\p{Lu}])"#, options: .regularExpression) != nil
+        guard let word = repairedSlashWord(String(body), lineEnd: lineEnd) else { return nil }
+        return lead + word + trail
+    }
+
+    /// "/" içeren tek sözcük (kesmesiz).
+    static func repairedSlashWord(_ word: String, lineEnd: Bool) -> String? {
+        let letters = word.filter { $0.isASCII && $0.isLetter }
+        guard !letters.isEmpty, word.allSatisfy({ ($0.isASCII && $0.isLetter) || $0 == "/" }) else { return nil }
+        let parts = word.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count == 2, parts.allSatisfy({ $0.count >= 2 && knownWords.contains($0.lowercased()) }) { return nil }
+        let upper = letters.count >= 2 && letters.allSatisfy(\.isUppercase)
+        var lower = Array(word.lowercased())
+        // Harfe değen "//" "ll".
+        var i = 0
+        while i + 1 < lower.count {
+            if lower[i] == "/", lower[i + 1] == "/", (i > 0 && lower[i - 1].isLetter) || (i + 2 < lower.count && lower[i + 2].isLetter) {
+                lower[i] = "l"; lower[i + 1] = "l"; i += 2
+            } else { i += 1 }
+        }
+        let slashes = lower.indices.filter { lower[$0] == "/" }
+        var fixed: String?
+        if slashes.isEmpty {
+            fixed = String(lower)
+        } else {
+            // Tek harfin ardındaki "/" ("I/ uh," virgül okunuşu) sözcük sayılmaz.
+            guard slashes.count <= 3, slashes[0] == 0 || letters.count >= 2 else { return nil }
+            let fs = lower.indices.filter { lower[$0] == "f" }.prefix(2)
+            var hits: [String: Int] = [:]
+            func visit(_ chars: [Character], _ k: Int, _ ls: Int) {
+                if k == slashes.count {
+                    let candidate = String(chars)
+                    if knownWords.contains(candidate) { hits[candidate] = max(hits[candidate] ?? -1, ls) }
+                    return
+                }
+                let at = slashes[k]
+                for letter: Character in at == 0 ? ["l", "t", "i"] : ["l", "t"] {
+                    var next = chars
+                    next[at] = letter
+                    visit(next, k + 1, ls + (letter == "l" ? 1 : 0))
+                }
+            }
+            for mask in 0..<(1 << fs.count) {
+                var chars = lower
+                for (bit, at) in fs.enumerated() where mask & (1 << bit) != 0 { chars[at] = "t" }
+                visit(chars, 0, 0)
+            }
+            let ranked = hits.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            if let best = ranked.first, ranked.count == 1 || ranked[1].value < best.value {
+                fixed = best.key
+            } else if ranked.isEmpty {
+                let stem = String(lower.dropLast())
+                if slashes == [lower.count - 1], lineEnd, knownWords.contains(stem) {
+                    return (word.first!.isUppercase ? stem.prefix(1).uppercased() + stem.dropFirst() : stem) + "!"
+                }
+                if slashes == [0], lower.count >= 3, lower[1...].allSatisfy(\.isLetter), word.dropFirst().allSatisfy(\.isLowercase) {
+                    fixed = "l" + String(lower.dropFirst())
+                }
+            }
+        }
+        guard let result = fixed else { return nil }
+        if upper { return result.uppercased() }
+        if word.first!.isUppercase || (word.first == "/" && result.first == "i") {
+            return result.prefix(1).uppercased() + result.dropFirst()
+        }
+        return result
+    }
+
+    /// Bütün eşleşmeyi gruplarla değiştirir; nil dönerse eşleşme olduğu gibi kalır.
+    private static func replaceMatches(_ regex: NSRegularExpression, in text: String, with make: ([String]) -> String?) -> String {
+        var result = text
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            let groups = (0..<match.numberOfRanges).map { i in Range(match.range(at: i), in: text).map { String(text[$0]) } ?? "" }
+            if let replacement = make(groups) { result.replaceSubrange(range, with: replacement) }
+        }
+        return result
     }
 
     /// Konuşan adının iki noktası noktalı virgül okunur ("Jason; Here go.", "Tyrone; Y'all…", GitHub #1735 GTA 6): satırın başındaki tek büyük harfli sözcükten sonraki "; " iki nokta olur (sık sözcükler "Okay;", "Well;" dokunulmaz). Üç noktanın arasına virgül ya da tire karışır ("Hey,.. you", "Shit.-. who"): üç nokta olur. Windows ve Android aynı.

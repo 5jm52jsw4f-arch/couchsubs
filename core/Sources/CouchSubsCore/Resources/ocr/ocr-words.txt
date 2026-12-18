@@ -13,6 +13,7 @@ accident
 across
 act
 action
+actual
 actually
 add
 address
@@ -81,6 +82,7 @@ asked
 asking
 asleep
 ass
+asshole
 attack
 attention
 aunt
@@ -346,6 +348,7 @@ cute
 dad
 daddy
 damage
+dammit
 damn
 dance
 danger
@@ -553,6 +556,7 @@ feel
 feeling
 feet
 fell
+fella
 fellow
 felt
 few
@@ -1099,6 +1103,7 @@ or
 orange
 order
 ordinary
+oriental
 original
 other
 others
@@ -1589,6 +1594,7 @@ yarn
 yeah
 year
 years
+yellow
 yes
 yesterday
 yet
