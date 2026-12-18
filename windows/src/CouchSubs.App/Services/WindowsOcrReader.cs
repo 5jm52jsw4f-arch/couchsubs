@@ -212,7 +212,12 @@ public sealed class WindowsOcrReader : ITextReader
         {
             misses = 0;
         }
-        return chosen;
+        // Beyaz yazı süzgeçleri renkli konuşan adını siler, sözlük puanı adı saymaz: eşit puanda adsız okuma kazanıyordu
+        // (#1887). Seçilen okumanın adsız satırı, aynı cümleyi adıyla okuyan hazırlıktan adını alır.
+        var others = tried.Select(t => t.Reading).ToList();
+        if (raw is not null && !others.Contains(raw)) others.Add(raw);
+        if (whiteText is not null && !others.Contains(whiteText)) others.Add(whiteText);
+        return CandidateSpeakerName.Restore(chosen, others);
     }
 
     private static bool Matches(Reading reading, Func<string, bool> known)
