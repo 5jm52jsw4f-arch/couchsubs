@@ -687,8 +687,8 @@ test('TV: büyütme denemesi iki çerçeve çizer ve süresi bitince kalkar; "b�
 // TCL 4K Android TV katmanı, GTA 6 (iki kayıt): 420 yeni satırın 171'inde yeni İngilizce satırın kutusu önceki örtünün
 // dışındaydı; örtü çeviri gelene kadar eski kutuda kalıyor, geniş yeni satır yan başına çoğunlukla 40-160 piksel
 // görünüyordu. Bilgisayar yeni satırın yerini çeviriyi beklemeden gönderir ("subtitle-box"); örtü eski Türkçeyle birlikte
-// hemen yeni satıra büyür, görev satırına inmez. Çeviri gelince yeni kutuya oturur.
-test('TV: yeni satırın yeri gelince örtü çeviriyi beklemeden büyür, İngilizce yanlardan görünmez, görev satırı açık', { skip }, (t) => {
+// yeni satıra büyür (çeviri 500 ms içinde gelmediyse, #1717), görev satırına inmez. Çeviri gelince yeni kutuya oturur.
+test('TV: yeni satırın yeri gelince örtü çeviri gecikirse büyür, İngilizce yanlardan görünmez, görev satırı açık', { skip }, (t) => {
   const narrow = { left: 0.42, top: 0.88, right: 0.58, bottom: 0.924 };
   const scene = { english: GTA_LINE, objective: GTA_OBJECTIVE };
   const overlayScene = Object.assign({ ratio: 2 }, scene);
@@ -735,26 +735,38 @@ test('TV: yeni satırın yeri yalnız "Örtsün"de gösterilen altyazının ört
       return { top: Math.round(s.top), bottom: Math.round(s.bottom) }; })()`;
     const send = (data) => `__send('subtitle', ${JSON.stringify(Object.assign({ duration: 8000 }, data))});`;
     const grow = `__send('subtitle-box', ${JSON.stringify({ box: GTA_LINE })});`;
+    // Örtü yeni satıra ancak çeviri 500 ms içinde gelmezse büyür (#1717): adımlar arasında 600 ms beklenir.
     const events = `var out = {};
-      __send('style', ${JSON.stringify(tvStyle('cover', 20))});
-      ${grow} out.empty = ${rect};
-      ${send({ text: 'Tamam.', box: narrow })} out.first = ${rect};
-      ${grow} out.grown = ${rect};
-      ${grow} out.again = ${rect};
-      ${send({ text: 'Tamam.', box: narrow })} out.sameText = ${rect};
-      __send('style', ${JSON.stringify(tvStyle('above', 20))});
-      ${send({ text: 'Başka.', box: narrow })} out.aboveBefore = ${box()};
-      ${grow} out.aboveAfter = ${box()};
-      var pre = document.createElement('pre'); pre.id = 'result';
-      pre.textContent = btoa(JSON.stringify(out)); document.body.appendChild(pre);`;
-    const m = result(run(['--virtual-time-budget=31000', '--dump-dom', tvPage(temp, events, { english: GTA_LINE })], temp));
+      var steps = [
+        function () { __send('style', ${JSON.stringify(tvStyle('cover', 20))}); ${grow} },
+        function () { out.empty = ${rect}; ${send({ text: 'Tamam.', box: narrow })} out.first = ${rect}; ${grow} out.early = ${rect}; },
+        function () { out.grown = ${rect}; ${grow} },
+        function () { out.again = ${rect}; ${send({ text: 'Tamam.', box: narrow })} out.sameText = ${rect}; },
+        // Çeviri 500 ms içinde geldi: araya boş büyümüş örtü girmez, örtü doğrudan yeni satırın kutusuna oturur.
+        function () { ${grow} },
+        function () { out.quickBefore = ${rect}; },
+        function () { ${send({ text: 'Bir bardak su daha.', box: GTA_LINE })} out.quick = ${rect}; },
+        function () { out.quickAfter = ${rect};
+          __send('style', ${JSON.stringify(tvStyle('above', 20))});
+          ${send({ text: 'Başka.', box: narrow })} out.aboveBefore = ${box()}; ${grow} },
+        function () { out.aboveAfter = ${box()};
+          var pre = document.createElement('pre'); pre.id = 'result';
+          pre.textContent = btoa(JSON.stringify(out)); document.body.appendChild(pre); }
+      ];
+      var delays = [0, 600, 600, 600, 600, 300, 100, 600, 600];
+      (function next(i) { if (i < steps.length) setTimeout(function () { steps[i](); next(i + 1); }, delays[i]); })(0);`;
+    const m = result(run(['--virtual-time-budget=36000', '--dump-dom', tvPage(temp, events, { english: GTA_LINE })], temp));
     const info = JSON.stringify(m);
     assert.equal(m.empty, null, 'altyazı yokken örtü çizilmemeli: ' + info);
+    assert.deepEqual(m.early, m.first, 'örtü yeni satıra hemen büyümemeli (500 ms beklenir): ' + info);
     assert.ok(m.grown.left < m.first.left - 100 && m.grown.right > m.first.right + 100, 'yanlara büyümeli: ' + info);
     assert.ok(Math.abs(m.grown.bottom - m.first.bottom) <= 1, 'alt kenar yerinde: ' + info);
     assert.deepEqual(m.again, m.grown, 'aynı kutu yeniden gelince değişmemeli: ' + info);
     // Yeni satırın çevirisi eskisiyle aynı çıktı: örtü yeni satırın kutusuna oturur.
     assert.deepEqual(m.sameText, m.first, 'aynı çeviri yeni kutuya oturmalı: ' + info);
+    assert.deepEqual(m.quickBefore, m.first, 'çeviri beklenirken 300. ms\'de örtü büyümemeli: ' + info);
+    assert.ok(m.quick.left < m.first.left - 100, 'çeviri yeni kutuya oturmalı: ' + info);
+    assert.deepEqual(m.quickAfter, m.quick, 'çeviriden sonra bekleyen büyüme çalışmamalı: ' + info);
     assert.deepEqual(m.aboveAfter, m.aboveBefore, '"Üstünde" yerleşimi değişmemeli: ' + info);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

@@ -33,6 +33,7 @@ function render() {
     var regionBoxes = {}, MISSION_ID = 'auto-mission';
     var hideTimer = null, shownAt = 0, diag = {};
     function renderDiag() {}
+    function cancelCoverGrow() {}
     function hidePrevious() {}
     ${app.indexOf('  var pageProbe = null;') >= 0 ? app.slice(app.indexOf('  var pageProbe = null;'), app.indexOf('\n  var server = null;')) : ''}
     ${app.slice(start, end)}

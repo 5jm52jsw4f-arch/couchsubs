@@ -1,0 +1,1 @@
+0.9.145: "Üstünü örtsün"de çeviri hemen geliyorsa önce boş siyah kutu görünmüyor.

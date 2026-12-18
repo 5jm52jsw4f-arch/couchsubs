@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '0.9.144';
+  var APP_VERSION = '0.9.145';
   var t = window.t;
   var config = window.COUCHSUBS_CONFIG || {};
   var platform = window.COUCHSUBS_PLATFORM;
@@ -932,9 +932,30 @@
   // dışındaydı, yan başına çoğunlukla 40-160 piksel; yan payı 12'den 24 piksele çıksa yalnız ~8'i örtülürdü). Çeviri henüz
   // yok, satır başka: aynı çeviri denetimine (sameLineBox) girmez. Görev satırının yeri biliniyorsa örtü ona inmez. Eski
   // bilgisayar olayı göndermez, eski TV uygulaması yok sayar.
+  //
+  // Örtü hemen değil, çeviri COVER_GROW_DELAY_MS içinde gelmezse büyür (#1717, CS-6QFTRU). 0.9.143'ten beri örtü her
+  // motor satırında önce eski Türkçeyle boş bir siyah kutu olarak büyüyor, Türkçe ~0,3 sn sonra (DeepL ortanca 281 ms, %90'ı
+  // 406 ms) geliyordu: kullanıcı "önce siyah arka plan, sonra çeviri çiziliyor, geç" diye gördü. Çeviri bu sürede gelirse
+  // örtü doğrudan yeni satırın kutusuna oturur (showSubtitle bekleyen büyümeyi iptal eder); gecikirse İngilizce yine
+  // yanlardan görünmez.
+  var COVER_GROW_DELAY_MS = 500;
+  var coverGrowTimer = null;
+  function cancelCoverGrow() {
+    clearTimeout(coverGrowTimer);
+    coverGrowTimer = null;
+  }
   function coverNewLine(box) {
     var next = validBox(box);
     if (!next || placement !== 'cover' || SUBTITLE_BAND || shownParagraphs || !currentBox ||
+        $('subtitle').className === 'hidden') return;
+    cancelCoverGrow();
+    coverGrowTimer = setTimeout(function () {
+      coverGrowTimer = null;
+      growCover(next);
+    }, COVER_GROW_DELAY_MS);
+  }
+  function growCover(next) {
+    if (placement !== 'cover' || SUBTITLE_BAND || shownParagraphs || !currentBox ||
         $('subtitle').className === 'hidden') return;
     var shown = currentBox;
     var line = Math.max(next.bottom - next.top, shown.bottom - shown.top);
@@ -1427,6 +1448,8 @@
   // replaces: bilgisayar bu satırı öncekinin uzamış ya da düzelmiş okuması saydı (bkz. replacesCurrent).
   function showSubtitle(text, duration, box, paragraphs, replaces, speakers) {
     var now = Date.now();
+    // Çeviri geldi: örtünün yeni satıra önden büyümesi gerekmez (bkz. coverNewLine).
+    cancelCoverGrow();
     var current = rawText('subtitle-text');
     // Ekrandaki çevirinin aynısı (bilgisayar "replace" ile ya da yeni satır diye göndermiş olsun): kutu büyümez.
     var reread = !paragraphs && $('subtitle').className !== 'hidden' && current === text && boxFromLine;
@@ -1484,6 +1507,7 @@
   // reason: yazıyı neyin kaldırdığı; panelde görünen süreyle birlikte sebebi gösterir.
   function hideSubtitle(reason) {
     clearTimeout(hideTimer);
+    cancelCoverGrow();
     if ($('subtitle').className !== 'hidden') {
       diag.lastHide = (reason || '?') + ' ' + (Date.now() - shownAt) + 'ms';
       renderDiag();
