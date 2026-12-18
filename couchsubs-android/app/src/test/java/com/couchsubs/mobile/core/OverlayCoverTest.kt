@@ -34,4 +34,29 @@ class OverlayCoverTest {
             assertEquals(item.toString(), item.getBoolean("shown"), OverlayCover.darknessFixedByCover(placement, item.getInt("background")))
         }
     }
+
+    /**
+     * Ortak vakalar fixtures/tight-cover.json (Mac OverlayCoverTests, Windows OverlayPlacementTests aynı): "Sıkı örtü"
+     * varsayılan kapalı, TV'ye `tightCover` gider, anahtar yalnız "Örtsün"de görünür.
+     */
+    @Test
+    fun sharedTightCoverCases() {
+        val tight = JSONObject(Fixtures.text("tight-cover.json"))
+        assertEquals(false, SubtitleStyle().tightCover)
+        val stored = tight.getJSONArray("stored")
+        assertTrue(stored.length() > 0)
+        for (i in 0 until stored.length()) {
+            val item = stored.getJSONObject(i)
+            val expected = item.getBoolean("tightCover")
+            val style = SubtitleStyle(tightCover = item.getJSONObject("style").optBoolean("tightCover", false))
+            assertEquals(item.toString(), expected, style.tightCover)
+            assertTrue(item.toString(), SubtitleServer.styleFrame(style).contains("\"tightCover\":$expected"))
+        }
+        val shown = tight.getJSONArray("shown")
+        for (i in 0 until shown.length()) {
+            val item = shown.getJSONObject(i)
+            val placement = SubtitlePlacement.valueOf(item.getString("placement").uppercase())
+            assertEquals(item.toString(), item.getBoolean("shown"), OverlayCover.tightCoverShown(placement))
+        }
+    }
 }

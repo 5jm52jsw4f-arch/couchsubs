@@ -1031,6 +1031,8 @@
     <string name="ss_pack_settings_note">Paketleri açıp kapatma, Yalnız Paket ve oyun sorusu Ayarlar › Çeviri\'de.</string>
     <string name="ss_technical">Teknik Ayarlar</string>
     <string name="ss_placement_cover_note">Türkçe satır İngilizce altyazının üstünü örter.</string>
+    <string name="ss_tight_cover">Sıkı örtü (iç boşluksuz)</string>
+    <string name="ss_tight_cover_note">Kutu İngilizce satıra tam oturur; yazı kenara yakın durur.</string>
     <string name="ss_placement_above_note">Türkçe satır İngilizce altyazının hemen üstünde durur.</string>
     <string name="ss_placement_below_note">Türkçe satır İngilizce altyazının hemen altında durur.</string>
     <string name="ss_placement_fixed_note">Türkçe satır hep seçtiğiniz yükseklikte durur.</string>

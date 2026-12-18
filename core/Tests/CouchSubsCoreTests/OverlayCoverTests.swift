@@ -55,6 +55,33 @@ final class OverlayCoverTests: XCTestCase {
         }
     }
 
+    /// Ortak vakalar Fixtures/tight-cover.json (Windows OverlayPlacementTests, Android OverlayCoverTest aynı): "Sıkı örtü"
+    /// varsayılan ve eski kayıtta kapalı, TV'ye `tightCover` gider, anahtar yalnız "Örtsün"de görünür.
+    func testSharedTightCoverCases() throws {
+        struct Shown: Decodable { let placement: String; let shown: Bool }
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/tight-cover.json")
+        let data = try Data(contentsOf: url)
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let stored = try XCTUnwrap(root["stored"] as? [[String: Any]])
+        XCTAssertFalse(stored.isEmpty)
+        XCTAssertFalse(SubtitleStyle().tightCover)
+        for item in stored {
+            let styleData = try JSONSerialization.data(withJSONObject: try XCTUnwrap(item["style"]))
+            let style = try JSONDecoder().decode(SubtitleStyle.self, from: styleData)
+            let expected = try XCTUnwrap(item["tightCover"] as? Bool)
+            XCTAssertEqual(style.tightCover, expected, "\(item)")
+            XCTAssertEqual(style.json["tightCover"] as? Bool, expected, "\(item)")
+            // Kaydedilip geri okunur.
+            let again = try JSONDecoder().decode(SubtitleStyle.self, from: JSONEncoder().encode(style))
+            XCTAssertEqual(again.tightCover, expected, "\(item)")
+        }
+        struct Fixture: Decodable { let shown: [Shown] }
+        for item in try JSONDecoder().decode(Fixture.self, from: data).shown {
+            let placement = try XCTUnwrap(SubtitlePlacement(rawValue: item.placement))
+            XCTAssertEqual(OverlayCover.tightCoverShown(placement: placement), item.shown, "\(item)")
+        }
+    }
+
     func testBoxesThatAreNotASubtitleKeepTheTextSizedBox() {
         let screen = CGSize(width: 1920, height: 1080)
         XCTAssertNil(OverlayCover.size(of: nil, screen: screen, scale: 1))

@@ -1,0 +1,14 @@
+{
+  "_": "\"Sıkı örtü (iç boşluksuz)\" ayarı (style.tightCover): varsayılan kapalı, eski kayıtta da kapalı; TV'ye ve OBS'e style olayında 'tightCover'; Ayarlar › Altyazı › Türkçenin Yeri altında yalnız 'Üstünü örtsün' seçiliyken görünür. Mac/iPhone OverlayCoverTests.swift, Windows OverlayPlacementTests.cs ve Android OverlayCoverTest.kt aynı dosyayı okur (Android kopyası app/src/test/resources/fixtures). 'stored' alan adları Mac/iPhone ve TV adlarıdır (Windows kaydı PascalCase: TightCover).",
+  "stored": [
+    { "name": "eski kayıt: alan yok", "style": { "fontSize": 46, "placement": "cover" }, "tightCover": false },
+    { "name": "açık", "style": { "fontSize": 46, "placement": "cover", "tightCover": true }, "tightCover": true },
+    { "name": "kapalı", "style": { "fontSize": 46, "tightCover": false }, "tightCover": false }
+  ],
+  "shown": [
+    { "placement": "cover", "shown": true },
+    { "placement": "above", "shown": false },
+    { "placement": "below", "shown": false },
+    { "placement": "fixed", "shown": false }
+  ]
+}

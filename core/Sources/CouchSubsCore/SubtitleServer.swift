@@ -115,6 +115,9 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
     public var hdmiInput: Int?
     /// Katmanda TV resmi büyütüyor mu; yalnız Android TV uygulaması kullanır. TV'ye `overlayZoom`.
     public var overlayZoom: TVOverlayZoom
+    /// "Sıkı örtü (iç boşluksuz)": "Üstünü örtsün"de kutu İngilizce satıra tam oturur, yazının dikey iç boşluğu yok (TV ve
+    /// OBS çizer). Varsayılan kapalı: örtüde de olağan iç boşluk. TV'ye `tightCover`; eski TV uygulaması tanımaz.
+    public var tightCover: Bool
 
     public static let defaultBackgroundColor = "#101014"
 
@@ -123,7 +126,7 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
                 textColor: SubtitleTextColor = .white, displayMode: TVDisplayMode = .auto, stackPrevious: Bool = true,
                 backgroundColor: String = SubtitleStyle.defaultBackgroundColor, textHex: String? = nil, nameColorMode: NameColorMode = .speaker,
                 nameHex: String? = nil, characterColors: [String: String] = [:], nameOnly: Bool = false, hdmiInput: Int? = nil,
-                overlayZoom: TVOverlayZoom = .auto) {
+                overlayZoom: TVOverlayZoom = .auto, tightCover: Bool = false) {
         self.fontSize = fontSize
         self.bottomPercent = bottomPercent
         self.placement = placement
@@ -142,11 +145,12 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
         self.nameOnly = nameOnly
         self.hdmiInput = hdmiInput
         self.overlayZoom = overlayZoom
+        self.tightCover = tightCover
     }
 
     private enum CodingKeys: String, CodingKey {
         case fontSize, bottomPercent, placement, background, backgroundShape, corners, bold, textColor, displayMode, stackPrevious
-        case backgroundColor, textHex, nameColorMode, nameHex, characterColors, nameOnly, hdmiInput, overlayZoom
+        case backgroundColor, textHex, nameColorMode, nameHex, characterColors, nameOnly, hdmiInput, overlayZoom, tightCover
     }
 
     /// Eski sürümün kaydettiği ayarlarda yeni alanlar yoktur; eksikler varsayılanla dolar.
@@ -173,6 +177,8 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
         nameOnly = (try? values.decodeIfPresent(Bool.self, forKey: .nameOnly)) ?? defaults.nameOnly
         hdmiInput = ((try? values.decodeIfPresent(Int.self, forKey: .hdmiInput)) ?? nil).flatMap { (1...4).contains($0) ? $0 : nil }
         overlayZoom = (try? values.decodeIfPresent(TVOverlayZoom.self, forKey: .overlayZoom)) ?? defaults.overlayZoom
+        // Eski kayıtta alan yok ya da bozuk: kapalı (olağan iç boşluk).
+        tightCover = (try? values.decodeIfPresent(Bool.self, forKey: .tightCover)) ?? defaults.tightCover
     }
 
     /// Bizim çizdiğimiz kutunun köşe yarıçapı: "Köşeli"de 0, yoksa `radius`.
@@ -190,7 +196,7 @@ public struct SubtitleStyle: Codable, Equatable, Sendable {
          "background": max(0, min(100, background)), "backgroundShape": backgroundShape.rawValue, "corners": corners.rawValue, "bold": bold, "textColor": textColor.rawValue,
          "displayMode": displayMode.rawValue, "stackPrevious": stackPrevious,
          "backgroundColor": backgroundColor, "nameOnly": nameOnly, "wholeLine": nameColorMode == .line,
-         "overlayZoom": overlayZoom.rawValue]
+         "overlayZoom": overlayZoom.rawValue, "tightCover": tightCover]
             .merging(textHex.map { ["textHex": $0] } ?? [:]) { $1 }
             .merging(hdmiInput.map { ["hdmiInput": $0] } ?? [:]) { $1 }
     }

@@ -147,6 +147,19 @@ function render(width, height) {
     result.cornersSquare = corners();
     fire('style', {fontSize:48, placement:'cover', backgroundShape:'box', corners:'round'});
     result.cornersRound = corners();
+    // "Sıkı örtü" (style.tightCover): örtüde dikey iç boşluk yok, yanlarda 0.3em, satır 1.0; varsayılan olağan boşluk.
+    function pad() {
+      var cs = getComputedStyle(document.getElementById('line'));
+      return { top: parseFloat(cs.paddingTop), left: parseFloat(cs.paddingLeft), line: parseFloat(cs.lineHeight),
+        font: parseFloat(cs.fontSize) };
+    }
+    var shortEng = {left:.4,top:.9,right:.6,bottom:.92};
+    fire('subtitle', {text:'Tamam.', duration:8000, box:shortEng});
+    result.padNormal = pad();
+    fire('style', {fontSize:48, placement:'cover', backgroundShape:'box', tightCover:true});
+    fire('subtitle', {text:'Tamam.', duration:8000, box:shortEng});
+    result.padTight = pad();
+    fire('style', {fontSize:48, placement:'cover', backgroundShape:'box'});
     fire('region', {id:'mission', text:''});
     fire('region', {id:'game-phone', text:''});
     fire('region', {id:'preset-help', text:''});
@@ -296,6 +309,10 @@ for (const [width, height] of [[1920, 1080], [1280, 720]]) {
       }
       assert.notEqual(r.cornersSquare.phone, 'yok', detail);
       assert.notEqual(r.cornersSquare.phone, '0px', 'telefon balonu oyunun şeklini korumalı: ' + detail);
+      const pads = JSON.stringify({ normal: r.padNormal, tight: r.padTight });
+      assert.ok(r.padNormal.top >= 0.25 * r.padNormal.font - 0.6 && Math.abs(r.padNormal.left - 0.6 * r.padNormal.font) < 0.6, pads);
+      assert.ok(r.padTight.top === 0 && Math.abs(r.padTight.left - 0.3 * r.padTight.font) < 0.6, pads);
+      assert.ok(Math.abs(r.padTight.line - r.padTight.font) < 0.6, pads);
     });
     await t.test('altyazı görev satırını örtmez; yer kalkınca yerine döner (TV 0.9.120 ile aynı)', () => {
       const detail = JSON.stringify({ old: r.objectiveOld, keep: r.objectiveKeep, gone: r.objectiveGone, event: r.objectiveEvent,

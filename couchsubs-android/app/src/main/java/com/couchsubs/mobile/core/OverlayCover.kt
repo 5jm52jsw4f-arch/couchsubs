@@ -26,4 +26,10 @@ object OverlayCover {
      */
     fun darknessFixedByCover(placement: SubtitlePlacement, background: Int): Boolean =
         placement == SubtitlePlacement.COVER && background > 0
+
+    /**
+     * Ayarlar › Altyazı › Türkçenin Yeri altındaki "Sıkı örtü (iç boşluksuz)" anahtarı görünsün mü: yalnız "Üstünü örtsün"de
+     * (ayar öbür yerleşimlerde hiçbir şeyi değiştirmez). Ortak vakalar fixtures/tight-cover.json (Mac, Windows aynı).
+     */
+    fun tightCoverShown(placement: SubtitlePlacement): Boolean = placement == SubtitlePlacement.COVER
 }

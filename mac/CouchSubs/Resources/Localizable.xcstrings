@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Tight cover (no padding)": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Tight cover (no padding)"}}, "tr": {"stringUnit": {"state": "translated", "value": "Sıkı örtü (iç boşluksuz)"}}}},
+    "The box fits the English line exactly; the text sits close to the edge.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The box fits the English line exactly; the text sits close to the edge."}}, "tr": {"stringUnit": {"state": "translated", "value": "Kutu İngilizce satıra tam oturur; yazı kenara yakın durur."}}}},
     "Game packs are only used for English games.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Game packs are only used for English games."}}, "tr": {"stringUnit": {"state": "translated", "value": "Oyun paketleri yalnız İngilizce oyunda kullanılır."}}}},
     "To install, type the 6-character Passphrase shown in the Developer Mode app on the TV.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "To install, type the 6-character Passphrase shown in the Developer Mode app on the TV."}}, "tr": {"stringUnit": {"state": "translated", "value": "Kurmak için TV'deki Developer Mode uygulamasında görünen 6 karakterli Passphrase'i yazın."}}}},
     "Select the TV above or type its address.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Select the TV above or type its address."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'yi yukarıdan seçin ya da adresini yazın."}}}},

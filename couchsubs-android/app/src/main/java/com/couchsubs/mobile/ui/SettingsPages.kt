@@ -465,6 +465,14 @@ private fun PlacementTile() {
                 settings.tvPlacement = placement
             }
         }
+        // "Sıkı örtü": yalnız Örtsün'de görünür (OverlayCover.tightCoverShown; Mac, iPhone ve Windows ile aynı).
+        if (OverlayCover.tightCoverShown(placement)) {
+            var tight by remember { mutableStateOf(settings.tightCover) }
+            SwitchRow(stringResource(R.string.ss_tight_cover), stringResource(R.string.ss_tight_cover_note), tight) {
+                tight = it
+                settings.tightCover = it
+            }
+        }
         if (placement == SubtitlePlacement.FIXED) {
             SliderRow(stringResource(R.string.settings_position_height), "%${bottomPercent.toInt()}", bottomPercent,
                 { bottomPercent = it; settings.tvBottomPercent = it.toInt() }, valueRange = 0f..85f,

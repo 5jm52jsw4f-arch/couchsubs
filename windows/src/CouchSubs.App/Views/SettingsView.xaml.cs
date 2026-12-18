@@ -46,6 +46,7 @@ public partial class SettingsView : UserControl
         GeminiPaidTier.IsChecked = settings.GeminiPaidTier;
         Position.Value = settings.Style.BottomPercent;
         ShowPlacement(settings.Style.Placement);
+        TightCover.IsChecked = settings.Style.TightCover;
         BackgroundShape.SelectedItem = BackgroundShape.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag == settings.Style.BackgroundShape.ToString());
         StackPrevious.IsChecked = settings.Style.StackPrevious;
         MisreadWait.Value = settings.MisreadWaitMs / 1000.0;
@@ -1869,6 +1870,14 @@ public partial class SettingsView : UserControl
             _ => "The Turkish line covers the English subtitle.",
         }];
         FixedPanel.Visibility = placement == SubtitlePlacement.Fixed ? Visibility.Visible : Visibility.Collapsed;
+        TightCover.Visibility = OverlayPlacement.TightCoverShown(placement) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Türkçenin Yeri › Örtsün › Sıkı örtü (iç boşluksuz): TV ve OBS'te örtüde yazının dikey iç boşluğu yok.</summary>
+    private void OnTightCover(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        Update(s => s with { Style = s.Style with { TightCover = TightCover.IsChecked == true } });
     }
 
     private void OnBackgroundShape(object sender, SelectionChangedEventArgs e)

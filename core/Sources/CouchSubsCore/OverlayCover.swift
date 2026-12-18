@@ -43,6 +43,13 @@ public enum OverlayCover {
     public static func darknessFixedByCover(placement: SubtitlePlacement, background: Int) -> Bool {
         placement == .cover && background > 0
     }
+
+    /// Ayarlar › Altyazı › Türkçenin Yeri altındaki "Sıkı örtü (iç boşluksuz)" anahtarı görünsün mü: yalnız "Üstünü
+    /// örtsün"de (ayar öbür yerleşimlerde hiçbir şeyi değiştirmez). Ortak vakalar Fixtures/tight-cover.json (Windows
+    /// OverlayPlacement.TightCoverShown, Android OverlayCover.tightCoverShown aynı).
+    public static func tightCoverShown(placement: SubtitlePlacement) -> Bool {
+        placement == .cover
+    }
 }
 
 /// "Örtsün" yerleşiminde yazı boyu sabittir (TV ve OBS sayfası aynı kuralı uygular; Windows: CoverFontScale): her satır

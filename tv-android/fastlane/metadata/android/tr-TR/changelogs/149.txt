@@ -1,0 +1,1 @@
+0.9.146: "Üstünü örtsün"de altyazı kutusunun iç boşluğu geri geldi; yazı kutunun kenarına yapışmıyor.

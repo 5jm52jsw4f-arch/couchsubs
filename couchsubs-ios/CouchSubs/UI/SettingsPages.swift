@@ -322,6 +322,12 @@ private struct SubtitlesPage: View {
                     SegmentedTabs(options: [SubtitlePlacement.cover: "Cover", .above: "Above", .below: "Below", .fixed: "Fixed"],
                                   selection: $model.settings.style.placement)
                 }
+                // "Sıkı örtü" yalnız Örtsün'de (OverlayCover.tightCoverShown; Mac, Windows, Android ile aynı).
+                if OverlayCover.tightCoverShown(placement: model.settings.style.placement) {
+                    SettingSwitch(title: "Tight cover (no padding)",
+                                  subtitle: "The box fits the English line exactly; the text sits close to the edge.",
+                                  isOn: $model.settings.style.tightCover)
+                }
                 if model.settings.style.placement == .fixed {
                     DSSliderRow(title: "Height on screen", valueText: "%\(model.settings.style.bottomPercent)",
                                 value: Binding(get: { Double(model.settings.style.bottomPercent) },

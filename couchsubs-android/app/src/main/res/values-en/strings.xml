@@ -1021,6 +1021,8 @@
     <string name="ss_pack_settings_note">Packs on or off, Pack Only and the game question are in Settings › Translation.</string>
     <string name="ss_technical">Technical Settings</string>
     <string name="ss_placement_cover_note">The Turkish line covers the English subtitle.</string>
+    <string name="ss_tight_cover">Tight cover (no padding)</string>
+    <string name="ss_tight_cover_note">The box fits the English line exactly; the text sits close to the edge.</string>
     <string name="ss_placement_above_note">The Turkish line sits just above the English subtitle.</string>
     <string name="ss_placement_below_note">The Turkish line sits just below the English subtitle.</string>
     <string name="ss_placement_fixed_note">The Turkish line always stays at the height you choose.</string>

@@ -85,6 +85,11 @@ data class SubtitleStyle(
     val hdmiInput: Int? = null,
     /** Katmanda TV resmi büyütüyor mu (Ayarlar › TV görüntüyü büyütüyor mu). TV'ye `overlayZoom`. */
     val overlayZoom: TvOverlayZoom = TvOverlayZoom.AUTO,
+    /**
+     * "Sıkı örtü (iç boşluksuz)": "Üstünü örtsün"de kutu İngilizce satıra tam oturur, yazının dikey iç boşluğu yok (TV ve
+     * OBS). Varsayılan kapalı: örtüde de olağan iç boşluk. TV'ye `tightCover` (Mac/iPhone, Windows SubtitleStyle ile aynı).
+     */
+    val tightCover: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_BACKGROUND_COLOR = "#101014"
@@ -527,6 +532,7 @@ class SubtitleServer(
                 "setApart" to setApart,
                 "stackPrevious" to style.stackPrevious,
                 "textColor" to style.textColor.name.lowercase(Locale.ROOT),
+                "tightCover" to style.tightCover,
                 // Mac/iPhone SubtitleStyle.json ile aynı alanlar; textHex ve hdmiInput yalnız seçildiyse gider.
                 "backgroundColor" to (SubtitleStyle.hex(style.backgroundColor) ?: SubtitleStyle.DEFAULT_BACKGROUND_COLOR),
                 "nameOnly" to style.nameOnly,

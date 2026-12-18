@@ -93,6 +93,13 @@ public static class OverlayPlacement
         placement == CouchSubs.Core.SubtitlePlacement.Cover && background > 0;
 
     /// <summary>
+    /// Ayarlar › Altyazı › Türkçenin Yeri altındaki "Sıkı örtü (iç boşluksuz)" anahtarı görünsün mü: yalnız "Üstünü örtsün"de
+    /// (Mac/iPhone OverlayCover.tightCoverShown, Android aynı; ortak vakalar Fixtures/tight-cover.json).
+    /// </summary>
+    public static bool TightCoverShown(CouchSubs.Core.SubtitlePlacement placement) =>
+        placement == CouchSubs.Core.SubtitlePlacement.Cover;
+
+    /// <summary>
     /// Kayıtlı yer ya da çalışma alanının altında ortada, %70 genişlikte. Kayıt bir ekranın adını taşıyorsa ve o ekran
     /// bağlıysa yer o ekrana göre hesaplanır (ekranların dizilişi değişse de pencere aynı ekranda kalır); ekran artık
     /// yoksa ya da eski kayıtsa tüm ekranlardaki yeri, o da görünmüyorsa varsayılan yer. <paramref name="height"/> yazı

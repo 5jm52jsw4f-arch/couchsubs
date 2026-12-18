@@ -656,6 +656,23 @@ public class SubtitleServerTests
         Assert.Equal(10, new SubtitleStyle().Corner(10));
     }
 
+    /// "Sıkı örtü (iç boşluksuz)" TV'ye "tightCover" olarak gider; varsayılan kapalı.
+    [Fact]
+    public async Task TightCoverGoesToTheTv()
+    {
+        using var server = new SubtitleServer(0);
+        var port = await server.StartAsync();
+        server.SendStyle(new SubtitleStyle(TightCover: true));
+
+        using var response = await Http.GetAsync($"http://127.0.0.1:{port}/events", HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        string? data = null;
+        while (await reader.ReadLineAsync() is { } line)
+            if (line.StartsWith("data:")) { data = line; break; }
+        Assert.Contains("\"tightCover\":true", data);
+        Assert.False(new SubtitleStyle().TightCover);
+    }
+
     [Fact]
     public void DisplayModeIsSavedAndOldSettingsStayInsideTheApp()
     {

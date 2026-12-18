@@ -314,7 +314,12 @@ function home(s) {
     [[36, t('Küçük', 'Small')], [46, t('Orta', 'Medium')], [58, t('Büyük', 'Large')], [72, t('Çok büyük', 'Extra large')]].map(function (o) { return '<option value="' + o[0] + '"' + (style.fontSize === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
     '<label for="placement">' + t('Çevirinin yeri', 'Translation position') + '</label><select id="placement" data-style="placement">' +
     [['Cover', t('İngilizce altyazının üstünü örter', 'Covers the original subtitle')], ['Above', t('İngilizce altyazının üstünde', 'Above the original')], ['Below', t('İngilizce altyazının altında', 'Below the original')], ['Fixed', t('Ekranın altında sabit', 'Fixed at the bottom')]]
-      .map(function (o) { return '<option value="' + o[0] + '"' + (style.placement === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+      .map(function (o) { return '<option value="' + o[0] + '"' + (style.placement === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+    // "Sıkı örtü" yalnız Örtsün'de (Mac, Windows, iPhone, Android ile aynı; OverlayPlacement.TightCoverShown).
+    (style.placement === 'Cover' ? '<label><input type="checkbox" id="tightCover" data-style="tightCover"' + (style.tightCover ? ' checked' : '') + '> ' +
+      t('Sıkı örtü (iç boşluksuz)', 'Tight cover (no padding)') + '</label><p class="muted">' +
+      t('Kutu İngilizce satıra tam oturur; yazı kenara yakın durur.', 'The box fits the English line exactly; the text sits close to the edge.') + '</p>' : '') +
+    '</div>' +
 
     online(s) +
 
@@ -393,7 +398,7 @@ document.addEventListener('change', function (e) {
     run('settings', 'POST', '/api/settings', { region: r });
   } else if (el.dataset.style) {
     var style = Object.assign({}, state.settings.style);
-    style[el.dataset.style] = el.dataset.style === 'fontSize' ? Number(el.value) : el.value;
+    style[el.dataset.style] = el.type === 'checkbox' ? el.checked : el.dataset.style === 'fontSize' ? Number(el.value) : el.value;
     run('settings', 'POST', '/api/settings', { style: style });
   }
 });

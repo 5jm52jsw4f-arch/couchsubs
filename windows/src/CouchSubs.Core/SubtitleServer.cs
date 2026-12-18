@@ -61,6 +61,8 @@ public enum SubtitleCorners
 /// <param name="HdmiInput">Kurulumda seçilen TV girişi (1–4); yoksa null. TV'ye <c>hdmiInput</c>.</param>
 /// <param name="Corners">Kutunun köşeleri. TV'ye <c>corners</c> ("round"/"square"); eski TV uygulamaları tanımaz, yuvarlak çizer.</param>
 /// <param name="OverlayZoom">Katmanda TV resmi büyütüyor mu (Ayarlar › TV görüntüyü büyütüyor mu). TV'ye <c>overlayZoom</c>.</param>
+/// <param name="TightCover">"Sıkı örtü (iç boşluksuz)": "Üstünü örtsün"de kutu İngilizce satıra tam oturur, yazının dikey iç
+/// boşluğu yok (TV ve OBS çizer). Varsayılan kapalı; eski kayıtta da kapalı. TV'ye <c>tightCover</c>.</param>
 public sealed record SubtitleStyle(
     int FontSize = 46,
     int BottomPercent = 7,
@@ -79,7 +81,8 @@ public sealed record SubtitleStyle(
     bool NameOnly = false,
     int? HdmiInput = null,
     SubtitleCorners Corners = SubtitleCorners.Round,
-    TvOverlayZoom OverlayZoom = TvOverlayZoom.Auto)
+    TvOverlayZoom OverlayZoom = TvOverlayZoom.Auto,
+    bool TightCover = false)
 {
     public const string DefaultBackgroundColor = "#101014";
 
@@ -1554,6 +1557,7 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
             ["setApart"] = setApart,
             ["stackPrevious"] = style.StackPrevious,
             ["textColor"] = style.TextColor.ToString().ToLowerInvariant(),
+            ["tightCover"] = style.TightCover,
         };
         // Yeni alanlar (TV 0.9.77+); eski TV tanımaz, eskisi gibi çizer.
         if (SubtitleStyle.Hex(style.TextHex) is { } text) json["textHex"] = text;

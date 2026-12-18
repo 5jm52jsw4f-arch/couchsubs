@@ -84,6 +84,37 @@ public class OverlayPlacementTests
         }
     }
 
+    /// <summary>
+    /// Ortak vakalar core/Tests/CouchSubsCoreTests/Fixtures/tight-cover.json (Mac OverlayCoverTests, Android OverlayCoverTest
+    /// aynı): "Sıkı örtü" varsayılan ve eski kayıtta kapalı, kaydedilip geri okunur, anahtar yalnız "Örtsün"de görünür.
+    /// </summary>
+    [Fact]
+    public void SharedTightCoverCases()
+    {
+        var path = System.IO.Path.GetFullPath(System.IO.Path.Combine(FixtureDirectory(), "tight-cover.json"));
+        using var fixture = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        Assert.False(new CouchSubs.Core.SubtitleStyle().TightCover);
+        var stored = fixture.RootElement.GetProperty("stored").EnumerateArray().ToList();
+        Assert.NotEmpty(stored);
+        foreach (var item in stored)
+        {
+            // Windows kaydı PascalCase; değerler aynı.
+            var style = item.GetProperty("style");
+            var tight = style.TryGetProperty("tightCover", out var value) && value.GetBoolean();
+            var json = tight || style.TryGetProperty("tightCover", out _)
+                ? "{\"FontSize\":46,\"TightCover\":" + (tight ? "true" : "false") + "}" : "{\"FontSize\":46}";
+            var loaded = System.Text.Json.JsonSerializer.Deserialize<CouchSubs.Core.SubtitleStyle>(json)!;
+            Assert.Equal(item.GetProperty("tightCover").GetBoolean(), loaded.TightCover);
+            var again = System.Text.Json.JsonSerializer.Deserialize<CouchSubs.Core.SubtitleStyle>(System.Text.Json.JsonSerializer.Serialize(loaded))!;
+            Assert.Equal(loaded.TightCover, again.TightCover);
+        }
+        foreach (var item in fixture.RootElement.GetProperty("shown").EnumerateArray())
+        {
+            var placement = Enum.Parse<CouchSubs.Core.SubtitlePlacement>(item.GetProperty("placement").GetString()!, ignoreCase: true);
+            Assert.Equal(item.GetProperty("shown").GetBoolean(), OverlayPlacement.TightCoverShown(placement));
+        }
+    }
+
     private static string FixtureDirectory([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
         System.IO.Path.Combine(System.IO.Path.GetDirectoryName(source)!, "..", "..", "..", "core", "Tests", "CouchSubsCoreTests", "Fixtures");
 

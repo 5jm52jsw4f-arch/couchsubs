@@ -1,0 +1,1 @@
+0.9.146: In "Cover it" mode the subtitle box keeps its inner padding again; the text no longer touches the box edges.
