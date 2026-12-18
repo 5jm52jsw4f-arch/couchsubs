@@ -163,6 +163,12 @@ async function handle(command, args = {}) {
         try { await closeSession(previous); closedStale = true; }
         catch { closedStale = false; staleSessionId = previous; }
       }
+      // The session the app opened in an earlier run and never saw closed (crash, shutdown, update; #1876). It is tried
+      // once per start and is not kept here: the app forgets it when the new session opens.
+      if (args.leftoverSessionId && args.leftoverSessionId !== previous) {
+        try { await closeSession(args.leftoverSessionId); closedStale ??= true; }
+        catch { closedStale = false; }
+      }
       const result = await api('/v5/sessions/home/play', 'POST', {
         clientSessionId: '', titleId: '', systemUpdateGroup: '', serverId: args.consoleId,
         fallbackRegionNames: [],

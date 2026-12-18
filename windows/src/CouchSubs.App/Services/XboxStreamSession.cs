@@ -22,6 +22,8 @@ internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, 
     private static readonly HashSet<string> PlayerCommands = ["sdp", "chatSdp", "ice"];
     private readonly CancellationTokenSource cancel = new();
     private string currentToken = token;
+    /// <summary>Xbox hizmetindeki oturumun kimliği (kapatılınca kalıcı kaydı silinir, bkz. <see cref="XboxOpenSession"/>).</summary>
+    private string? remoteSession;
     private Window? window;
     private WebView2? browser;
     private TaskCompletionSource<bool>? browserEnded;
@@ -146,9 +148,11 @@ internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, 
             {
                 StateChanged?.Invoke(SessionState.Connecting);
                 await bridge.RestoreAsync(currentToken);
-                var startedSession = await bridge.CallAsync("start", new { consoleId = console.Id });
+                var startedSession = await bridge.CallAsync("start", new { consoleId = console.Id, leftoverSessionId = bridge.OpenSession.Leftover });
                 RememberToken(startedSession);
-                Log($"play yanıtı: oturum {Mask(startedSession.TryGetProperty("sessionId", out var sid) ? sid.GetString() : null)}");
+                remoteSession = startedSession.TryGetProperty("sessionId", out var sid) ? sid.GetString() : null;
+                bridge.OpenSession.Opened(remoteSession);
+                Log($"play yanıtı: oturum {Mask(remoteSession)}");
                 if (startedSession.TryGetProperty("closedStale", out var stale) && stale.ValueKind is JsonValueKind.True or JsonValueKind.False)
                     Log(stale.GetBoolean() ? "önceki oturum Xbox'ta açık kalmıştı: yeni oturumdan önce kapatıldı"
                         : "önceki oturum Xbox'ta açık kalmış olabilir ve kapatılamadı; bir sonraki denemede yeniden kapatılacak");
@@ -267,7 +271,11 @@ internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, 
         try
         {
             var result = await bridge.CallAsync("stop");
-            if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("closed", out _)) Log("oturum kapatıldı");
+            if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("closed", out _))
+            {
+                bridge.OpenSession.Closed(remoteSession);
+                Log("oturum kapatıldı");
+            }
         }
         catch (Exception error)
         {

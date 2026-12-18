@@ -45,6 +45,9 @@ jobs:
       # Windows Xbox oynatıcısının boşta koruması (player.html) Mac/iPhone/Android ile aynı deneme dosyasından (#1826).
       - name: Xbox boşta koruması (Windows oynatıcısı)
         run: node --test scripts/xbox-idle-guard.test.js
+      # Windows Xbox köprüsü: önceki çalıştırmadan açık kalan oturum yenisinden önce kapatılır (#1876).
+      - name: Xbox oturum kapanışı (Windows köprüsü)
+        run: node --test scripts/xbox-bridge-close.test.js
 
   # Yalnız ilgili klasör değişince pahalı (özellikle macOS) işler çalışsın. Elle çalıştırmada hepsi çalışır.
   changes:

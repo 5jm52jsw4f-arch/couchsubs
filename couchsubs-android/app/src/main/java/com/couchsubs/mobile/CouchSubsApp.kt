@@ -73,6 +73,12 @@ object Services {
             onUserToken = { settings.xboxUserToken = it?.serialize() })
     }
 
+    /** Xbox'ta açık olan oturumun kimliği (Keystore ile şifreli; #1876). */
+    val xboxOpenSession: com.couchsubs.mobile.xbox.XboxOpenSession by lazy {
+        com.couchsubs.mobile.xbox.XboxOpenSession(load = { settings.secrets.get("xboxOpenSession") },
+            save = { settings.secrets.put("xboxOpenSession", it) })
+    }
+
     /** Bu ve önceki oturumlarda çevrilen son 200 altyazı (history.json; "Geçmiş" ekranı, iPhone ile aynı). */
     var history = com.couchsubs.mobile.core.SubtitleHistory()
         private set

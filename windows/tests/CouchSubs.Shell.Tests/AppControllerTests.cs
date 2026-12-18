@@ -4029,6 +4029,8 @@ internal sealed class FakeXbox(IReadOnlyList<XboxConsole> consoles) : IXboxServi
     public List<bool> LegacyFrameRateRequests { get; } = [];
     public event Action<string>? TokenUpdated { add { } remove { } }
     public void Clear() { }
+    public Action? ClosedForUpdate { get; set; }
+    public void CloseSessionsForUpdate() => ClosedForUpdate?.Invoke();
     public Task<XboxLoginChallenge> BeginLoginAsync() => throw new NotSupportedException();
     public Task<string> CompleteLoginAsync() => throw new NotSupportedException();
     public Task<IReadOnlyList<XboxConsole>> DiscoverAsync(string token) => Task.FromResult(consoles);

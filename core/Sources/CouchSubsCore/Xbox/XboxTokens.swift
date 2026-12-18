@@ -197,6 +197,8 @@ public enum XboxStoreKey {
     /// Anahtar Zinciri: Microsoft kullanıcı jetonu (Windows'taki userToken JSON'u) ve seçilen Xbox.
     public static let userToken = "xboxUserToken"
     public static let console = "xboxConsole"
+    /// Anahtar Zinciri: Xbox'ta açık olan oturumun kimliği (bkz. XboxOpenSession).
+    public static let openSession = "xboxOpenSession"
 }
 
 /// Jeton değişikliğini (XboxAuth içinden) modele ileten kutu.

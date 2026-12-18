@@ -67,6 +67,21 @@ public sealed class UpdateAttemptTests : IDisposable
         Assert.Equal("0.1.0-beta.84", attempt.TargetVersion);
     }
 
+    /// Güncelleme yardımcı süreçleri kapatır: açık Xbox oturumu yeniden başlatmadan önce kapatılır (#1876).
+    [Fact]
+    public async Task OpenXboxSessionIsClosedBeforeTheUpdateRestarts()
+    {
+        var updater = new FakeUpdater("0.1.0-beta.83", Journal) { Latest = "0.1.0-beta.84" };
+        bool? installedWhenClosed = null;
+        var xbox = new FakeXbox([]) { ClosedForUpdate = () => installedWhenClosed = updater.Installed };
+        var controller = new AppController(new FakeServices { Updater = updater, Xbox = xbox }, new MemoryStore(), new MemorySettings(),
+            new FakeSleep(), Localizer.ForLanguage("tr"), action => action());
+        await controller.CheckForUpdateAsync();
+        await controller.InstallUpdateAsync();
+        Assert.True(updater.Installed);
+        Assert.False(installedWhenClosed);
+    }
+
     [Fact]
     public async Task SameVersionAfterRestartShowsApplyFailedAndOpensTheWebsite()
     {

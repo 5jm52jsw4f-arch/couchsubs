@@ -5497,7 +5497,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             // Çeviri sürüyorsa önce durur; uygulama güncellenip yeniden açılır.
             Stop();
             await updater.InstallAsync(new ImmediateProgress(value => post(() => UpdateProgress = value)),
-                () => { if (target is not null) updater.Attempts?.Record(target); });
+                () =>
+                {
+                    services.Xbox?.CloseSessionsForUpdate();
+                    if (target is not null) updater.Attempts?.Record(target);
+                });
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException or InvalidOperationException
                                           or UnauthorizedAccessException)

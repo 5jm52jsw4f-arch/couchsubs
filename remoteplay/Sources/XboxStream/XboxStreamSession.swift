@@ -59,6 +59,8 @@ public final class XboxStreamSession: NSObject, @unchecked Sendable {
     /// (bu nesneninki ya da "Yeniden bağlan"la açılan yeni nesneninki) önce onları bekler ve kapatır. Kapatılmadan yenisi
     /// açılınca Xbox eski oturumu açık sayıp yeni oturumu reddediyordu.
     private let closeGate = XboxCloseGate.shared
+    /// Açık oturumun kalıcı kaydı: uygulama çökse ya da öldürülse de sonraki açılışta kapatılır (#1876).
+    private let openSession: XboxOpenSession
     private var lastConverted: TimeInterval = 0
     public private(set) var framesReceived = 0
     /// Kare onayı (Windows'taki xbox-xcloud-player her gösterilen karede yapar): Xbox onay gelmeyen yayını kısa sürede
@@ -104,13 +106,15 @@ public final class XboxStreamSession: NSObject, @unchecked Sendable {
 
     /// Ekran metinleri uygulamanın kataloğundan gelir. `describe`: yeniden denenirken gösterilen durum; `stopped`: yayın
     /// durunca (denemeler bitti ya da konsol reddetti) nedenin türüne göre gösterilen metin (ikinci değer kısaltılmış neden).
-    /// `http`: ev yayını uçlarına giden istekler (testlerde sahtesi).
+    /// `http`: ev yayını uçlarına giden istekler, `openSession`: açık oturumun kaydı (testlerde sahteleri).
     public init(auth: XboxAuth, console: XboxConsole, playAudio: Bool = true, http: XboxHTTP = URLSessionXboxHTTP(),
+                openSession: XboxOpenSession = .shared,
                 describe: @escaping (XboxErrorKind) -> String, stopped: @escaping (XboxStopKind, String) -> String) {
         self.auth = auth
         self.console = console
         self.home = XboxHome(auth: auth, http: http)
         self.playAudio = playAudio
+        self.openSession = openSession
         self.describe = describe
         self.stopText = stopped
     }
@@ -215,15 +219,21 @@ public final class XboxStreamSession: NSObject, @unchecked Sendable {
             do {
                 // Önceki oturum (eski nesne, "Yeniden bağlan") kapanırken yenisi açılmaz: Xbox eskisini açık sayıyordu.
                 if let waited = await closeGate.waitForPending() { log(waited.line) }
-                for stale in closeGate.takeStale() {
+                let staleIds = closeGate.takeStale()
+                for stale in staleIds {
                     log("önceki oturum Xbox'ta açık kalmış olabilir: yeni oturumdan önce kapatılıyor (\(stale.prefix(8))…)")
                     await closeRemote(stale)
+                }
+                if let leftover = openSession.leftover, !staleIds.contains(leftover) {
+                    log("önceki çalıştırmadan kalan oturum: yeni oturumdan önce kapatılıyor (\(leftover.prefix(8))…)")
+                    await closeRemote(leftover, leftover: true)
                 }
                 try Task.checkCancellation()
                 log("oturum açılıyor: \(console.name)")
                 let id = try await home.play(consoleId: console.id)
                 log("play yanıtı: oturum \(id.prefix(8))…")
                 locked { sessionId = id }
+                openSession.opened(id)
                 action = locked { machine.played() }
                 loop: while !Task.isCancelled {
                     switch action {
@@ -362,11 +372,17 @@ public final class XboxStreamSession: NSObject, @unchecked Sendable {
     }
 
     /// Oturumu Xbox hizmetinde kapatır (birkaç deneme). Kapanmazsa bir sonraki `play`dan önce yeniden denenir; sonuç
-    /// günlüğe yazılır (eskiden hata sessizce yutuluyordu).
-    private func closeRemote(_ id: String) async {
+    /// günlüğe yazılır (eskiden hata sessizce yutuluyordu). `leftover`: kalıcı kayıttan gelen oturum; kapanmazsa kaydı yeni
+    /// oturum açılana dek kalır, süreç boyunca yeniden denenmez.
+    private func closeRemote(_ id: String, leftover: Bool = false) async {
         let result = await home.close(id)
         if result.closed {
+            openSession.closed(id)
             log("oturum kapatıldı: \(id.prefix(8))…")
+            return
+        }
+        if leftover {
+            log("önceki çalıştırmadan kalan oturum kapatılamadı: \(XboxStop.shorten(result.error))")
             return
         }
         closeGate.addStale(id)

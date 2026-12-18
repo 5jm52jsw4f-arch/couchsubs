@@ -312,6 +312,7 @@ final class XboxSessionFlowTests: XCTestCase {
     private func run(_ http: FakeXboxHTTP, until done: @escaping ([SessionState]) -> Bool) async -> [SessionState] {
         let states = StateBox()
         let session = XboxStreamSession(auth: auth(http), console: salon, playAudio: false, http: http,
+                                        openSession: XboxOpenSession(load: { nil }, save: { _ in }),
                                         describe: { "yeniden:\($0.rawValue)" }, stopped: { kind, reason in "durdu:\(kind):\(reason)" })
         session.onState = { states.add($0) }
         session.start()

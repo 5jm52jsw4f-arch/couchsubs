@@ -13,17 +13,29 @@ namespace CouchSubs.App.Services;
 /// <summary>Private JSON-lines connection to the bundled Xbox home streaming helper.</summary>
 internal sealed class XboxBridge : IDisposable
 {
-    private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> pending = new();
+    /// <summary>Yanıt bekleyen istekler, gönderildikleri köprü süreciyle: kapanan süreç yalnız kendi isteklerini düşürür.</summary>
+    private readonly ConcurrentDictionary<int, (Process Owner, TaskCompletionSource<JsonElement> Reply)> pending = new();
     private readonly SemaphoreSlim writes = new(1, 1);
     private Process? process;
     private int nextId;
     private string? loadedToken;
 
+    /// <summary>Xbox'ta açık olan oturumun kalıcı kaydı (DPAPI ile şifreli; #1876).</summary>
+    public XboxOpenSession OpenSession { get; } = new(
+        () => SecureStore.Default.Load<string>(StoreKeys.XboxOpenSession),
+        id => { if (id is null) SecureStore.Default.Remove(StoreKeys.XboxOpenSession); else SecureStore.Default.Save(StoreKeys.XboxOpenSession, id); });
+
+    /// <summary>Yanıt bekleyen istekler hatayla biter (<paramref name="owner"/> verilirse yalnız o sürecinkiler).</summary>
+    private void FailPending(Exception error, Process? owner = null)
+    {
+        foreach (var (id, item) in pending)
+            if ((owner is null || ReferenceEquals(item.Owner, owner)) && pending.TryRemove(id, out var removed)) removed.Reply.TrySetException(error);
+    }
+
     private void EnsureStarted()
     {
         if (process is { HasExited: false }) return;
-        foreach (var item in pending.Values) item.TrySetException(new IOException(Localizer.Current["The Xbox streaming component restarted."]));
-        pending.Clear();
+        FailPending(new IOException(Localizer.Current["The Xbox streaming component restarted."]));
         process?.Dispose();
         var folder = Path.Combine(AppContext.BaseDirectory, "xbox-bridge");
         var script = Path.Combine(folder, "bridge.cjs");
@@ -44,9 +56,12 @@ internal sealed class XboxBridge : IDisposable
             StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
         };
         info.ArgumentList.Add(script);
-        process = ChildProcessGuard.Start(info) ?? throw new InvalidOperationException(Localizer.Current["The Xbox streaming component couldn't start."]);
-        _ = ReadRepliesAsync(process);
-        _ = WatchExitAsync(process);
+        var started = ChildProcessGuard.Start(info) ?? throw new InvalidOperationException(Localizer.Current["The Xbox streaming component couldn't start."]);
+        process = started;
+        // Yanıtlar iş havuzunda okunur. Eskiden arayüz iş parçacığında okunuyordu: uygulama kapanırken o iş parçacığı
+        // oturumun kapanmasını beklediği için yanıt hiç okunamıyor, 2 sn boşa bekleniyordu (#1876).
+        _ = Task.Run(() => ReadRepliesAsync(started));
+        _ = Task.Run(() => WatchExitAsync(started));
         loadedToken = null;
     }
 
@@ -78,7 +93,8 @@ internal sealed class XboxBridge : IDisposable
             {
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
-                if (!root.TryGetProperty("id", out var id) || !pending.TryRemove(id.GetInt32(), out var completion)) continue;
+                if (!root.TryGetProperty("id", out var id) || !pending.TryRemove(id.GetInt32(), out var waiting)) continue;
+                var completion = waiting.Reply;
                 if (root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
                     completion.TrySetException(new InvalidOperationException(error.GetString()));
                 else if (root.TryGetProperty("value", out var value)) completion.TrySetResult(value.Clone());
@@ -87,16 +103,11 @@ internal sealed class XboxBridge : IDisposable
         }
         catch (Exception error)
         {
-            if (ReferenceEquals(process, running))
-                foreach (var item in pending.Values) item.TrySetException(error);
+            FailPending(error, running);
         }
         finally
         {
-            if (ReferenceEquals(process, running))
-            {
-                foreach (var item in pending.Values) item.TrySetException(new IOException(Localizer.Current["The Xbox streaming component closed."]));
-                pending.Clear();
-            }
+            FailPending(new IOException(Localizer.Current["The Xbox streaming component closed."]), running);
         }
     }
 
@@ -104,14 +115,15 @@ internal sealed class XboxBridge : IDisposable
     {
         if (command == "stop" && process is not { HasExited: false }) return default;
         EnsureStarted();
+        var running = process ?? throw new IOException(Localizer.Current["The Xbox session was reset."]);
         var id = Interlocked.Increment(ref nextId);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        pending[id] = completion;
-        await writes.WaitAsync();
+        pending[id] = (running, completion);
+        await writes.WaitAsync().ConfigureAwait(false);
         try
         {
-            await process!.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { id, command, args }));
-            await process.StandardInput.FlushAsync();
+            await running.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { id, command, args })).ConfigureAwait(false);
+            await running.StandardInput.FlushAsync().ConfigureAwait(false);
         }
         catch
         {
@@ -121,7 +133,7 @@ internal sealed class XboxBridge : IDisposable
         finally { writes.Release(); }
         try
         {
-            return await completion.Task.WaitAsync(command == "loginPoll" ? TimeSpan.FromMinutes(16) : TimeSpan.FromSeconds(90));
+            return await completion.Task.WaitAsync(command == "loginPoll" ? TimeSpan.FromMinutes(16) : TimeSpan.FromSeconds(90)).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -141,17 +153,17 @@ internal sealed class XboxBridge : IDisposable
 
     public void Dispose()
     {
-        CloseSessionsOnExit();
+        CloseSessions("uygulama kapanıyor");
         Clear();
         writes.Dispose();
     }
 
     /// <summary>
-    /// Uygulama kapanıyor: köprü öldürülmeden önce açık Xbox oturumu (ve kapatılamamış eski oturum) Xbox hizmetinde
-    /// kapatılır; en çok <see cref="XboxCloseWait.ExitLimit"/> beklenir. Eskiden köprü hemen öldürülüyordu: oturum Xbox'ta
+    /// Uygulama kapanıyor ya da güncellenip yeniden açılıyor: köprü öldürülmeden önce açık Xbox oturumu (ve kapatılamamış
+    /// eski oturum) Xbox hizmetinde kapatılır; en çok <see cref="XboxCloseWait.ExitLimit"/> beklenir. Eskiden köprü hemen öldürülüyordu: oturum Xbox'ta
     /// açık kalıyor, sonraki bağlantı reddediliyor ve Xbox'ı yeniden başlatmak gerekiyordu.
     /// </summary>
-    private void CloseSessionsOnExit()
+    public void CloseSessions(string occasion)
     {
         if (process is not { HasExited: false }) return;
         try
@@ -160,28 +172,30 @@ internal sealed class XboxBridge : IDisposable
             var closing = Task.Run(() => CallAsync("shutdown"));
             if (!closing.Wait(XboxCloseWait.ExitLimit))
             {
-                SubtitleLog.Write("[Xbox] uygulama kapanıyor: oturum kapatma yanıtı gelmedi");
+                SubtitleLog.Write($"[Xbox] {occasion}: oturum kapatma yanıtı gelmedi");
                 return;
             }
             var result = closing.Result;
-            if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("sessions", out var sessions) && sessions.GetInt32() > 0)
-                SubtitleLog.Write("[Xbox] uygulama kapanıyor: " + XboxCloseWait.ExitLine(sessions.GetInt32(),
-                    result.TryGetProperty("closed", out var closed) ? closed.GetInt32() : 0));
+            if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("sessions", out var sessions) || sessions.GetInt32() == 0) return;
+            var closed = result.TryGetProperty("closed", out var count) ? count.GetInt32() : 0;
+            if (closed == sessions.GetInt32()) OpenSession.Closed(OpenSession.Leftover);
+            SubtitleLog.Write($"[Xbox] {occasion}: " + XboxCloseWait.ExitLine(sessions.GetInt32(), closed));
         }
         catch (Exception error)
         {
-            SubtitleLog.Write($"[Xbox] uygulama kapanıyor: oturum kapatılamadı: {XboxStop.Shorten(error.GetBaseException().Message)}");
+            SubtitleLog.Write($"[Xbox] {occasion}: oturum kapatılamadı: {XboxStop.Shorten(error.GetBaseException().Message)}");
         }
     }
 
     public void Clear()
     {
-        if (process is { HasExited: false }) process.Kill();
-        process?.Dispose();
+        // Önce alan boşaltılır: bilerek kapatılan köprünün çıkışı (WatchExitAsync, başka iş parçacığı) günlüğe yazılmaz.
+        var running = process;
         process = null;
+        if (running is { HasExited: false }) running.Kill();
+        running?.Dispose();
         loadedToken = null;
-        foreach (var item in pending.Values) item.TrySetException(new IOException(Localizer.Current["The Xbox session was reset."]));
-        pending.Clear();
+        FailPending(new IOException(Localizer.Current["The Xbox session was reset."]));
     }
 }
 
@@ -190,6 +204,7 @@ public sealed class XboxService : IXboxService, IDisposable
     private readonly XboxBridge bridge = new();
     public event Action<string>? TokenUpdated;
     public void Clear() => bridge.Clear();
+    public void CloseSessionsForUpdate() => bridge.CloseSessions("güncelleme uygulanıyor");
 
     public async Task<XboxLoginChallenge> BeginLoginAsync()
     {

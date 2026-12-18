@@ -1451,7 +1451,7 @@ class TranslationService : Service() {
             val generation = ++sourceGeneration
             val stateOf: (SessionState) -> Unit = { state -> if (generation == sourceGeneration) onState(state) }
             replacement?.create(this, onFrame, stateOf)
-                ?: xboxConsole?.let { XboxStreamSession(this, Services.xboxAuth, it, onFrame, stateOf, ::describeXbox,
+                ?: xboxConsole?.let { XboxStreamSession(this, Services.xboxAuth, Services.xboxOpenSession, it, onFrame, stateOf, ::describeXbox,
                     playAudio = settings.xboxAudioOnDevice) }
                 ?: StreamSession(settings.console ?: console!!, accountId!!, onFrame, stateOf,
                     onConsoleMoved = { moved -> settings.console = moved }, loginPasscode = settings.loginPasscode)

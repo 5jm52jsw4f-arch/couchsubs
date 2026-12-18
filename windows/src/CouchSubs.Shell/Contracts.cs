@@ -16,6 +16,8 @@ public static class StoreKeys
     public const string ConsoleKindLocked = "consoleKindLocked";
     public const string XboxToken = "xboxToken";
     public const string XboxConsole = "xboxConsole";
+    /// <summary>Xbox'ta açık olan oturumun kimliği (bkz. <see cref="CouchSubs.Shell.XboxOpenSession"/>).</summary>
+    public const string XboxOpenSession = "xboxOpenSession";
     public const string AccountId = "accountId";
     public const string Console = "console";
     public const string Tv = "tv";
@@ -912,6 +914,8 @@ public interface IXboxService
 {
     event Action<string>? TokenUpdated;
     void Clear();
+    /// <summary>Güncelleme yardımcı süreçleri kapatmadan önce açık oturum kapatılır (en çok <see cref="XboxCloseWait.ExitLimit"/>).</summary>
+    void CloseSessionsForUpdate() { }
     Task<XboxLoginChallenge> BeginLoginAsync();
     Task<string> CompleteLoginAsync();
     Task<IReadOnlyList<XboxConsole>> DiscoverAsync(string token);
