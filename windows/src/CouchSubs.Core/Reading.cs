@@ -342,6 +342,12 @@ public sealed class Reading
                 dropped?.Invoke(reading, CutReason);
                 return false;
             }
+            // Alanın sol kenarında sözcüğün ortasından kesilen yan panel yazısı da atılır (IsLeftCut, #1735).
+            if (IsLeftCut(reading, area))
+            {
+                dropped?.Invoke(reading, LeftCutReason);
+                return false;
+            }
             if (band is null || band.IsEmpty || band.Contains(reading.Box!.Value.PlacedIn(area))
                 || !IsDescription(reading, area)) return true;
             dropped?.Invoke(reading, OffBandReason);
@@ -699,6 +705,27 @@ public sealed class Reading
     internal const double CutEdge = 0.02;
 
     internal const string CutReason = "ortalanmamış, alanın kenarında kesik açıklama paragrafı (menü açıklaması)";
+
+    /// <summary>
+    /// Ortalanmamış blok, okunan alanın sol kenarında kesilmiş yan panel yazısı mı: konuşan adı yok, en üst satırı alanın
+    /// sol kenarına (<see cref="CutEdge"/>) dayanıyor ve küçük harfle başlıyor (sözcüğün ya da cümlenin ortası). Alan
+    /// ekranın sol kenarındaysa (karenin kenarı) kesik sayılmaz. Kullanıcı bildirimi (#1735, Windows beta.129, GTA 6
+    /// modifiye dükkânı): soldaki parça panelinin açıklaması alanın sol kenarında kesik okunuyordu ("p speed. Pair with
+    /// transmission", "ull engine upgrades will", "nn paint job and interior, and", "shifts. Pair with full engine");
+    /// menü sayılmadığı için her biri altyazı oldu, parçalar arasında gezindikçe aynı satırlar 4 dakikada 14 kez TV'ye
+    /// gitti. Sola yaslı büyük harfle başlayan altyazı, kenara dayanmayan satır ve ortalanmış altyazı değişmez. Mac/iPhone
+    /// (Reading.isLeftCut) ve Android (isLeftCut) aynı.
+    /// </summary>
+    internal static bool IsLeftCut(Reading block, TextBox area)
+    {
+        if (area.Left < CutEdge || block.Lines.Count == 0 || IsSpoken(block)) return false;
+        var first = block.Lines[0];
+        if (first.Box is not { } box || box.Left > CutEdge) return false;
+        var text = first.Text.TrimStart();
+        return text.Length > 0 && char.IsLetter(text[0]) && char.IsLower(text[0]);
+    }
+
+    internal const string LeftCutReason = "ortalanmamış, alanın sol kenarında kesik yazı (yan panel)";
 
     private static bool IsSpoken(Reading block) => SpeakerPrefix.Parse(block.Lines[0].Text) is not null;
 

@@ -92,6 +92,8 @@ class Reading(lines: List<TextLine>) {
 
         internal const val CUT_REASON = "ortalanmamış, alanın kenarında kesik açıklama paragrafı (menü açıklaması)"
 
+        internal const val LEFT_CUT_REASON = "ortalanmamış, alanın sol kenarında kesik yazı (yan panel)"
+
         /** [isMenu]: menü satırlarının sol ya da sağ kenarı bu kadar içinde hizalı (okunan alana oranla). */
         const val MENU_EDGE = 0.012
 
@@ -414,6 +416,11 @@ class Reading(lines: List<TextLine>) {
                 dropped?.invoke(block, CUT_REASON)
                 return@filter false
             }
+            // Alanın sol kenarında sözcüğün ortasından kesilen yan panel yazısı da atılır ([isLeftCut], #1735).
+            if (isLeftCut(block, area)) {
+                dropped?.invoke(block, LEFT_CUT_REASON)
+                return@filter false
+            }
             if (band == null || band.isEmpty || band.contains(block.box!!.placedIn(area)) || !isDescription(block, area)) return@filter true
             dropped?.invoke(block, OFF_BAND_REASON)
             false
@@ -460,6 +467,24 @@ class Reading(lines: List<TextLine>) {
         val boxes = own.map { it.placedIn(area) }
         val lefts = boxes.map { it.left }
         return lefts.max() - lefts.min() <= (boxes[0].bottom - boxes[0].top) / 2
+    }
+
+    /**
+     * Ortalanmamış blok, okunan alanın sol kenarında kesilmiş yan panel yazısı mı: konuşan adı yok, en üst satırı alanın
+     * sol kenarına ([CUT_EDGE]) dayanıyor ve küçük harfle başlıyor (sözcüğün ya da cümlenin ortası). Alan ekranın sol
+     * kenarındaysa (karenin kenarı) kesik sayılmaz. Kullanıcı bildirimi (#1735, Windows beta.129, GTA 6 modifiye dükkânı):
+     * soldaki parça panelinin açıklaması alanın sol kenarında kesik okunuyordu ("p speed. Pair with transmission", "ull
+     * engine upgrades will", "nn paint job and interior, and", "shifts. Pair with full engine"); menü sayılmadığı için her
+     * biri altyazı oldu, parçalar arasında gezindikçe aynı satırlar 4 dakikada 14 kez TV'ye gitti. Sola yaslı büyük harfle
+     * başlayan altyazı, kenara dayanmayan satır ve ortalanmış altyazı değişmez. Mac/iPhone ve Windows aynı.
+     */
+    internal fun isLeftCut(block: Reading, area: TextBox): Boolean {
+        if (area.left < CUT_EDGE || block.lines.isEmpty() || isSpoken(block)) return false
+        val first = block.lines[0]
+        val box = first.box ?: return false
+        if (box.left > CUT_EDGE) return false
+        val initial = first.text.trimStart().firstOrNull() ?: return false
+        return initial.isLetter() && initial.isLowerCase()
     }
 
     /**

@@ -352,6 +352,11 @@ public struct Reading: Equatable, Sendable {
                 dropped?(block, Self.cutReason)
                 return false
             }
+            // Alanın sol kenarında sözcüğün ortasından kesilen yan panel yazısı da atılır (`isLeftCut`, #1735).
+            if Self.isLeftCut(block, in: area) {
+                dropped?(block, Self.leftCutReason)
+                return false
+            }
             guard !band.isEmpty, let box = block.box?.placed(in: area), !band.contains(box),
                   Self.isDescription(block, in: area) else { return true }
             dropped?(block, Self.offBandReason)
@@ -420,6 +425,22 @@ public struct Reading: Equatable, Sendable {
     static let cutEdge = 0.02
 
     static let cutReason = "ortalanmamış, alanın kenarında kesik açıklama paragrafı (menü açıklaması)"
+
+    /// Ortalanmamış blok, okunan alanın sol kenarında kesilmiş yan panel yazısı mı: konuşan adı yok, en üst satırı alanın
+    /// sol kenarına (`cutEdge`) dayanıyor ve küçük harfle başlıyor (sözcüğün ya da cümlenin ortası). Alan ekranın sol
+    /// kenarındaysa (karenin kenarı) kesik sayılmaz. Kullanıcı bildirimi (#1735, Windows beta.129, GTA 6 modifiye
+    /// dükkânı): soldaki parça panelinin açıklaması alanın sol kenarında kesik okunuyordu ("p speed. Pair with
+    /// transmission", "ull engine upgrades will", "nn paint job and interior, and", "shifts. Pair with full engine");
+    /// menü sayılmadığı için her biri altyazı oldu, parçalar arasında gezindikçe aynı satırlar 4 dakikada 14 kez TV'ye
+    /// gitti. Sola yaslı büyük harfle başlayan altyazı, kenara dayanmayan satır ve ortalanmış altyazı değişmez. Windows
+    /// (Reading.IsLeftCut) ve Android (isLeftCut) aynı.
+    static func isLeftCut(_ block: Reading, in area: TextBox) -> Bool {
+        guard area.left >= cutEdge, !isSpoken(block), let first = block.lines.first, let box = first.box,
+              box.left <= cutEdge, let initial = first.text.first(where: { !$0.isWhitespace }) else { return false }
+        return initial.isLetter && initial.isLowercase
+    }
+
+    static let leftCutReason = "ortalanmamış, alanın sol kenarında kesik yazı (yan panel)"
 
     private static func isSpoken(_ block: Reading) -> Bool {
         SpeakerPrefix.split(block.lines[0].text) != nil

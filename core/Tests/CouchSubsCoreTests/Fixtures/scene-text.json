@@ -2782,6 +2782,12 @@
   {"name": "#1606 CS-YYJAXG otomatın sloganı altyazı değil (\"EAT. SLEEP. TRAIN. REPEAT.\")", "lines": [{"text": "EAT. SLEEP. TRAIN. REPEAT.", "box": [0.32, 0.86, 0.68, 0.95], "confidence": 1.0}], "subtitle": ""},
   {"name": "#1606 slogan altyazının okunduğu yükseklikte de atılır", "before": [{"text": "Lucia: We need to get going before they come back.", "box": [0.2, 0.82, 0.8, 0.9], "confidence": 1.0}], "lines": [{"text": "MSLEEP. TRAIN. REPEAT.", "box": [0.35, 0.84, 0.66, 0.92], "confidence": 1.0}], "subtitle": ""},
   {"name": "#1606 tekrarlı büyük harfli bağırma altyazıdır (\"GO. GO. GO.\")", "lines": [{"text": "GO. GO. GO.", "box": [0.42, 0.86, 0.58, 0.93], "confidence": 1.0}], "subtitle": "GO. GO. GO."},
-  {"name": "#1606 tek harfli sözcüklü büyük harfli replik altyazıdır (\"YES. I KNOW.\")", "lines": [{"text": "YES. I KNOW.", "box": [0.42, 0.86, 0.58, 0.93], "confidence": 1.0}], "subtitle": "YES. I KNOW."}
+  {"name": "#1606 tek harfli sözcüklü büyük harfli replik altyazıdır (\"YES. I KNOW.\")", "lines": [{"text": "YES. I KNOW.", "box": [0.42, 0.86, 0.58, 0.93], "confidence": 1.0}], "subtitle": "YES. I KNOW."},
+  {"name": "#1735 modifiye dükkânı: alanın sol kenarında kesik parça açıklaması çevrilmez (\"p speed.\")", "lines": [{"text": "p speed. Pair with transmission", "box": [0.0, 0.8, 0.31, 0.87], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 modifiye dükkânı: sol kenarda sözcüğün ortasından kesik satır çevrilmez (\"ull engine\")", "lines": [{"text": "ull engine upgrades will", "box": [0.0, 0.8, 0.25, 0.87], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 modifiye dükkânı: sol kenarda kesik \"shifts.\" satırı çevrilmez", "lines": [{"text": "shifts. Pair with full engine", "box": [0.0, 0.8, 0.29, 0.87], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 modifiye dükkânı: sol kenarda kesik \"nn paint job\" satırı çevrilmez", "lines": [{"text": "nn paint job and interior, and", "box": [0.0, 0.8, 0.3, 0.87], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 karşıt örnek: sol kenara dayanmayan küçük harfli sola yaslı satır altyazıdır", "lines": [{"text": "and I met that bachelorette party", "box": [0.06, 0.8, 0.4, 0.87], "confidence": 1.0}], "subtitle": "and I met that bachelorette party"},
+  {"name": "#1735 karşıt örnek: ortalanmış küçük harfli süren altyazı çevrilir", "lines": [{"text": "and I met that bachelorette party", "box": [0.3, 0.86, 0.7, 0.93], "confidence": 1.0}], "subtitle": "and I met that bachelorette party"}
  ]
 }
