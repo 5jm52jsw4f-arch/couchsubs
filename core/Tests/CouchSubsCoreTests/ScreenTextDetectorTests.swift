@@ -219,25 +219,23 @@ final class ScreenTextDetectorTests: XCTestCase {
         XCTAssertEqual(ScreenTextDetector.paceLine(false), "otomatik ekran yazısı normale döndü (örnek aralığı 100 ms)")
     }
 
-    /// Ölçüm: 1920x1080 karede bir örneğin süresi (100 tekrar).
+    /// 1080p ve 4K karede bir örnek kare boyundan bağımsız, sabit sayıda nokta okur (karo başına samples²). Süre yalnız
+    /// yazdırılır: duvar saati CI koşucusu yavaşken düşebiliyordu; tam çözünürlükte okumaya dönüş nokta sayısıyla yakalanır
+    /// (Windows ve Android ile aynı).
     func testSampleOfA1080pFrameIsCheap() {
-        let detector = ScreenTextDetector()
-        let frames = (0..<4).map { Self.scene($0, box: (40, 40, 600, 160), width: 1920, height: 1080) }
-        for i in 0..<10 { detector.sample(frames[i % 4], now: i * 100, excluded: []) }
-        var times: [Double] = []
-        for i in 0..<100 {
+        let expected = ScreenTextDetector.columns * ScreenTextDetector.rows * ScreenTextDetector.samples * ScreenTextDetector.samples
+        for (width, height) in [(1920, 1080), (3840, 2160)] {
+            let detector = ScreenTextDetector()
+            let frames = (0..<2).map { Self.scene($0, box: (40, 40, 600, 160), width: width, height: height) }
             let start = DispatchTime.now().uptimeNanoseconds
-            detector.sample(frames[i % 4], now: 1000 + i * 100, excluded: [])
-            times.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+            for i in 0..<20 {
+                detector.sample(frames[i % 2], now: i * 100, excluded: [])
+                XCTAssertEqual(detector.lastPointsRead, expected)
+            }
+            let average = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000 / 20
+            print(String(format: "%dx%d örnek: %d nokta, ortalama %.3f ms (20 tekrar, yalnız bilgi)", width, height, expected, average))
+            XCTAssertLessThan(expected * 6, width * height)
         }
-        let average = times.reduce(0, +) / Double(times.count)
-        print(String(format: "1920x1080 örnek: ortalama %.3f ms, en kötü %.3f ms (100 tekrar)", average, times.max()!))
-        // Sürüm derlemesinde ~0,5 ms; hata ayıklama derlemesi (CI) çok daha yavaş, eşik ona göre.
-        #if DEBUG
-        XCTAssertLessThan(average, 400)
-        #else
-        XCTAssertLessThan(average, 20)
-        #endif
     }
 
     func testNoiseRules() {

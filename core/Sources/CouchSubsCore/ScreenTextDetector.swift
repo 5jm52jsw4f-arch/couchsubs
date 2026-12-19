@@ -106,6 +106,9 @@ public final class ScreenTextDetector: @unchecked Sendable {
     private var tiles = [Tile](repeating: Tile(), count: columns * rows)
     private var tracked: [Tracked] = []
     private var lastSample: Int?
+    /// Son örnekte okunan nokta sayısı (yalnız testler için): kare boyundan bağımsız olarak columns×rows×samples² kalmalı
+    /// (tam çözünürlükte okumaya dönüş testte süreye bakmadan yakalanır).
+    private(set) var lastPointsRead = 0
     private var pacing = 1
 
     /// Örnek aralığı çarpanı (1 = normal, `strainedPace` = çözücü zorlanıyor).
@@ -188,6 +191,7 @@ public final class ScreenTextDetector: @unchecked Sendable {
         // Soluk görüntü (#1385, `DimTone`): karenin parlaklık dağılımına bakılır; soluksa noktalar açılarak ölçülür.
         let (lumas, histogram) = Self.lumas(pixels)
         let (table, black): ([Int]?, Bool) = lock.withLock {
+            lastPointsRead = lumas.count
             if let line = tone.observe(histogram, total: lumas.count) { notes.append(line) }
             return (tone.table, tone.hasBlack(histogram, total: lumas.count))
         }

@@ -166,21 +166,28 @@ public class ScreenTextDetectorTests(ITestOutputHelper output)
         Assert.Equal("otomatik ekran yazısı normale döndü (örnek aralığı 100 ms)", ScreenTextDetector.PaceLine(false));
     }
 
+    /// <summary>
+    /// 1080p ve 4K karede bir örnek kare boyundan bağımsız, sabit sayıda nokta okur (karo başına Samples²). Süre yalnız
+    /// günlüğe yazılır: duvar saati CI koşucusu yavaşken düşüyordu; tam çözünürlükte okumaya dönüş piksel sayısıyla yakalanır.
+    /// </summary>
     [Fact]
     public void SampleOfA1080pFrameIsCheap()
     {
-        var detector = new ScreenTextDetector();
-        var frames = Enumerable.Range(0, 4).Select(seed => Scene(seed, (40, 40, 600, 160), 1920, 1080)).ToArray();
-        for (var i = 0; i < 10; i++) detector.Sample(frames[i % 4], i * 100L, None);
-        var times = new List<double>();
-        for (var i = 0; i < 100; i++)
+        const int expected = ScreenTextDetector.Columns * ScreenTextDetector.Rows * ScreenTextDetector.Samples * ScreenTextDetector.Samples;
+        foreach (var (width, height) in new[] { (1920, 1080), (3840, 2160) })
         {
+            var detector = new ScreenTextDetector();
+            var frames = Enumerable.Range(0, 2).Select(seed => Scene(seed, (40, 40, 600, 160), width, height)).ToArray();
             var watch = Stopwatch.StartNew();
-            detector.Sample(frames[i % 4], 1000 + i * 100L, None);
-            times.Add(watch.Elapsed.TotalMilliseconds);
+            for (var i = 0; i < 20; i++)
+            {
+                Assert.True(detector.Due(i * 100L));
+                detector.Sample(frames[i % 2], i * 100L, None);
+                Assert.Equal(expected, detector.LastPixelsRead);
+            }
+            output.WriteLine($"{width}x{height} örnek: {detector.LastPixelsRead} piksel, ortalama {watch.Elapsed.TotalMilliseconds / 20:0.000} ms (20 tekrar, yalnız bilgi)");
+            Assert.True(expected * 6 < width * height);
         }
-        output.WriteLine($"1920x1080 örnek: ortalama {times.Average():0.000} ms, en kötü {times.Max():0.000} ms (100 tekrar)");
-        Assert.True(times.Average() < 20);
     }
 
     [Theory]

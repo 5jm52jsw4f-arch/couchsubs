@@ -102,6 +102,12 @@ public sealed class ScreenTextDetector
     /// <summary>Örnek noktaları ve histogramı (her örnekte yeniden kullanılır; <see cref="ReadPoints(Frame, byte[], int[])"/>).</summary>
     private readonly byte[] points = new byte[Columns * Rows * Samples * Samples];
     private readonly int[] histogram = new int[256];
+
+    /// <summary>
+    /// Son örnekte okunan piksel sayısı (yalnız testler için): kare boyundan bağımsız olarak Columns×Rows×Samples² kalmalı
+    /// (tam çözünürlükte okumaya dönüş testte süreye bakmadan yakalanır).
+    /// </summary>
+    internal int LastPixelsRead { get; private set; }
     /// <summary>Soluk görüntünün açılması (<see cref="DimTone"/>, #1385).</summary>
     private readonly DimTone tone = DimTone.Full();
 
@@ -247,7 +253,7 @@ public sealed class ScreenTextDetector
             var surface = new bool[tiles.Length];
             var toneOf = new double[tiles.Length];
             // Soluk görüntü (#1385, DimTone): karenin parlaklık dağılımına bakılır; soluksa noktalar açılarak ölçülür.
-            ReadPoints(frame, points, histogram);
+            LastPixelsRead = ReadPoints(frame, points, histogram);
             if (tone.Observe(histogram, points.Length) is { } toneLine) notes.Add(toneLine);
             var table = tone.Table;
             // Soluk yazı kuralı yalnız gerçek siyahı olan (ya da açılmış) karede (DimTone.HasBlack).
@@ -458,12 +464,13 @@ public sealed class ScreenTextDetector
 
     /// <summary>
     /// Örnek noktalarının parlaklığı (karo karo, karo başına <see cref="Samples"/>×<see cref="Samples"/>; BGRA'dan tam
-    /// aralık) ve histogramı.
+    /// aralık) ve histogramı. Okunan piksel sayısını döndürür.
     /// </summary>
-    private static void ReadPoints(Frame frame, byte[] points, int[] histogram)
+    private static int ReadPoints(Frame frame, byte[] points, int[] histogram)
     {
         Array.Clear(histogram);
         var pixels = frame.Pixels;
+        var read = 0;
         for (var row = 0; row < Rows; row++)
             for (var column = 0; column < Columns; column++)
             {
@@ -483,9 +490,11 @@ public sealed class ScreenTextDetector
                         var luma = Math.Min(255, (299 * pixels[p + 2] + 587 * pixels[p + 1] + 114 * pixels[p]) / 1000);
                         points[at + sy * Samples + sx] = (byte)luma;
                         histogram[luma]++;
+                        read++;
                     }
                 }
             }
+        return read;
     }
 
     /// <summary>Bir karonun ölçümü (<see cref="Measure"/>).</summary>
