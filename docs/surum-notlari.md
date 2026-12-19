@@ -6,10 +6,14 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
 
 **Bu sürümde yeni**
 
-- **Açılış:** Oyun paketleri açılışta arka planda yükleniyor; paket güncellemesi inince uygulama donup kapanmıyor.
-- **Altyazı:** İki karta bölünen konuşmada önceki kartın çevirisi tekrar gösterilmiyor.
-- **Samsung TV:** Yanlışlıkla Android TV olarak kaydedilmiş Samsung TV kendiliğinden düzeltiliyor; yeni adreste bulunup güncelleniyor.
-- **Xbox:** Uygulama kapanınca ya da güncellenince Xbox oturumu açık kalmıyor; sonraki bağlantı takılmıyor.
+- **Üstünü örtsün:** Ana altyazının iç boşluğu geri geldi; yazı kutunun kenarına yapışmıyor. İsteyenler için yeni seçenek: Ayarlar › Altyazı › Türkçenin Yeri › "Sıkı örtü (iç boşluksuz)".
+- **Üstünü örtsün:** Çeviri hemen geldiğinde önce boş siyah kutu görünmüyor.
+- **Yazı tanıma:** İtalik yazı tipinde "/" okunan l ve I harfleri ile kesme işareti boşlukları onarılıyor.
+- **Windows:** Renkli konuşan adı yazı tanımada düşmüyor; ad altyazının başında kalıyor.
+- **Altyazı:** Altyazı alanının kenarında kesik okunan yan panel yazısı altyazı sayılmıyor; aynı satırın yarım okunuşu yeniden çevrilmiyor.
+- **GTA 6 telefonu:** Kartlı sayfa (haber, gönderi) başka bölünüşle okununca kartlar kalkıp yeniden çizilmiyor, titreme bitti.
+
+**beta.130'da gelenler:** Açılışta oyun paketleri, iki karta bölünen konuşma, Samsung TV kaydı, Xbox oturumu.
 
 **beta.129'da gelenler:** Google TV mağazasından kurulmuş TV uygulamasının güncellenmesi, Samsung TV yeni adres, eski LG Full HD TV'ler.
 
