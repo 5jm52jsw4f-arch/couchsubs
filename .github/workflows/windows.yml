@@ -60,9 +60,11 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "chiaki yaması uygulanamadı: $($_.Name)" }
           }
 
+      # MSYS2 MINGW64 deposundan protobuf ve python-protobuf kaldırıldı (Aralık 2026); UCRT64 MSYS2'nin önerdiği
+      # ortam. UCRT Windows 10 ve sonrasında sistemle gelir (api-ms-win-crt-*, ucrtbase), DLL yine statik bağlı.
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: mingw64
+          msystem: ucrt64
           update: true
           install: make diffutils tar xz
           pacboy: >-
@@ -84,7 +86,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ffmpeg-prefix
-          key: ffmpeg-${{ env.FFMPEG_VERSION }}-mingw64-h264-swscale-v1
+          key: ffmpeg-${{ env.FFMPEG_VERSION }}-ucrt64-h264-swscale-v1
 
       # LGPL, yalnız h264 çözücü + ayrıştırıcı ve swscale; statik.
       - name: FFmpeg (kaynaktan, en küçük yapılandırma)
@@ -119,7 +121,7 @@ jobs:
           key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
 
       - name: Statik bağımlılıklar mevcut mu
-        run: ls -l /mingw64/lib/libcrypto.a /mingw64/lib/libjson-c.a /mingw64/lib/libevent.a /mingw64/lib/libminiupnpc.a ffmpeg-prefix/lib/*.a
+        run: ls -l /ucrt64/lib/libcrypto.a /ucrt64/lib/libjson-c.a /ucrt64/lib/libevent.a /ucrt64/lib/libminiupnpc.a ffmpeg-prefix/lib/*.a
 
       - name: Yapılandır
         run: cmake -S windows/native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DFFMPEG_PREFIX="$PWD/ffmpeg-prefix"

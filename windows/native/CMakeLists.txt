@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # couchsubs_native.dll: libchiaki + FFmpeg (h264 çözücü, swscale) tek DLL'de, statik bağlı.
-# Windows'ta MSYS2 mingw64 ile derlenir (.github/workflows/windows.yml); Mac'te de derlenir
+# Windows'ta MSYS2 ucrt64 ile derlenir (.github/workflows/windows.yml); Mac'te de derlenir
 # (kod ve testler için; orada paylaşımlı kütüphane .dylib olur).
 #
 #   cmake -S windows/native -B build/native -G Ninja -DFFMPEG_PREFIX=<statik FFmpeg kurulumu>
