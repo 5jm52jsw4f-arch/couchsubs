@@ -54,6 +54,34 @@ object PhoneSteady {
     }
 
     /**
+     * Kartlı sayfanın yeniden okunuşunda gösterilen sayfada olmayan en çok bu kadar sözcük olabilir (OCR'ın "haild", "prof"
+     * gibi harf kaymaları, kenarda bir sözcük fazla kesilen kart).
+     */
+    const val RESPLIT_NEW_WORDS = 3
+
+    /**
+     * Kartlı sayfanın (haber makalesi) aynı yazısı başka bölünüşle ya da kenarı kesik okundu mu: kart sayısı ya da kartların
+     * yazısı gösterilenden farklı, fakat okumada gösterilen sayfada olmayan sözcük en çok [RESPLIT_NEW_WORDS] (üç harf ve
+     * üstü; rakamlı sözcük hiç olmamalı). Elde hafif sallanan telefonda aynı makale bir okumada 2, sonrakinde 3 ya da 4 kart
+     * sayılıyor ("best... criminals." bazen ayrı kart), ilk satırı ya da alt kenardaki kartı her okumada başka yerden
+     * kesiliyordu; her bölünüş yeni sayfa sayılıp TV'deki kartlar kalkıp yeniden çiziliyor, kısa parçalar motora gidiyordu
+     * (#1894, CS-A4SNN5). Yeni sözcük getiren okuma (kaydırma, başka sayfa, daha eksiksiz okuma) geçer. Çağıran iki tarafın
+     * da kartlı sayfa olduğunu denetler. Mac/iPhone ve Windows aynı (ortak phone-card-resplit.json).
+     */
+    fun resplitCards(shown: List<String>, read: List<String>): Boolean {
+        if (shown.isEmpty() || read.isEmpty()) return false
+        // Aynı bölünüş ve aynı okuma: olağan yol (çeviriler hafızadan, görüntü aynıysa gönderilmez).
+        if (shown.size == read.size && shown.zip(read).all { (a, b) -> sameReading(a, b) }) return false
+        fun words(texts: List<String>) = texts.flatMap { TextMatch.normalize(it).split(' ') }
+            .filter { it.length >= 3 || it.any(Char::isDigit) }
+        val known = words(shown).toHashSet()
+        val readWords = words(read)
+        if (readWords.size < SAME_PAGE_MIN_WORDS || known.isEmpty()) return false
+        val fresh = readWords.filter { it !in known }
+        return fresh.size <= RESPLIT_NEW_WORDS && fresh.none { word -> word.any(Char::isDigit) }
+    }
+
+    /**
      * Gösterilen türden [current] türüne geçmek için gereken ardışık okuma. Sohbet listesinin yalnız kart okunuşu ve
      * kartlı sayfanın (haber makalesi) tek balon okunuşu OCR sapmasıdır, [DEGRADED_TURNS] bekler: aynı makale bir
      * okumada üç kart, sonrakinde tek dev balon sayılıyor, TV'de çeviri kaybolup geliyor, yazı büyüyüp küçülüyordu

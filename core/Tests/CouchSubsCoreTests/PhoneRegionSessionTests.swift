@@ -450,6 +450,47 @@ final class PhoneRegionSessionTests: XCTestCase {
         XCTAssertFalse(roles().contains(.card))
     }
 
+    /// #1894 (CS-A4SNN5, Windows beta.130): elde hafif sallanan telefonda aynı haber makalesi bir okumada üç, sonrakinde iki
+    /// kart sayılıyor (iki paragraf tek kart), TV'deki düzen her okumada yeniden kuruluyordu. Aynı yazının başka bölünüşü
+    /// gösterilen kartları değiştirmez, TV'ye yeniden gönderilmez; aynı yeni bölünüş `PhoneSteady.degradedTurns` okuma sürerse geçer.
+    func testArticleReadWithAnotherCardSplitKeepsTheShownCards() async throws {
+        func line(_ text: String, _ top: Double) -> TextLine {
+            TextLine(text, box: TextBox(left: 0.08, top: top, right: 0.92, bottom: top + 0.04))
+        }
+        let texts = ["Police are being accused of slow walking the case", "The robberies were carried out by a masked duo",
+                     "Members of the local community are worried"]
+        let three = [line("Back", 0.04)] + texts.enumerated().map { line($1, 0.30 + Double($0) * 0.15) }
+        let two = [line("Back", 0.04), line(texts[0] + " " + texts[1], 0.30), line(texts[2], 0.60)]
+        let reader = Reader(), translator = Translator(), server = Server()
+        var clock = 0
+        let watcher = RegionWatcher(reader: reader, translator: translator, server: server, clock: { clock })
+        watcher.phonePanel = { PhonePanelOptions(enabled: false) }
+        let a = GamePhoneTestFrame.phone(), b = GamePhoneTestFrame.phone(patch: edit)
+        let pose = try XCTUnwrap(GamePhoneGeometry.locate(a))
+        func turn(_ lines: [TextLine], _ index: Int) async throws {
+            reader.set(lines)
+            clock = 450 * index
+            watcher.offer(index % 2 == 0 ? a : b, areas: [], phone: pose)
+            try await wait { !watcher.isBusy }
+        }
+        func cards() -> Int { server.sent.last?.items.filter { $0.phone?.role == .card }.count ?? 0 }
+        try await turn(three, 0)
+        XCTAssertEqual(cards(), 3)
+        let sends = server.sent.count
+        let requests = await translator.calls.count
+        for index in 1...8 {
+            try await turn(index % 2 == 1 ? two : three, index)
+            XCTAssertEqual(cards(), 3, "tur \(index)")
+        }
+        XCTAssertEqual(server.sent.count, sends)
+        let after = await translator.calls.count
+        XCTAssertEqual(after, requests)
+        // Aynı yeni bölünüş `PhoneSteady.degradedTurns` okuma sürerse geçer.
+        for index in 9..<(9 + PhoneSteady.degradedTurns) { try await turn(two, index) }
+        XCTAssertGreaterThan(server.sent.count, sends)
+        XCTAssertNotEqual(cards(), 3)
+    }
+
     func testSamePageNeedsMostWordsOfTheShownPage() {
         let shown = "Police are being accused of slow walking the case The robberies were carried out by a masked duo"
         XCTAssertTrue(PhoneSteady.samePage(shown, "Police are being accused of slow walking the case robberies"))
@@ -459,6 +500,31 @@ final class PhoneRegionSessionTests: XCTestCase {
         XCTAssertEqual(PhoneSteady.kindTurns(.cards, .other, shownText: shown, currentText: "Hey are you coming to the party tonight"), 1)
         XCTAssertEqual(PhoneSteady.kindTurns(.other, .cards, shownText: shown, currentText: shown), 1)
         XCTAssertEqual(PhoneSteady.kindTurns(.list, .other, shownText: shown, currentText: shown), PhoneSteady.kindTurns)
+    }
+
+    /// #1894 (CS-A4SNN5, Windows beta.130): kartlı sayfanın aynı yazısı başka bölünüşle, kenarı kesik ya da harf kaymasıyla
+    /// okununca gösterilen kartların yerine geçmez; yeni sözcük getiren okuma geçer (ortak Fixtures/phone-card-resplit.json;
+    /// Windows PhoneSteadyTests.cs ve Android GamePhoneTest.kt aynı dosyayı okur).
+    func testResplitCardReadsOfTheSameArticleAreHeld() throws {
+        struct Vectors: Decodable {
+            struct Case: Decodable { let note: String; let shown: [String]; let read: [String]; let resplit: Bool }
+            let cases: [Case]
+        }
+        let url = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!.appendingPathComponent("phone-card-resplit.json")
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(vectors.cases.count, 0)
+        for vector in vectors.cases {
+            XCTAssertEqual(PhoneSteady.resplitCards(vector.shown, vector.read), vector.resplit, vector.note)
+        }
+        func rows(_ texts: [String], _ role: ScreenPhoneCard.Role?) -> [PhoneRegionSession.ChatRow] {
+            texts.map { PhoneRegionSession.ChatRow(text: $0, spot: TextBox(left: 0, top: 0, right: 1, bottom: 0.1), role: role,
+                                                   lineHeight: 0.02, xScale: 1) }
+        }
+        let shown = ["An ingenious theft in Downtown is being hailed as proof", "While condemning the crime, Vice"]
+        let read = ["An ingenious theft in Downtown is being", "hailed as proof", "While condemning the crime, Vice"]
+        XCTAssertTrue(PhoneRegionSession.resplitCards(rows(read, .card), than: rows(shown, .card)))
+        // Sohbet balonları bu kurala girmez (eksik sohbet okuması `worseChatRead` ile).
+        XCTAssertFalse(PhoneRegionSession.resplitCards(rows(read, .incoming), than: rows(shown, .incoming)))
     }
 
     /// CS-J2BUG2 (Android beta.126): kısmi gönderiden sonra okuma tek ana ekran bileşeni verdi, sohbet paneli hemen silindi.

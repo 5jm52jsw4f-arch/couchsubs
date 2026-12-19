@@ -47,6 +47,32 @@ enum PhoneSteady {
         return Double(words.filter { known.contains($0) }.count) >= Double(words.count) * samePageWords
     }
 
+    /// Kartlı sayfanın yeniden okunuşunda gösterilen sayfada olmayan en çok bu kadar sözcük olabilir (OCR'ın "haild", "prof"
+    /// gibi harf kaymaları, kenarda bir sözcük fazla kesilen kart).
+    static let resplitNewWords = 3
+
+    /// Kartlı sayfanın (haber makalesi) aynı yazısı başka bölünüşle ya da kenarı kesik okundu mu: kart sayısı ya da kartların
+    /// yazısı gösterilenden farklı, fakat okumada gösterilen sayfada olmayan sözcük en çok `resplitNewWords` (üç harf ve üstü;
+    /// rakamlı sözcük hiç olmamalı). Elde hafif sallanan telefonda aynı makale bir okumada 2, sonrakinde 3 ya da 4 kart
+    /// sayılıyor ("best... criminals." bazen ayrı kart), ilk satırı ya da alt kenardaki kartı her okumada başka yerden
+    /// kesiliyordu; her bölünüş yeni sayfa sayılıp TV'deki kartlar kalkıp yeniden çiziliyor, kısa parçalar motora gidiyordu
+    /// (#1894, CS-A4SNN5). Yeni sözcük getiren okuma (kaydırma, başka sayfa, daha eksiksiz okuma) geçer. Çağıran iki tarafın
+    /// da kartlı sayfa olduğunu denetler. Windows ve Android aynı (ortak phone-card-resplit.json).
+    static func resplitCards(_ shown: [String], _ read: [String]) -> Bool {
+        guard !shown.isEmpty, !read.isEmpty else { return false }
+        // Aynı bölünüş ve aynı okuma: olağan yol (çeviriler hafızadan, görüntü aynıysa gönderilmez).
+        if shown.count == read.count, zip(shown, read).allSatisfy({ sameReading($0, $1) }) { return false }
+        func words(_ texts: [String]) -> [String] {
+            texts.flatMap { TextMatch.normalize($0).split(separator: " ").map(String.init) }
+                .filter { $0.count >= 3 || $0.contains(where: \.isNumber) }
+        }
+        let known = Set(words(shown))
+        let readWords = words(read)
+        guard readWords.count >= samePageMinWords, !known.isEmpty else { return false }
+        let fresh = readWords.filter { !known.contains($0) }
+        return fresh.count <= resplitNewWords && !fresh.contains { $0.contains(where: \.isNumber) }
+    }
+
     /// Gösterilen türden `current` türüne geçmek için gereken ardışık okuma. Sohbet listesinin yalnız kart okunuşu ve kartlı
     /// sayfanın (haber makalesi) tek balon okunuşu OCR sapmasıdır, `degradedTurns` bekler: aynı makale bir okumada üç kart,
     /// sonrakinde tek dev balon sayılıyor, TV'de çeviri kaybolup geliyor, yazı büyüyüp küçülüyordu (#1385, CS-3XU7G3).

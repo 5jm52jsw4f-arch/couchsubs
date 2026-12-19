@@ -1,0 +1,153 @@
+{
+ "about": "Kartlı telefon sayfasının (GTA 6 haber makalesi) aynı yazısının başka bölünüşle, kenarı kesik ya da harf kaymasıyla okunuşu gösterilen kartların yerine geçmez (GitHub #1894, CS-A4SNN5, Windows beta.130: elde hafif sallanan telefonda düzen 45 sn'de 10 kez 2-1-3-4 kart arasında yeniden kuruluyordu). shown: gösterilen kartların yazısı, read: okunan kartların yazısı, resplit: okuma bekletilir mi. Mac/iPhone PhoneRegionSessionTests.swift, Windows PhoneSteadyTests.cs, Android GamePhoneTest.kt aynı dosyayı okur.",
+ "cases": [
+  {
+   "note": "3 kart gösteriliyor, aynı makale 2 kart okundu (17:15:33)",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and",
+    "best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": true
+  },
+  {
+   "note": "2 kart gösteriliyor, 4 kart okundu: 'best... criminals.' ayrı kart (17:15:44)",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and",
+    "best... criminals.",
+    "A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": true
+  },
+  {
+   "note": "ilk satır kesik okundu, metin 'attracting…' ile başlıyor (17:15:40)",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": true
+  },
+  {
+   "note": "ortadaki satır düştü (17:15:42)",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is attracting the nation's brightest and best...criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": true
+  },
+  {
+   "note": "OCR harf kayması: 'haild', 'prof', 'best...criminals' (17:15:46, 17:16:05)",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being haild as prof that Vice City is attracting the nation's brightest and best...criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": true
+  },
+  {
+   "note": "alt kenardaki kart başka yerden kesildi",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice City"
+   ],
+   "resplit": true
+  },
+  {
+   "note": "alt kenardaki kart düştü",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and",
+    "best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and",
+    "best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls."
+   ],
+   "resplit": true
+  },
+  {
+   "note": "aynı bölünüş, aynı okuma: olağan yol",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": false
+  },
+  {
+   "note": "kaydırma: alta yeni paragraf geldi",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice City officials praised the department's swift response to the robbery."
+   ],
+   "resplit": false
+  },
+  {
+   "note": "başka makale",
+   "shown": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "Leonida Keys residents warned about rising storm surge this weekend.",
+    "Officials urge boat owners to secure vessels."
+   ],
+   "resplit": false
+  },
+  {
+   "note": "rakam değişti",
+   "shown": [
+    "Daily steps 4,512 of 10,000 goal reached today",
+    "Keep walking"
+   ],
+   "read": [
+    "Daily steps 4,513 of 10,000 goal reached today",
+    "Keep walking"
+   ],
+   "resplit": false
+  },
+  {
+   "note": "daha eksiksiz okuma (kesik başlangıç gösteriliyordu) geçer",
+   "shown": [
+    "attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "read": [
+    "An ingenious theft in Downtown is being hailed as proof that Vice City is attracting the nation's brightest and best... criminals. A group of assailants managed to steal cash and valuables from the vaults of Leonida National Bank without being detected. Vice City Police Department said the robbers were well prepared, efficiently overcoming the bank's advanced security measures, including the recently installed fingerprint access controls.",
+    "While condemning the crime, Vice"
+   ],
+   "resplit": false
+  }
+ ]
+}

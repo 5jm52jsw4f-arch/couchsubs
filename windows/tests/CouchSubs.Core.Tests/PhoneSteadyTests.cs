@@ -20,6 +20,26 @@ public class PhoneSteadyTests
     };
 
     /// <summary>
+    /// #1894 (CS-A4SNN5, beta.130): kartlı sayfanın aynı yazısı başka bölünüşle, kenarı kesik ya da harf kaymasıyla okununca
+    /// gösterilen kartların yerine geçmez; yeni sözcük getiren okuma geçer (ortak phone-card-resplit.json; Mac
+    /// PhoneRegionSessionTests.swift ve Android GamePhoneTest.kt aynı dosyayı okur).
+    /// </summary>
+    [Fact]
+    public void ResplitCardReadsOfTheSameArticleAreHeld()
+    {
+        using var fixture = System.Text.Json.JsonDocument.Parse(File.ReadAllText(PackFixtures.Path("phone-card-resplit.json")));
+        var cases = fixture.RootElement.GetProperty("cases").EnumerateArray().ToList();
+        Assert.NotEmpty(cases);
+        foreach (var vector in cases)
+        {
+            static List<string> Texts(System.Text.Json.JsonElement array) => [.. array.EnumerateArray().Select(item => item.GetString()!)];
+            Assert.True(vector.GetProperty("resplit").GetBoolean()
+                == PhoneSteady.ResplitCards(Texts(vector.GetProperty("shown")), Texts(vector.GetProperty("read"))),
+                vector.GetProperty("note").GetString());
+        }
+    }
+
+    /// <summary>
     /// #1385 (CS-3XU7G3): aynı haber makalesi bir okumada kartlar, sonrakinde tek dev balon sayılıyordu; kartlı sayfanın
     /// tek balon okunuşu DegradedTurns okuma sürmeden düzeni değiştirmez, başka sayfaya geçiş KindTurns ile (Mac ve Android ile aynı).
     /// </summary>

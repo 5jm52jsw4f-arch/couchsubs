@@ -334,6 +334,17 @@ final class PhoneRegionSession {
             kindVotes = 0
             return
         }
+        // Kartlı sayfanın (haber makalesi) aynı yazısı başka bölünüşle ya da kenarı kesik okundu: gösterilen kartlar ve
+        // çevirileri kalır; aynı yeni bölünüş `PhoneSteady.degradedTurns` okuma sürerse geçer (#1894, CS-A4SNN5; Windows ve
+        // Android ile aynı).
+        if fresh, !scrolling, let shown = shownPage, !rendered.isEmpty,
+           Self.resplitCards(Self.chatRows(current), than: Self.chatRows(shown)), holdDegraded(current) {
+            note("PhoneSteady", "kartlı sayfa başka bölünüşle okundu, gösterilen kartlar korundu", Self.text(current))
+            page = nil
+            empties = 0
+            kindVotes = 0
+            return
+        }
         if fresh {
             degradedRead = nil
             degradedTurns = 0
@@ -700,6 +711,13 @@ final class PhoneRegionSession {
             }
             return ChatRow(text: text, spot: group.box, role: nil, lineHeight: group.lineHeight, xScale: 16.0 / 9)
         }
+    }
+
+    /// Gösterilen ve okunan sayfa kartlı, okuma aynı yazının başka bölünüşü (`PhoneSteady.resplitCards`).
+    nonisolated static func resplitCards(_ current: [ChatRow], than previous: [ChatRow]) -> Bool {
+        guard PhoneSteady.pageKind(previous.map(\.role)) == .cards, PhoneSteady.pageKind(current.map(\.role)) == .cards
+        else { return false }
+        return PhoneSteady.resplitCards(previous.map(\.text), current.map(\.text))
     }
 
     /// Aynı sohbetin eksik okuması: kalan gruplar aynı sırada ve yerinde, fakat biri düşmüş, kesilmiş ya da komşusuyla

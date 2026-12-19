@@ -942,6 +942,75 @@ class PhoneRegionSessionTest {
         assertTrue(ScreenPhoneCard.Role.CARD !in roles())
     }
 
+    /**
+     * #1894 (CS-A4SNN5, Windows beta.130): elde hafif sallanan telefonda aynı haber makalesi bir okumada üç, sonrakinde iki
+     * kart sayılıyor (iki paragraf tek kart), TV'deki düzen her okumada yeniden kuruluyordu. Aynı yazının başka bölünüşü
+     * gösterilen kartları değiştirmez, TV'ye yeniden gönderilmez; aynı yeni bölünüş [PhoneSteady.DEGRADED_TURNS] okuma
+     * sürerse geçer (Mac/iPhone ve Windows ile aynı).
+     */
+    @Test
+    fun articleReadWithAnotherCardSplitKeepsTheShownCards() {
+        val reader = Reader()
+        val translator = Translator()
+        val server = Server()
+        val watcher = watcher(reader, translator, server)
+        val a = TestPhoneImage.phone()
+        val b = TestPhoneImage.phone(patch = intArrayOf(232, 120, 18, 30))
+        val pose = GamePhoneGeometry.locate(a)!!
+        fun line(text: String, top: Double) = TextBox(0.08, top, 0.92, top + 0.04).let { TextLine(text, it, phoneBox = it) }
+        val texts = listOf("Police are being accused of slow walking the case", "The robberies were carried out by a masked duo",
+            "Members of the local community are worried")
+        val three = listOf(line("Back", 0.04)) + texts.mapIndexed { index, text -> line(text, 0.30 + index * 0.15) }
+        val two = listOf(line("Back", 0.04), line(texts[0] + " " + texts[1], 0.30), line(texts[2], 0.60))
+        fun turn(lines: List<TextLine>, index: Int) {
+            reader.lines = lines
+            clock = 450L * index
+            watcher.observePhone(PhoneCapture(if (index % 2 == 0) a else b, pose))
+            watcher.offer()
+            wait { !watcher.isBusy }
+        }
+        fun cards() = server.sent.last().items.count { it.phone?.role == ScreenPhoneCard.Role.CARD }
+        turn(three, 0)
+        assertEquals(3, cards())
+        val sends = server.sent.size
+        val requests = translator.calls.size
+        for (index in 1..8) {
+            turn(if (index % 2 == 1) two else three, index)
+            assertEquals("tur $index", 3, cards())
+        }
+        assertEquals(sends, server.sent.size)
+        assertEquals(requests, translator.calls.size)
+        // Aynı yeni bölünüş [PhoneSteady.DEGRADED_TURNS] okuma sürerse geçer.
+        for (index in 9 until 9 + PhoneSteady.DEGRADED_TURNS) turn(two, index)
+        assertTrue(server.sent.size > sends)
+        assertTrue(cards() != 3)
+    }
+
+    /**
+     * #1894 (CS-A4SNN5): kartlı sayfanın aynı yazısı başka bölünüşle, kenarı kesik ya da harf kaymasıyla okununca gösterilen
+     * kartların yerine geçmez; yeni sözcük getiren okuma geçer (ortak fixtures/phone-card-resplit.json; Mac
+     * PhoneRegionSessionTests.swift ve Windows PhoneSteadyTests.cs aynı dosyayı okur).
+     */
+    @Test
+    fun resplitCardReadsOfTheSameArticleAreHeld() {
+        val cases = org.json.JSONObject(Fixtures.text("phone-card-resplit.json")).getJSONArray("cases")
+        assertTrue(cases.length() > 0)
+        fun texts(array: org.json.JSONArray) = (0 until array.length()).map { array.getString(it) }
+        for (i in 0 until cases.length()) {
+            val vector = cases.getJSONObject(i)
+            assertEquals(vector.getString("note"), vector.getBoolean("resplit"),
+                PhoneSteady.resplitCards(texts(vector.getJSONArray("shown")), texts(vector.getJSONArray("read"))))
+        }
+        fun rows(texts: List<String>, role: ScreenPhoneCard.Role?) = texts.map {
+            PhoneRegionSession.Companion.ChatRow(it, TextBox(0.0, 0.0, 1.0, 0.1), role, 0.02, 1.0)
+        }
+        val shown = listOf("An ingenious theft in Downtown is being hailed as proof", "While condemning the crime, Vice")
+        val read = listOf("An ingenious theft in Downtown is being", "hailed as proof", "While condemning the crime, Vice")
+        assertTrue(PhoneRegionSession.resplitCards(rows(read, ScreenPhoneCard.Role.CARD), rows(shown, ScreenPhoneCard.Role.CARD)))
+        // Sohbet balonları bu kurala girmez (eksik sohbet okuması worseChatRead ile).
+        assertFalse(PhoneRegionSession.resplitCards(rows(read, ScreenPhoneCard.Role.INCOMING), rows(shown, ScreenPhoneCard.Role.INCOMING)))
+    }
+
     @Test
     fun samePageNeedsMostWordsOfTheShownPage() {
         val shown = "Police are being accused of slow walking the case The robberies were carried out by a masked duo"

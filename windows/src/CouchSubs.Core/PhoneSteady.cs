@@ -64,6 +64,33 @@ internal static class PhoneSteady
         return words.Count(known.Contains) >= words.Count * SamePageWords;
     }
 
+    /// <summary>Kartlı sayfanın yeniden okunuşunda gösterilen sayfada olmayan en çok bu kadar sözcük olabilir (OCR'ın "haild",
+    /// "prof" gibi harf kaymaları, kenarda bir sözcük fazla kesilen kart).</summary>
+    internal const int ResplitNewWords = 3;
+
+    /// <summary>
+    /// Kartlı sayfanın (haber makalesi) aynı yazısı başka bölünüşle ya da kenarı kesik okundu mu: kart sayısı ya da kartların
+    /// yazısı gösterilenden farklı, fakat okumada gösterilen sayfada olmayan sözcük en çok <see cref="ResplitNewWords"/>
+    /// (üç harf ve üstü; rakamlı sözcük hiç olmamalı). Elde hafif sallanan telefonda aynı makale bir okumada 2, sonrakinde
+    /// 3 ya da 4 kart sayılıyor ("best... criminals." bazen ayrı kart), ilk satırı ya da alt kenardaki kartı her okumada
+    /// başka yerden kesiliyordu; her bölünüş yeni sayfa sayılıp TV'deki kartlar kalkıp yeniden çiziliyor, kısa parçalar
+    /// motora gidiyordu (#1894, CS-A4SNN5). Yeni sözcük getiren okuma (kaydırma, başka sayfa, daha eksiksiz okuma) geçer.
+    /// Çağıran iki tarafın da kartlı sayfa olduğunu denetler. Mac/iPhone ve Android aynı (ortak phone-card-resplit.json).
+    /// </summary>
+    internal static bool ResplitCards(IReadOnlyList<string> shown, IReadOnlyList<string> read)
+    {
+        if (shown.Count == 0 || read.Count == 0) return false;
+        // Aynı bölünüş ve aynı okuma: olağan yol (çeviriler hafızadan, görüntü aynıysa gönderilmez).
+        if (shown.Count == read.Count && shown.Zip(read).All(pair => SameReading(pair.First, pair.Second))) return false;
+        static IEnumerable<string> Words(IEnumerable<string> texts) => texts.SelectMany(text => TextMatch.Normalize(text).Split(' '))
+            .Where(word => word.Length >= 3 || word.Any(char.IsDigit));
+        var known = Words(shown).ToHashSet();
+        var words = Words(read).ToList();
+        if (words.Count < SamePageMinWords || known.Count == 0) return false;
+        var fresh = words.Where(word => !known.Contains(word)).ToList();
+        return fresh.Count <= ResplitNewWords && !fresh.Any(word => word.Any(char.IsDigit));
+    }
+
     /// <summary>
     /// Gösterilen türden <paramref name="current"/> türüne geçmek için gereken ardışık okuma. Sohbet listesinin yalnız kart
     /// okunuşu ve kartlı sayfanın (haber makalesi) tek balon okunuşu OCR sapmasıdır, <see cref="DegradedTurns"/> bekler: aynı

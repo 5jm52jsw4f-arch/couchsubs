@@ -152,6 +152,8 @@ public sealed partial class RegionWatcher
         public double? RenderedLineHeight;
         public IReadOnlyList<Block>? RenderedLayout;
         public IReadOnlyList<string>? RenderedPhoneParagraphs;
+        /// <summary>Gösterilen telefon sayfasının bütün parçaları çevrildi (motor düşürmedi, kısmi değil; Mac'te shownPage).</summary>
+        public bool RenderedPhoneComplete;
         public Candidate? DegradedPhoneRead;
         public int DegradedPhoneTurns;
         /// <summary>Gönderilen bloklar ve her birinin <see cref="Candidate.Blocks"/> içindeki sırası.</summary>
