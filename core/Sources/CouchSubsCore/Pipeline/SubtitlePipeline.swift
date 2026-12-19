@@ -74,6 +74,9 @@ public final class SubtitlePipeline {
     private var lastSent: (source: String, score: Int, at: Int)?
     /// Çeviriye verilen son kart, önüne eklenen önceki kart ve zamanı (`CardContinuation`).
     private var lastCard: (text: String, lead: String?, at: Int)?
+    /// Çeviriye verilen son satırlar, yerleri ve zamanları (en çok `recentLines`; `SentencePart`, #1735).
+    private var recentSent: [(source: String, box: TextBox?, at: Int)] = []
+    static let recentLines = 3
     private var lastClearAt = Int.min
     /// Yarım ya da bozuk okuma kısa süre bekletilip aynı satırın en iyi okuması mı çevrilsin (Windows'ta yazım denetimiyle
     /// açık). Mac ve iPhone'da açık (Windows ve Android ile aynı); kapalıyken her kararlı okuma hemen çevrilir.
@@ -943,6 +946,17 @@ public final class SubtitlePipeline {
             log("yeniden-okuma: \(SubtitleLog.excerpt(source)) az önce çevrilen satırın adı ya da başı düşmüş okunuşu, yeniden çevrilmedi")
             return
         }
+        // Az önce gösterilen satırın (araya başka satır girmiş olsa da) cümle sınırından kesilmiş önü ya da sonu, tam satırdaki
+        // yerinde okununca yeni satır değildir ("Really? We gotta go!" → "We gotta go!" → "Really?"; #1735 g1406-1217).
+        // Windows ve Android aynı.
+        if let index = recentSent.lastIndex(where: { sent in
+            sent.at > lastClearAt && now() - sent.at < Self.shortenedRereadMs
+                && SentencePart.isPartReread(source, box: box, of: sent.source, previousBox: sent.box)
+        }) {
+            recentSent[index].at = now()
+            log("yeniden-okuma: \(SubtitleLog.excerpt(source)) az önce gösterilen satırın bir cümlesi, yeniden çevrilmedi")
+            return
+        }
         if packOnly || !holdReadings { lineLeft(); return enqueue(source, box: box) }
         let packed = findPack(source) != nil
         let time = now()
@@ -1229,6 +1243,8 @@ public final class SubtitlePipeline {
         }
         lastCard = (source, request.leadIn, now())
         lastSent = (source, Rereads.score(source), now())
+        recentSent.append((source, box, now()))
+        if recentSent.count > Self.recentLines { recentSent.removeFirst(recentSent.count - Self.recentLines) }
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
         if skipsTurkish, TurkishText.looksTurkish(source) {
@@ -1745,6 +1761,7 @@ public final class SubtitlePipeline {
         held = nil
         lastSent = nil
         lastCard = nil
+        recentSent.removeAll()
         lastClearAt = Int.min
         waiting.removeAll()
         // Apple'ın çevirisi görev iptaline uyar; süren çeviri beklenmeden bırakılır.

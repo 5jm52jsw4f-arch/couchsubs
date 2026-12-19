@@ -1,0 +1,229 @@
+{
+ "about": "#1735 g1406-1217 (Windows beta.129, GTA 6, çatışma sahnesi): az önce gösterilen satırın cümle sınırından kesilmiş önü ya da sonu, aynı satırda ve tam satırdaki yerinde okununca yeni satır değildir (SentencePart.isPartReread). Günlükte \"Really? We gotta go!\" ardından \"We gotta go!\" ve \"Really?\", \"Don't! Just don't! Why would you kill me! I'm nice!\" ardından (araya başka satır girmişken) aynısı ve \"Don't!\" ayrı satır sayılıp yeniden gösteriliyordu. Ortalanmış kısa okuma (oyunun ayrı repliği), cümle ortasından kesilen parça, konuşan adlı okuma, başka satırdaki okuma ve yeri bilinmeyen okuma yenidir. Kutular okunan alana oranlıdır [sol, üst, sağ, alt]. Mac/iPhone SentencePartTests.swift, Windows SentencePartTests.cs ve Android SentencePartTest.kt bu dosyayı okur.",
+ "cases": [
+  {
+   "name": "sonu: tam satırın sağında",
+   "previous": "Really? We gotta go!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "We gotta go!",
+   "box": [
+    0.465,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "reread": true
+  },
+  {
+   "name": "önü: tam satırın solunda",
+   "previous": "Really? We gotta go!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "Really?",
+   "box": [
+    0.35,
+    0.85,
+    0.46,
+    0.9
+   ],
+   "reread": true
+  },
+  {
+   "name": "ortalanmış ayrı \"Really?\" yeni replik",
+   "previous": "Really? We gotta go!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "Really?",
+   "box": [
+    0.445,
+    0.85,
+    0.555,
+    0.9
+   ],
+   "reread": false
+  },
+  {
+   "name": "ortalanmış ayrı \"We gotta go!\" yeni replik",
+   "previous": "Really? We gotta go!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "We gotta go!",
+   "box": [
+    0.41,
+    0.85,
+    0.59,
+    0.9
+   ],
+   "reread": false
+  },
+  {
+   "name": "önü: \"Don't!\"",
+   "previous": "Don't! Just don't! Why would you kill me! I'm nice!",
+   "previousBox": [
+    0.25,
+    0.85,
+    0.75,
+    0.9
+   ],
+   "source": "Don't!",
+   "box": [
+    0.25,
+    0.85,
+    0.33,
+    0.9
+   ],
+   "reread": true
+  },
+  {
+   "name": "aynı satır yeniden (araya başka satır girmiş)",
+   "previous": "Don't! Just don't! Why would you kill me! I'm nice!",
+   "previousBox": [
+    0.25,
+    0.85,
+    0.75,
+    0.9
+   ],
+   "source": "Don't! Just don't! Why would you kill me! I'm nice!",
+   "box": [
+    0.25,
+    0.85,
+    0.75,
+    0.9
+   ],
+   "reread": true
+  },
+  {
+   "name": "adlı satırın adı düşmüş sonu",
+   "previous": "Staff Member: Don't! Just don't! Why would you kill me! I'm nice!",
+   "previousBox": [
+    0.2,
+    0.85,
+    0.75,
+    0.9
+   ],
+   "source": "Don't! Just don't! Why would you kill me! I'm nice!",
+   "box": [
+    0.32,
+    0.85,
+    0.75,
+    0.9
+   ],
+   "reread": true
+  },
+  {
+   "name": "cümle ortasından kesilen parça yeni sayılır",
+   "previous": "I swear to God, you kill me!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "You kill me!",
+   "box": [
+    0.52,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "reread": false
+  },
+  {
+   "name": "konuşan adlı kısa okuma yenidir",
+   "previous": "Really? We gotta go!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "Lucia: Really?",
+   "box": [
+    0.35,
+    0.85,
+    0.48,
+    0.9
+   ],
+   "reread": false
+  },
+  {
+   "name": "başka satırdaki okuma yenidir",
+   "previous": "Really? We gotta go!",
+   "previousBox": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "source": "Really?",
+   "box": [
+    0.35,
+    0.7,
+    0.46,
+    0.75
+   ],
+   "reread": false
+  },
+  {
+   "name": "yeri bilinmeyen okuma yenidir (\"Okay. Let's go.\" / \"Let's go.\")",
+   "previous": "Okay. Let's go.",
+   "previousBox": null,
+   "source": "Let's go.",
+   "box": null,
+   "reread": false
+  },
+  {
+   "name": "iki satırlık önceki altyazının parçası bu kurala girmez",
+   "previous": "Really?\nWe gotta go!",
+   "previousBox": [
+    0.35,
+    0.8,
+    0.65,
+    0.9
+   ],
+   "source": "Really?",
+   "box": [
+    0.35,
+    0.8,
+    0.46,
+    0.84
+   ],
+   "reread": false
+  },
+  {
+   "name": "başa sözcük eklenmiş okuma yenidir",
+   "previous": "We gotta go!",
+   "previousBox": [
+    0.4,
+    0.85,
+    0.6,
+    0.9
+   ],
+   "source": "Really? We gotta go!",
+   "box": [
+    0.35,
+    0.85,
+    0.65,
+    0.9
+   ],
+   "reread": false
+  }
+ ]
+}

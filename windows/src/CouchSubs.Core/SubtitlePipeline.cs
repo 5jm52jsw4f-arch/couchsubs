@@ -120,6 +120,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
     private (string Source, int Score, long At)? lastSent;
     /// <summary>Çeviriye verilen son kart, önüne eklenen önceki kart ve zamanı (<see cref="CardContinuation"/>).</summary>
     private (string Text, string? Lead, long At)? lastCard;
+    /// <summary>Çeviriye verilen son satırlar, yerleri ve zamanları (en çok <see cref="RecentLines"/>; SentencePart, #1735).</summary>
+    private readonly List<(string Source, TextBox? Box, long At)> recentSent = [];
+    internal const int RecentLines = 3;
     private long lastClearAt = long.MinValue;
 
     private readonly object gate = new();
@@ -1148,6 +1151,17 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             Write($"yeniden-okuma: {SubtitleLog.Excerpt(source)} az önce çevrilen satırın adı ya da başı düşmüş okunuşu, yeniden çevrilmedi");
             return null;
         }
+        // Az önce gösterilen satırın (araya başka satır girmiş olsa da) cümle sınırından kesilmiş önü ya da sonu, tam satırdaki
+        // yerinde okununca yeni satır değildir ("Really? We gotta go!" → "We gotta go!" → "Really?"; #1735 g1406-1217).
+        // Mac/iPhone ve Android aynı.
+        var part = recentSent.FindLastIndex(sent => sent.At > lastClearAt && now() - sent.At < ShortenedRereadMs
+            && SentencePart.IsPartReread(source, box, sent.Source, sent.Box));
+        if (part >= 0)
+        {
+            recentSent[part] = recentSent[part] with { At = now() };
+            Write($"yeniden-okuma: {SubtitleLog.Excerpt(source)} az önce gösterilen satırın bir cümlesi, yeniden çevrilmedi");
+            return null;
+        }
         // Yeniden okuma denetimi gecikme eklemez; bekleme süreleri 0 olsa da çalışır.
         var enabled = PackLookup is not null || HoldWithoutPacks;
         if (PackOnly || !enabled) { LineLeft(); return Enqueue(source, box); }
@@ -1580,6 +1594,8 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         }
         lastCard = (source, request.LeadIn, now());
         lastSent = (source, ReadingScore(source), now());
+        recentSent.Add((source, box, now()));
+        if (recentSent.Count > RecentLines) recentSent.RemoveRange(0, recentSent.Count - RecentLines);
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
         if (SkipsTurkish && TurkishText.LooksTurkish(source))
@@ -2093,6 +2109,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             held = null;
             lastSent = null;
             lastCard = null;
+            recentSent.Clear();
             lastClearAt = long.MinValue;
             inFlightCancel?.Cancel();
             pairs.Clear();

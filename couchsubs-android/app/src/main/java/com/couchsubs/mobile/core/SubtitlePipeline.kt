@@ -149,6 +149,9 @@ class SubtitlePipeline(
          */
         const val SHORTENED_REREAD_MS = 3000
 
+        /** [SentencePart] için hatırlanan son satır sayısı (Windows: RecentLines, Mac/iPhone: recentLines). */
+        internal const val RECENT_LINES = 3
+
         /** Satır ekrandan kalktıktan sonra gelen çevirinin TV'de kalacağı süre (TV uygulamasıyla aynı kural). */
         fun readingTime(text: String) = minOf(8000, 2000 + text.length * 60)
 
@@ -448,6 +451,9 @@ class SubtitlePipeline(
     private var lastSent: Sent? = null
     /** Çeviriye verilen son kart, önüne eklenen önceki kart ve zamanı ([CardContinuation]). */
     private var lastCard: Triple<String, String?, Long>? = null
+    /** Çeviriye verilen son satırlar, yerleri ve zamanları (en çok [RECENT_LINES]; [SentencePart], #1735). */
+    private val recentSent = mutableListOf<RecentLine>()
+    private data class RecentLine(val source: String, val box: TextBox?, var at: Long)
     private var lastClearAt = Long.MIN_VALUE
 
     /**
@@ -908,6 +914,16 @@ class SubtitlePipeline(
                 return null
             }
         }
+        // Az önce gösterilen satırın (araya başka satır girmiş olsa da) cümle sınırından kesilmiş önü ya da sonu, tam satırdaki
+        // yerinde okununca yeni satır değildir ("Really? We gotta go!" → "We gotta go!" → "Really?"; #1735 g1406-1217).
+        // Windows ve Mac/iPhone aynı.
+        recentSent.lastOrNull {
+            it.at > lastClearAt && now() - it.at < SHORTENED_REREAD_MS && SentencePart.isPartReread(source, box, it.source, it.box)
+        }?.let {
+            it.at = now()
+            onLog?.invoke("yeniden-okuma: \"${source.take(60)}\" az önce gösterilen satırın bir cümlesi, yeniden çevrilmedi")
+            return null
+        }
         if (packOnly() || !holdReadings) { lineLeft(); return enqueue(source, box) }
         val packed = findPack(source) != null
         // Az önce çevrilen satırın daha iyi olmayan yeniden okuması yeni satır değildir (TV'de üst üste binmesin).
@@ -1138,6 +1154,8 @@ class SubtitlePipeline(
         }
         lastCard = Triple(source, request.leadIn, now())
         lastSent = Sent(source, Rereads.score(source), now())
+        recentSent.add(RecentLine(source, box, now()))
+        while (recentSent.size > RECENT_LINES) recentSent.removeAt(0)
         // Türkçe satır (harfleri bozulmuş da olsa) pakette aranmaz: paket anahtarları İngilizcedir; PS5'in Türkçe menü
         // satırı ("Yakin zamanda olu...") paketteki bozuk bir parçayla eşleşip "Yakın zamanda öldü." gösteriliyordu.
         if (skipsTurkish && TurkishText.looksTurkish(source)) {
@@ -1429,6 +1447,7 @@ class SubtitlePipeline(
         lastCapturedAt = null
         lastSent = null
         lastCard = null
+        recentSent.clear()
         lastClearAt = Long.MIN_VALUE
         waiting.clear()
         lastShownSource = null

@@ -139,7 +139,9 @@ class OcrMisreadTest {
         val pipeline = SubtitlePipeline(translator, sender, { time }, executor).also { it.holdReadings = hold }
         try {
             for (frame in frames) {
-                pipeline.process(Reading(listOf(TextLine(frame, TextBox(0.30, 0.85, 0.70, 0.90)))), TextBox(0.0, 0.0, 1.0, 1.0))
+                // Ortalanmış altyazı gibi: kutu yazının uzunluğuyla genişler (kısa satır tam satırın kutusunu kaplamaz).
+                val half = minOf(0.4, frame.length * 0.0075)
+                pipeline.process(Reading(listOf(TextLine(frame, TextBox(0.5 - half, 0.85, 0.5 + half, 0.90)))), TextBox(0.0, 0.0, 1.0, 1.0))
                 executor.submit {}.get(5, TimeUnit.SECONDS)
                 time += 150
             }
