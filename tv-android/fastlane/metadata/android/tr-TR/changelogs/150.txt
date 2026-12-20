@@ -1,0 +1,1 @@
+0.9.147: Android TV katmanı artık TV'nin görüntü kipini değiştirmiyor; bazı TV'lerde konsol görüntüsünün yeşil ya da siyah çıkması için.

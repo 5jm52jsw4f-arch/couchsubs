@@ -219,13 +219,13 @@ public class OverlayService extends Service implements TvPage.Host {
         // ayarıdır (Arka plan koyuluğu); pencere hep tam opak. Kumanda tuşları FLAG_NOT_FOCUSABLE ile TV'de ve oyunda
         // kalır; TV'de dokunmatik yok, olası dokunmalar (fare/hava faresi) yutulur, sayfada tıklanacak bir şey yok.
         layout.alpha = 1f;
-        // Katman da TV'den "en az görüntü işleme" ister (Android 11+); TV destekliyorsa oyun moduna geçer.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                layout.preferMinimalPostProcessing = true;
-            } catch (RuntimeException ignored) {
-            }
-        }
+        // Katman TV'nin görüntü ayarına dokunmaz: "en az görüntü işleme" (preferMinimalPostProcessing), ekran modu ya da
+        // yenileme hızı istemez (#1899). Bu istek en üstteki görünür pencereden TV'nin görüntü işlemcisine gider; konsolun
+        // HDMI görüntüsü TV'nin kendi katmanında oynarken kipini bir bindirme penceresi değiştirmiş olur. Hiking SPPL4K
+        // (Google TV, Android 14) PS5 4K/120 Hz açıkken katman açılınca HDMI görüntüsünü yeşil (HDR açık) ya da siyah
+        // gösteriyordu, ses geliyordu; aynı TV'de başka bir bindirme penceresi çalışıyor. Oyun modu
+        // HDMI girişinde TV'nin ve konsolun (ALLM) işidir; CouchSubs yokken nasılsa katmanla da öyle kalır.
+        // Uygulama içi mod (MainActivity, HDMI kendi TvView'ında) isteği korur.
         page.webView.setOnTouchListener((view, event) -> true);
         drawing.windowShown(SystemClock.elapsedRealtime());
         try {

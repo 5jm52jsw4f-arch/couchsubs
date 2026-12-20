@@ -50,4 +50,20 @@ public class OverlayVisibleTest {
         assertTrue("odak alınmamalı (kumanda TV'de kalır)", code.contains("LayoutParams.FLAG_NOT_FOCUSABLE"));
         assertTrue("dokunmalar sayfada yutulmalı", code.contains("setOnTouchListener((view, event) -> true)"));
     }
+
+    /**
+     * Katman penceresi TV'nin görüntü kipini değiştirmez (#1899): en az görüntü işleme, ekran modu, yenileme hızı ya da
+     * renk kipi istemez. Hiking SPPL4K (Google TV) katman açılınca PS5'in HDMI görüntüsünü yeşil ya da siyah gösteriyordu.
+     * Uygulama içi mod (HDMI kendi penceresinde) oyun modunu istemeye devam eder.
+     */
+    @Test
+    public void katmanGoruntuKipineDokunmaz() throws Exception {
+        String overlay = source("OverlayService.java");
+        for (String request : new String[] {"preferMinimalPostProcessing =", "setPreferMinimalPostProcessing(",
+                "preferredDisplayModeId", "preferredRefreshRate", "setFrameRate(", "colorMode", "setColorMode("}) {
+            assertFalse("katman " + request + " istememeli", overlay.contains(request));
+        }
+        assertTrue("uygulama içi mod oyun modunu istemeli",
+                source("MainActivity.java").contains("setPreferMinimalPostProcessing(true)"));
+    }
 }

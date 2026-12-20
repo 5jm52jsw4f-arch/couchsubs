@@ -21,8 +21,8 @@ android {
         minSdk 24
         targetSdk 35
         // Masaüstü uygulamaları beklenen TV sürümünü buradan alır (scripts/bundle-android-apk.sh, APK adı).
-        versionCode 149
-        versionName '0.9.146'
+        versionCode 150
+        versionName '0.9.147'
     }
     buildFeatures { buildConfig true }
     signingConfigs {
