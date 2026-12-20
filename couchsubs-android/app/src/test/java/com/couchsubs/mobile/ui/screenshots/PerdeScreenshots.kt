@@ -7,7 +7,9 @@ package com.couchsubs.mobile.ui.screenshots
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -209,6 +211,28 @@ class PerdeScreenshots {
             RuntimeEnvironment.setQualifiers("+$qualifiers")
             RuntimeEnvironment.setFontScale(1f)
             for ((name, tab, content) in screens) render(name, size, true, tab, name != "tv-kurulum", content)
+        }
+    }
+
+    /**
+     * "Bu telefonda" altyazısı tablette (#1903; Galaxy Tab A9+ yatay): büyük yazı, uzun çeviri, yukarı taşınmış altyazı
+     * ekrana sığar, altı kesilmez; altyazı yokken ipucu görünür.
+     */
+    @Test fun telefondaAltyazi() {
+        val long = "Ajan Kemunawa beni bu büyük kokain anlaşmasına ve her şeye getiriyorlar. Sonunda adam da geliyor ve konuşuyoruz."
+        RuntimeEnvironment.setQualifiers("+tr-sw800dp-w1280dp-h800dp-land-xhdpi")
+        RuntimeEnvironment.setFontScale(1f)
+        for ((name, current, offset) in listOf(Triple("uzun-yukari", long, -0.15f), Triple("uzun", long, 0f), Triple("bos", "", 0f))) {
+            Tokens.appearance = AppAppearance.DARK
+            captureRoboImage(File(out, "android-telefonda-altyazi-$name.png").path) {
+                CouchSubsTheme(forceDark = true) {
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).padding(Tokens.Space.screen)) {
+                        com.couchsubs.mobile.ui.PhoneSubtitleStack(previous = null, current = current, showHint = current.isEmpty(),
+                            style = Tokens.Type.subtitleLandscape, scale = 2.8f, offset = offset,
+                            color = androidx.compose.ui.graphics.Color.White, speakerColors = false, wholeLine = false)
+                    }
+                }
+            }
         }
     }
 

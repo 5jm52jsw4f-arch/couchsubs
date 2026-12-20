@@ -22,4 +22,37 @@ object PhoneSubtitleLayout {
     /** İki parmakla büyütüp küçültme: [zoom] hareketin çarpanı (1: değişmedi). */
     fun scale(start: Float, zoom: Float): Float =
         if (!zoom.isFinite() || zoom <= 0f) clampScale(start) else clampScale(start * zoom)
+
+    /** Ekrana sığmayan altyazı en çok bu çarpana kadar küçülür. */
+    const val SMALLEST_FIT = 0.3f
+
+    /**
+     * Altyazı ekrana sığmıyorsa yazı boyu çarpanı (#1903): [measure] çarpana göre yazının yüksekliği, [area] kullanılabilir
+     * yükseklik (ipucu satırının yeri dahil, tüm ekran). Sığıyorsa 1; sığmıyorsa sığana dek küçülür (satırlar yeniden
+     * bölündüğü için birkaç kez ölçülür). Eskiden büyük yazı ve uzun çeviri alanın altında kesiliyordu.
+     */
+    fun fitScale(area: Float, measure: (Float) -> Float): Float {
+        if (!area.isFinite() || area <= 0f) return 1f
+        var factor = 1f
+        repeat(8) {
+            val height = measure(factor)
+            if (!height.isFinite() || height <= area) return factor
+            val next = maxOf(SMALLEST_FIT, factor * area / height * 0.98f)
+            if (next >= factor) return factor
+            factor = next
+        }
+        return factor
+    }
+
+    /**
+     * Parmakla verilen kaydırmanın ([desired], piksel) sınırı: kaydırmasız yeri [top]..[bottom] olan altyazı [area]
+     * yüksekliğindeki ekrandan çıkmaz (#1903). Eskiden yukarı taşınmış uzun altyazının altı ekranın içinde kesiliyordu.
+     * Altyazı ekrandan uzunsa üst kenarı ekranın üstüne oturur.
+     */
+    fun shift(desired: Float, top: Float, bottom: Float, area: Float): Float {
+        if (!area.isFinite() || area <= 0f || !top.isFinite() || !bottom.isFinite()) return if (desired.isFinite()) desired else 0f
+        if (bottom - top >= area) return -top
+        val wanted = if (desired.isFinite()) desired else 0f
+        return wanted.coerceIn(-top, area - bottom)
+    }
 }

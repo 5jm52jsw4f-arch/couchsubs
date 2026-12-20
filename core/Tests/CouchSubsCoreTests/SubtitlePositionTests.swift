@@ -60,4 +60,19 @@ final class SubtitlePositionTests: XCTestCase {
         XCTAssertEqual(PhoneSubtitleLayout.scale(from: 1.2, magnification: .nan), 1.2)
         XCTAssertEqual(PhoneSubtitleLayout.clampScale(-1), 1)
     }
+
+    /// #1903: büyük yazıda uzun çeviri ekrana sığana dek küçülür; yukarı taşınan altyazı ekrandan çıkmaz. Android:
+    /// PhoneSubtitleLayoutTest.
+    func testPhoneSubtitleFitsAndStaysOnScreen() {
+        XCTAssertEqual(PhoneSubtitleLayout.fitScale(area: 800) { 600 * $0 }, 1)
+        let fit = PhoneSubtitleLayout.fitScale(area: 800) { 1400 * $0 * $0 }
+        XCTAssertLessThan(fit, 1)
+        XCTAssertLessThanOrEqual(1400 * fit * fit, 800)
+        XCTAssertEqual(PhoneSubtitleLayout.fitScale(area: 800) { _ in 1e9 }, PhoneSubtitleLayout.smallestFit)
+        XCTAssertEqual(PhoneSubtitleLayout.shift(-200, top: 350, bottom: 650, area: 1000), -200)
+        XCTAssertEqual(PhoneSubtitleLayout.shift(-500, top: 350, bottom: 650, area: 1000), -350)
+        XCTAssertEqual(PhoneSubtitleLayout.shift(400, top: 350, bottom: 650, area: 1000), 350)
+        XCTAssertEqual(PhoneSubtitleLayout.shift(-150, top: 0, bottom: 1000, area: 1000), 0)
+        XCTAssertEqual(PhoneSubtitleLayout.shift(.nan, top: -30, bottom: 1030, area: 1000), 30)
+    }
 }

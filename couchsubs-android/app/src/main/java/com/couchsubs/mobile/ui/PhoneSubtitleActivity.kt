@@ -6,10 +6,8 @@ import com.couchsubs.mobile.core.SpeakerColors
 import com.couchsubs.mobile.core.SubtitleWrap
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.roundToInt
@@ -36,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -129,13 +128,11 @@ class PhoneSubtitleActivity : ComponentActivity() {
                 // Parmakla yukarı-aşağı taşıma ve iki parmakla yazı boyu: kalıcı, TV'ye dokunmaz (iPhone ile aynı sınırlar).
                 var phoneScale by remember { mutableFloatStateOf(settings.phoneSubtitleScale) }
                 var phoneOffset by remember { mutableFloatStateOf(settings.phoneSubtitleOffset) }
-                var areaHeight by remember { mutableIntStateOf(0) }
                 // Tablet (iPad ile aynı): oyun karesi (16:9) ekranın ortasında; ek alanlar ve ekran yazıları bu çerçevede oyundaki
                 // yerlerine çizilir. 4:3 ya da 16:10 tablet ekranında tüm ekrana yayılsalar dikeyde kayarlardı. Telefonda eskisi
                 // gibi tüm ekran.
                 val tablet = LocalConfiguration.current.smallestScreenWidthDp >= Tokens.Layout.tabletDp
                 Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().padding(Tokens.Space.screen)
-                    .onSizeChanged { areaHeight = it.height }
                     .pointerInput(Unit) {
                         detectTransformGestures { _, pan, zoom, _ ->
                             phoneOffset = PhoneSubtitleLayout.offset(phoneOffset, pan.y, size.height.toFloat())
@@ -173,31 +170,15 @@ class PhoneSubtitleActivity : ComponentActivity() {
                         ) { TranslationService.translateScreen() }
                         IconAction(Icons.Filled.Close, stringResource(R.string.close)) { finish() }
                     }
-                    Column(Modifier.align(Alignment.Center).fillMaxWidth()
-                        .offset { androidx.compose.ui.unit.IntOffset(0, (phoneOffset * areaHeight).roundToInt()) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
-                        val style = Tokens.Type.subtitleLandscape.let { base -> weight?.let { base.copy(fontWeight = it) } ?: base }
-                        val scale = scale * phoneScale
-                        val previous = status.previous
-                        // Uzun çeviri en çok 3 satıra dengeli bölünür; sığmazsa yazı biraz küçülür (bkz. SubtitleWrap).
-                        if (stackPrevious && previous.isNotEmpty() && status.current.isNotEmpty() && previous != status.current) {
-                            val wrapped = SubtitleWrap.fit(previous)
-                            Text(speakerText(wrapped.text, previous, speakerColors, wholeLine),
-                                style = style.copy(fontSize = style.fontSize * scale * 0.8f * wrapped.scale, lineHeight = style.lineHeight * scale * 0.8f * wrapped.scale),
-                                color = color.copy(alpha = 0.4f), textAlign = TextAlign.Center)
-                        }
-                        val currentText = status.current.ifEmpty { if (status.running) "" else "CouchSubs" }
-                        val current = SubtitleWrap.fit(currentText)
-                        Text(speakerText(current.text, currentText, speakerColors, wholeLine),
-                            style = style.copy(fontSize = style.fontSize * scale * current.scale, lineHeight = style.lineHeight * scale * current.scale),
-                            color = color, textAlign = TextAlign.Center)
-                    }
-                    Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.subtitle_screen_gesture_hint), style = Tokens.Type.caption, color = Tokens.Color.secondary,
-                            textAlign = TextAlign.Center)
-                        Text(stringResource(R.string.subtitle_screen_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
-                    }
+                    // Altyazı ekranın tamamını kullanır (ipucu satırının yeri dahil); sığmazsa küçülür, taşınınca ekrandan
+                    // çıkmaz; altyazı varken ipucu gizlenir (#1903).
+                    val currentText = status.current.ifEmpty { if (status.running) "" else "CouchSubs" }
+                    PhoneSubtitleStack(
+                        previous = status.previous.takeIf { stackPrevious && it.isNotEmpty() && status.current.isNotEmpty() && it != status.current },
+                        current = currentText, showHint = status.current.isEmpty(),
+                        style = Tokens.Type.subtitleLandscape.let { base -> weight?.let { base.copy(fontWeight = it) } ?: base },
+                        scale = scale * phoneScale, offset = phoneOffset, color = color,
+                        speakerColors = speakerColors, wholeLine = wholeLine)
                     // "Ekranı çevir" sonuçları: her çeviri kendi yazısının yerinde, aynı boyda ve özgün yazının stilinde
                     // (TV'deki gibi); GTA 6 telefonunun yazıları yanında mesaj kartı olarak gelir.
                     androidx.compose.foundation.layout.BoxWithConstraints(gameFrame(tablet)) {
@@ -294,6 +275,59 @@ class PhoneSubtitleActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+    }
+}
+
+/**
+ * "Bu telefonda" ekranının altyazısı ve alttaki ipucu (#1903). Altyazı ipucu satırının yeri dahil tüm alanı kullanır:
+ * ekrana sığmazsa (büyük yazı, uzun çeviri) sığana dek küçülür, parmakla taşınınca ekrandan çıkmaz; altyazı ekrandayken
+ * ipucu gizlenir. Eskiden altyazı sütunu alan boyunda kesiliyor, yukarı taşınınca altı ipucunun üstünde yarım kalıyordu.
+ * iPhone: SubtitleScreen (Home.swift) aynı kurallar.
+ */
+@androidx.compose.runtime.Composable
+internal fun PhoneSubtitleStack(
+    previous: String?, current: String, showHint: Boolean, style: androidx.compose.ui.text.TextStyle, scale: Float,
+    offset: Float, color: Color, speakerColors: Boolean, wholeLine: Boolean,
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val area = constraints.maxHeight.toFloat()
+        val width = constraints.maxWidth
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val gap = with(androidx.compose.ui.platform.LocalDensity.current) { Tokens.Space.gap.toPx() }
+        val previousWrap = previous?.let { SubtitleWrap.fit(it) }
+        val currentWrap = SubtitleWrap.fit(current)
+        fun sized(base: Float, fit: Float) = style.copy(fontSize = style.fontSize * base * fit, lineHeight = style.lineHeight * base * fit)
+        val previousBase = previousWrap?.let { scale * 0.8f * it.scale }
+        val currentBase = scale * currentWrap.scale
+        fun heightAt(fit: Float): Float {
+            val bounds = androidx.compose.ui.unit.Constraints(maxWidth = width)
+            val now = measurer.measure(currentWrap.text, sized(currentBase, fit), constraints = bounds).size.height.toFloat()
+            val before = if (previousWrap == null || previousBase == null) 0f
+                else measurer.measure(previousWrap.text, sized(previousBase, fit), constraints = bounds).size.height + gap
+            return now + before
+        }
+        val fit = PhoneSubtitleLayout.fitScale(area) { heightAt(it) }
+        val height = heightAt(fit)
+        val top = (area - height) / 2
+        val shift = PhoneSubtitleLayout.shift(offset * area, top, top + height, area)
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+            .wrapContentHeight(align = Alignment.Top, unbounded = true)
+            .offset { androidx.compose.ui.unit.IntOffset(0, (top + shift).roundToInt()) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+            // Uzun çeviri en çok 3 satıra dengeli bölünür (bkz. SubtitleWrap); ekrana sığmazsa küçülür.
+            if (previousWrap != null && previousBase != null && previous != null)
+                Text(PhoneSubtitleActivity.speakerText(previousWrap.text, previous, speakerColors, wholeLine),
+                    style = sized(previousBase, fit), color = color.copy(alpha = 0.4f), textAlign = TextAlign.Center)
+            Text(PhoneSubtitleActivity.speakerText(currentWrap.text, current, speakerColors, wholeLine),
+                style = sized(currentBase, fit), color = color, textAlign = TextAlign.Center)
+        }
+        if (showHint) Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(androidx.compose.ui.res.stringResource(R.string.subtitle_screen_gesture_hint), style = Tokens.Type.caption,
+                color = Tokens.Color.secondary, textAlign = TextAlign.Center)
+            Text(androidx.compose.ui.res.stringResource(R.string.subtitle_screen_note), style = Tokens.Type.caption,
+                color = Tokens.Color.secondary)
+        }
     }
 }
 

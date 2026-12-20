@@ -582,10 +582,15 @@ struct SubtitleScreen: View {
     @GestureState private var dragged: CGFloat = 0
     @GestureState private var pinched: CGFloat = 1
     @State private var screenHeight: CGFloat = 0
+    /// Altyazının taşınmadan önceki yeri ve altyazı alanının yüksekliği (#1903: taşınan altyazı ekrandan çıkmaz).
+    @State private var subtitleFrame: CGRect = .zero
+    @State private var areaHeight: CGFloat = 0
 
     /// Sürükleme ve iki parmak hareketi sürerken anlık değerler; bitince kaydedilir.
     private var liveScale: Double { PhoneSubtitleLayout.scale(from: phoneScale, magnification: Double(pinched)) }
     private var liveOffset: Double { PhoneSubtitleLayout.offset(from: phoneOffset, moved: Double(dragged), height: Double(screenHeight)) }
+
+    private static let subtitleSpace = "subtitleScreen"
 
     private var placeGesture: some Gesture {
         SimultaneousGesture(
@@ -633,10 +638,16 @@ struct SubtitleScreen: View {
                         .minimumScaleFactor(0.5)
                 }
             }
+            .background(GeometryReader { proxy in
+                Color.clear
+                    .onAppear { subtitleFrame = proxy.frame(in: .named(Self.subtitleSpace)) }
+                    .onChange(of: proxy.frame(in: .named(Self.subtitleSpace))) { subtitleFrame = $0 }
+            })
             .padding(.horizontal, Mobile.Space.screen)
             .padding(.bottom, Mobile.Space.screen * 2)
-            // Parmakla yukarı ya da aşağı taşınır (ekranın en çok %40'ı); yazı ekrandan çıkmaz.
-            .offset(y: CGFloat(liveOffset) * screenHeight)
+            // Parmakla yukarı ya da aşağı taşınır (ekranın en çok %40'ı); yazı ekrandan çıkmaz, altı kesilmez (#1903).
+            .offset(y: CGFloat(PhoneSubtitleLayout.shift(liveOffset * Double(screenHeight), top: Double(subtitleFrame.minY),
+                                                         bottom: Double(subtitleFrame.maxY), area: Double(areaHeight))))
             // Ek alanların (görev, telefon, bildirim) çevirisi oyundaki yerinde küçük kutuda (TV'deki gibi).
             GeometryReader { proxy in
                 // "Ekranı çevir" ekrandayken onun yazılarının yerindeki ek alan kutusu çizilmez: aynı yazı iki kez üst üste
@@ -718,7 +729,15 @@ struct SubtitleScreen: View {
             .multilineTextAlignment(.center)
             .padding(.bottom, Mobile.Space.inline)
             .allowsHitTesting(false)
+            // Altyazı ekrandayken ipucu gizlenir; altyazı ekranın altını da kullanır (#1903, Android ile aynı).
+            .opacity(model.phoneLines.isEmpty ? 1 : 0)
         }
+        .coordinateSpace(name: Self.subtitleSpace)
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { areaHeight = proxy.size.height }
+                .onChange(of: proxy.size.height) { areaHeight = $0 }
+        })
         .contentShape(Rectangle())
         .gesture(placeGesture)
         .overlay(alignment: .topLeading) {
