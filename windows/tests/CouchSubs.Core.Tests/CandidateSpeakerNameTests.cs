@@ -80,4 +80,108 @@ public class CandidateSpeakerNameTests
 
         Assert.Same(white, CandidateSpeakerName.Restore(white, [raw]));
     }
+
+    /// <summary>
+    /// #1735 g1211-1220 (Windows beta.131, GTA 6): "Jason: What's up?" gösterildikten sonra başka hazırlık adı "JIA:" okudu,
+    /// satır başka konuşanın repliği sayılıp yeniden çevrildi; "I-I: How about Los Santos?", "Li Itia: Hoo, wow." da TV'ye gitti.
+    /// </summary>
+    [Theory]
+    [InlineData("JIA: What's up?")]
+    [InlineData("I-I: How about Los Santos?")]
+    [InlineData("Li Itia: Hoo, wow, look at this.")]
+    [InlineData("They: Keep your hands up.")]
+    public void GarbledNamesAreNotRestored(string other)
+    {
+        var body = other[(other.IndexOf(':') + 2)..];
+        var white = new Reading([new TextLine(body, Body)]);
+        Assert.Same(white, CandidateSpeakerName.Restore(white, [new Reading([new TextLine(other, WithName)])]));
+    }
+
+    [Theory]
+    [InlineData("Jason")]
+    [InlineData("JASON")]
+    [InlineData("Dre'Quan")]
+    [InlineData("Cop")]
+    [InlineData("Andrés")]
+    [InlineData("Uncle Bob")]
+    public void CleanNamesAreRestored(string name)
+    {
+        Assert.True(CandidateSpeakerName.IsPlausibleName(name));
+        var white = new Reading([new TextLine("Keep your hands where I can see them.", Body)]);
+        var raw = new Reading([new TextLine($"{name}: Keep your hands where I can see them.", WithName)]);
+        Assert.Equal($"{name}: Keep your hands where I can see them.", CandidateSpeakerName.Restore(white, [raw]).Text);
+    }
+
+    [Fact]
+    public void GarbledNameInOnePreparationDoesNotHideTheCleanOne()
+    {
+        var white = new Reading([new TextLine("What's up?", Body)]);
+        var shadow = new Reading([new TextLine("JIA: What's up?", WithName)]);
+        var raw = new Reading([new TextLine("Jason: What's up?", WithName)]);
+
+        Assert.Equal("Jason: What's up?", CandidateSpeakerName.Restore(white, [shadow, raw]).Text);
+    }
+
+    [Fact]
+    public void PreparationsThatDisagreeKeepTheMostReadName()
+    {
+        var white = new Reading([new TextLine("We need to go now.", Body)]);
+        var a = new Reading([new TextLine("Lucas: We need to go now.", WithName)]);
+        var b = new Reading([new TextLine("Lucia: We need to go now.", WithName)]);
+        var c = new Reading([new TextLine("Lucia: We need to go now.", WithName)]);
+
+        Assert.Equal("Lucia: We need to go now.", CandidateSpeakerName.Restore(white, [a, b, c]).Text);
+    }
+
+    /// <summary>
+    /// #1717 (Xbox, GTA 6): oyun iki konuşanın satırını tek kutuda gösteriyor ("You look beautiful!" / "Thanks, sweetheart.
+    /// He'll call you."). Ad yalnız kendi satırına eklenir; ikinci satır ancak kendi adı okunursa adlanır, ilk konuşanın adı
+    /// ona geçmez.
+    /// </summary>
+    [Fact]
+    public void EachRowOfATwoSpeakerBlockKeepsItsOwnName()
+    {
+        var top = new TextBox(0.20, 0.80, 0.70, 0.84);
+        var bottom = new TextBox(0.22, 0.85, 0.78, 0.89);
+        var white = new Reading([
+            new TextLine("You look beautiful!", top),
+            new TextLine("Thanks, sweetheart. He'll call you.", bottom),
+        ]);
+        var onlyFirst = new Reading([
+            new TextLine("Valentina: You look beautiful!", new TextBox(0.12, 0.80, 0.70, 0.84)),
+            new TextLine("Thanks, sweetheart. He'll call you.", bottom),
+        ]);
+
+        var restored = CandidateSpeakerName.Restore(white, [onlyFirst]);
+        Assert.Equal(["Valentina: You look beautiful!", "Thanks, sweetheart. He'll call you."], restored.Lines.Select(line => line.Text));
+
+        var both = new Reading([
+            new TextLine("Valentina: You look beautiful!", new TextBox(0.12, 0.80, 0.70, 0.84)),
+            new TextLine("Lucia: Thanks, sweetheart. He'll call you.", new TextBox(0.15, 0.85, 0.78, 0.89)),
+        ]);
+        restored = CandidateSpeakerName.Restore(white, [both]);
+        Assert.Equal(["Valentina: You look beautiful!", "Lucia: Thanks, sweetheart. He'll call you."], restored.Lines.Select(line => line.Text));
+    }
+
+    [Fact]
+    public void FirstSpeakersNameDoesNotMoveToTheSecondRow()
+    {
+        // Başka hazırlık ikinci satırın cümlesini birinci satırın hizasında okusa da ad ancak aynı hizadaki satıra geçer.
+        var top = new TextBox(0.20, 0.80, 0.70, 0.84);
+        var bottom = new TextBox(0.22, 0.85, 0.78, 0.89);
+        var white = new Reading([
+            new TextLine("You look beautiful!", top),
+            new TextLine("Thanks, sweetheart. He'll call you.", bottom),
+        ]);
+        var shifted = new Reading([new TextLine("Valentina: Thanks, sweetheart. He'll call you.", new TextBox(0.12, 0.80, 0.78, 0.84))]);
+
+        Assert.Same(white, CandidateSpeakerName.Restore(white, [shifted]));
+    }
+
+    [Fact]
+    public void RowWithoutItsGarbledNameIsTheSameLineAsTheNamedOneJustShown()
+    {
+        // Geri alınmayan bozuk addan sonra satır adsız kalır; hat onu az önce gösterilen adlı repliğin okunuşu sayar.
+        Assert.True(SubtitlePipeline.IsShortenedReread("What's up?", "Jason: What's up?"));
+    }
 }
