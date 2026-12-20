@@ -1,0 +1,1 @@
+0.9.148: On Samsung TVs that switch to the console input by themselves (Anynet+), the tip stays on screen long enough to read and shows the menu path for the TV's model year.

@@ -27,6 +27,8 @@ enum TVText {
     static var step4: String { String(localized: "4. Restart the TV: hold the power button on the remote and keep holding until the TV turns off and comes back on with the Samsung logo (about 5 seconds); letting go when it turns off only puts it on standby. If no logo appears, unplug the TV for 30 seconds.") }
     static var phoneIpUnknown: String { String(localized: "Could not find this phone's address; is it on Wi-Fi?") }
     static var signinNote: String { String(localized: "The first install asks you to sign in once with a free Samsung account: Samsung only accepts the app signed with a certificate made for your TV. If the phone's address changes, repeat the Host PC IP step.") }
+    /// Samsung TV kendi kendine başka kaynağa geçiyorsa (Anynet+ / HDMI-CEC); Mac ve Windows'taki Samsung TV kartıyla aynı metin.
+    static var sourceSwitch: String { String(localized: "If the TV keeps switching to HDMI 1 or another source while the CouchSubs TV app is open, turn off Anynet+ (HDMI-CEC) and Auto Source Switching on the TV: Settings › All Settings › Connection › External Device Manager.") }
     static var button: String { String(localized: "Install and open") }
     static var goHome: String { String(localized: "Go to the home screen") }
     static var retry: String { String(localized: "Try again") }

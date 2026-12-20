@@ -181,6 +181,10 @@ class SubtitleServer(
     /** 403 alan Origin değerleri günlüğe bir kez yazılır (GitHub #1132; uygulamanın günlüğü, [DropLog.sink]). */
     private val rejectedOrigins = SubtitleAccess.RejectedOrigins()
     private val tvEvents = SubtitleAccess.TvEventLog()
+    /** Samsung TV uygulamayı açılır açılmaz arka plana atıyor mu (Anynet+, CS-NP2RR2; TV'nin olay satırlarından). */
+    val sourceSwitch = com.couchsubs.mobile.tv.SamsungSourceSwitch()
+    /** [sourceSwitch] döngüyü tanıdı (bir kez; sunucunun iş parçacığında). Ana ekranda uyarı, günlüğe satır. */
+    @Volatile var onSourceSwitchLoop: (() -> Unit)? = null
     fun rotateKey(key: String) {
         val closing = synchronized(lock) {
             accessKey = key
@@ -1132,6 +1136,8 @@ class SubtitleServer(
                 // sayfanın yenilenmesi, uygulamanın yeniden açılması nedeniyle günlüğe.
                 method == "GET" && path == "/tvlog" -> {
                     tvEvents.line(request.parameter("m"), request.parameter("a"), System.currentTimeMillis())?.let { line -> logPersistent(line) }
+                    if (sourceSwitch.note(SubtitleAccess.TvEventLog.clean(request.parameter("m")), request.parameter("a"),
+                            System.currentTimeMillis() / 1000.0)) onSourceSwitchLoop?.invoke()
                     // LG'nin ekran satırı adresiyle saklanır: kurulum 1280x720 paket kararını ondan da verebilir (#1098).
                     com.couchsubs.mobile.tv.lg.LgHdPackage.remember(
                         SubtitleAccess.tvHost(socket.inetAddress), SubtitleAccess.TvEventLog.clean(request.parameter("m")))

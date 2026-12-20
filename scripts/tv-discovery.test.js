@@ -70,7 +70,7 @@ function element() {
 // labels: platform.inputLabel'ın verdiği giriş adları. reconnectOnRelaunch: yeniden açılışta bağlantı yeniden kurulur (Samsung).
 function startTv({ saved, alive, localIp, localMask, hasLocalAddress, consolePort, savedHdmi, resolution, closeWhenHidden, reconnectOnRelaunch, panelTips, hello, savedId, params,
                    auth = null, storedKeys = null, identities = null, noPicture = [], noPictureHelp = false, labels = null,
-                   subtitleBand = 0, inputs = null }) {
+                   subtitleBand = 0, inputs = null, sourceSwitchMenu = null, storage: seeded = null }) {
   const clock = makeClock();
   const storage = new Map();
   if (saved) storage.set('couchsubs.server', saved);
@@ -79,6 +79,8 @@ function startTv({ saved, alive, localIp, localMask, hasLocalAddress, consolePor
   if (panelTips !== undefined) storage.set('couchsubs.panelTips', String(panelTips));
   if (storedKeys) storage.set('couchsubs.keys', JSON.stringify(storedKeys));
   if (identities) storage.set('couchsubs.server-identities', JSON.stringify(identities));
+  // seeded: TV'nin localStorage'ında önceki açılışlardan kalanlar (anahtar 'couchsubs.' önekiyle).
+  if (seeded) for (const [k, v] of seeded) storage.set(k, v);
   const documentListeners = {};
   const requests = [];
   const elements = new Map();
@@ -182,6 +184,8 @@ function startTv({ saved, alive, localIp, localMask, hasLocalAddress, consolePor
   if (noPictureHelp) platform.noPictureHelp = true;
   if (labels) platform.inputLabel = (port) => labels[port] || '';
   if (subtitleBand) platform.subtitleBand = subtitleBand;
+  // sourceSwitchMenu: Samsung gibi kaynak ipucu gösteren platform ('old' | 'new' | 'both').
+  if (sourceSwitchMenu) { platform.sourceSwitchTip = true; platform.sourceSwitchMenu = sourceSwitchMenu; }
   // inputs: platform.inputStatus'un yanıtı (LG giriş listesi; dizi ya da her soruda çağrılan işlev).
   if (inputs) platform.inputStatus = (cb) => clock.setTimeout(() => cb(typeof inputs === 'function' ? inputs() : inputs), 10);
 
@@ -1637,4 +1641,62 @@ test('bağlantı fırtınası: bekleme her fırtınada artar, uzun açık kalan 
   assert.deepStrictEqual(stormLines(tv).map((m) => m.replace(/^.*bekleme (\d+) sn.*$/, '$1')), ['1', '2', '1']);
   tv.clock.advance(3000);
   assert.strictEqual(tv.openStreams().length, 1);
+});
+
+// CS-NP2RR2 (Samsung Tizen 3.0, 2017): TV, uygulama açıldıktan ~2 sn sonra PS5 girişine geçiyordu; ipucu yalnız o 2 sn
+// görünüyordu ve yeni TV'lerin menü yolunu söylüyordu. İki dakikada iki hemen düşüşten sonra sonraki açılışta HDMI, ipucu
+// okunana dek (en çok 20 sn) açılmaz; menü yolu TV'nin sürümüne göre; Tamam HDMI'yı hemen açar.
+test('Samsung kendiliğinden konsol girişine geçiyorsa ipucu okunana dek HDMI açılmaz', () => {
+  const first = startTv({ saved: 'http://192.168.1.42:8787', alive: new Set(['http://192.168.1.42:8787']), sourceSwitchMenu: 'old' });
+  first.clock.advance(2000);
+  first.setHidden(true);
+  first.clock.advance(5000);
+  first.setHidden(false);
+  first.clock.advance(1500);
+  first.setHidden(true);
+  assert.ok(first.stored('sourceSwitchLoop'), 'döngü notu');
+  // Sahte saat her açılışta aynı andan başlar: not bir önceki açılıştan (geçmişte) kalmış gibi yazılır.
+  first.storage.set('couchsubs.sourceSwitchLoop', String(999000));
+
+  // Sonraki açılış (TV uygulamayı yeniden başlatır): HDMI tutulur, ipucu eski TV'nin menü yoluyla görünür.
+  const tv = startTv({ saved: 'http://192.168.1.42:8787', alive: new Set(['http://192.168.1.42:8787']), sourceSwitchMenu: 'old',
+    storage: first.storage });
+  tv.clock.advance(1000);
+  assert.deepStrictEqual(tv.shownPorts(), []);
+  assert.strictEqual(tv.element('source-tip').className, '');
+  assert.match(tv.element('source-tip-hint').textContent, /Ayarlar › Genel › Harici Cihaz Yöneticisi/);
+  tv.clock.advance(10000);
+  assert.deepStrictEqual(tv.shownPorts(), []);
+  // Tamam: ipucu kapanır, HDMI hemen açılır, not silinir.
+  tv.key(13);
+  assert.strictEqual(tv.element('source-tip').className, 'hidden');
+  tv.clock.advance(1000);
+  assert.ok(tv.shownPorts().length > 0, 'HDMI açıldı');
+  assert.ok(!tv.stored('sourceSwitchLoop'));
+
+  // Not yoksa HDMI hemen açılır.
+  const calm = startTv({ saved: 'http://192.168.1.42:8787', alive: new Set(['http://192.168.1.42:8787']), sourceSwitchMenu: 'new',
+    storage: tv.storage });
+  calm.clock.advance(1000);
+  assert.ok(calm.shownPorts().length > 0);
+});
+
+test('ipucu okunmazsa HDMI en çok 20 sn tutulur; yeni ve ara sürümün menü yolu', () => {
+  const seeded = new Map([['couchsubs.sourceSwitchLoop', String(999000)], ['couchsubs.sourceSwitch', String(999000)]]);
+  const tv = startTv({ saved: 'http://192.168.1.42:8787', alive: new Set(['http://192.168.1.42:8787']), sourceSwitchMenu: 'both',
+    storage: seeded });
+  tv.clock.advance(1000);
+  assert.match(tv.element('source-tip-hint').textContent, /eski TV'lerde Ayarlar › Genel, yenilerde Ayarlar › Tüm Ayarlar › Bağlantı/);
+  assert.deepStrictEqual(tv.shownPorts(), []);
+  tv.clock.advance(20000);
+  assert.ok(tv.shownPorts().length > 0, 'süre dolunca HDMI açıldı');
+  // İpucu 30 sn'ye dek ekranda kalır.
+  assert.strictEqual(tv.element('source-tip').className, '');
+
+  const fresh = startTv({ saved: 'http://192.168.1.42:8787', alive: new Set(['http://192.168.1.42:8787']), sourceSwitchMenu: 'new',
+    storage: new Map([['couchsubs.sourceSwitch', String(999000)]]) });
+  fresh.clock.advance(1000);
+  assert.match(fresh.element('source-tip-hint').textContent, /Tüm Ayarlar › Bağlantı › Harici Cihaz Yöneticisi/);
+  // Yalnız tek kaynak notu (döngü değil): HDMI tutulmaz.
+  assert.ok(fresh.shownPorts().length > 0);
 });

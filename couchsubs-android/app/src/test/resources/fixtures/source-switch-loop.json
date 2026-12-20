@@ -1,0 +1,85 @@
+{
+  "_": "Samsung TV kendi konsol girişine geçip CouchSubs TV uygulamasını arka plana atıyor (Anynet+ / HDMI-CEC; CS-NP2RR2). Mac/iPhone SamsungSourceSwitchTests, Windows SamsungSourceSwitchTests ve Android SamsungSourceSwitchTest aynı dosyayı okur. Android kopyası: couchsubs-android/app/src/test/resources/fixtures/. Adımlar sırayla: event (+age) => note sonucu 'detects'; holds => holdsOpen; looping => isLooping; reset => reset().",
+  "parse": [
+    { "event": "link drop (app hidden; open 2s, quiet 2s)", "open": 2 },
+    { "event": "link drop (app hidden; open 0s, quiet 0s)", "open": 0 },
+    { "event": "link drop (app hidden; open 37s, quiet 9s)", "open": 37 },
+    { "event": "link drop (app hidden; open -, quiet -)", "open": null },
+    { "event": "link drop (revive, no ping; open 2s, quiet 30s)", "open": null },
+    { "event": "link drop (app hidden; open 2m, quiet 2s)", "open": null },
+    { "event": "hdmi open 2 (input changed)", "open": null },
+    { "event": "", "open": null }
+  ],
+  "cases": [
+    {
+      "name": "CS-NP2RR2: iki kısa düşüş döngü sayılır, bekçi 5 dk açmaz",
+      "steps": [
+        { "at": 0, "event": "hdmi open 1 (start)", "detects": false },
+        { "at": 0.1, "event": "hdmi open 2 (input changed)", "detects": false },
+        { "at": 1.8, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 1.9, "holds": false, "looping": false },
+        { "at": 32, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": true },
+        { "at": 33, "holds": true, "looping": true },
+        { "at": 60, "event": "link drop (app hidden; open 1s, quiet 1s)", "detects": false },
+        { "at": 359, "holds": true },
+        { "at": 361, "holds": false, "looping": true }
+      ]
+    },
+    {
+      "name": "tek kısa düşüş döngü değildir",
+      "steps": [
+        { "at": 0, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 10, "holds": false, "looping": false }
+      ]
+    },
+    {
+      "name": "iki dakikadan uzak iki kısa düşüş döngü değildir",
+      "steps": [
+        { "at": 0, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 125, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 126, "looping": false },
+        { "at": 140, "event": "link drop (app hidden; open 3s, quiet 2s)", "detects": true }
+      ]
+    },
+    {
+      "name": "uzun açık kalıp düşen uygulama sayılmaz ve döngüyü bitirir",
+      "steps": [
+        { "at": 0, "event": "link drop (app hidden; open 37s, quiet 9s)", "detects": false },
+        { "at": 20, "event": "link drop (app hidden; open 4s, quiet 2s)", "detects": false },
+        { "at": 30, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 50, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": true },
+        { "at": 600, "event": "link drop (app hidden; open 45s, quiet 3s)", "detects": false },
+        { "at": 601, "holds": false, "looping": false }
+      ]
+    },
+    {
+      "name": "aynı düşüşün geç gelen kopyası (kaç sn önce) ikinci kez sayılmaz",
+      "steps": [
+        { "at": 100, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 106, "event": "link drop (app hidden; open 2s, quiet 2s)", "age": "11", "detects": false },
+        { "at": 107, "looping": false },
+        { "at": 120, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": true }
+      ]
+    },
+    {
+      "name": "kaç sn önce bilgisi düşüşü geçmişe yazar",
+      "steps": [
+        { "at": 0, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 150, "event": "link drop (app hidden; open 2s, quiet 2s)", "age": "40", "detects": true },
+        { "at": 151, "holds": true },
+        { "at": 411, "holds": false }
+      ]
+    },
+    {
+      "name": "Otomatik açmayı dene döngüyü unutur; döngü sürerse yeniden tanınır",
+      "steps": [
+        { "at": 0, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 20, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": true },
+        { "at": 30, "reset": true },
+        { "at": 31, "holds": false, "looping": false },
+        { "at": 40, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": false },
+        { "at": 60, "event": "link drop (app hidden; open 2s, quiet 2s)", "detects": true }
+      ]
+    }
+  ]
+}

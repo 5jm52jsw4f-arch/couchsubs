@@ -1,0 +1,1 @@
+0.9.148: Kendiliğinden konsol girişine geçen Samsung TV'lerde (Anynet+) ipucu okunacak kadar ekranda kalıyor ve TV'nin yılına göre menü yolunu gösteriyor.

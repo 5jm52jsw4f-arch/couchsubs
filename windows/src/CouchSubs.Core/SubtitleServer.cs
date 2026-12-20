@@ -210,6 +210,10 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
     /// <summary>403 alan Origin değerleri günlüğe bir kez yazılır (GitHub #1132).</summary>
     private readonly SubtitleAccess.RejectedOrigins rejectedOrigins = new();
     private readonly SubtitleAccess.TvEventLog tvEvents = new();
+    /// <summary>Samsung TV uygulamayı açılır açılmaz arka plana atıyor mu (Anynet+, CS-NP2RR2; TV'nin olay satırlarından).</summary>
+    public LgTv.SamsungSourceSwitch SourceSwitch { get; } = new();
+    /// <summary><see cref="SourceSwitch"/> döngüyü tanıdı (bir kez; sunucunun iş parçacığında). Ana ekranda uyarı, günlüğe satır.</summary>
+    public event Action? SourceSwitchLooped;
 
     /// <summary>Anahtar değişince mevcut akışlar da kapanır; eski anahtar yeniden bağlanamaz.</summary>
     public void RotateKey(string key)
@@ -1261,6 +1265,8 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                 // TV uygulamasının olay satırı (TV 0.9.116; bkz. SubtitleAccess.TvEventLog): HDMI'nin yeniden kurulması,
                 // sayfanın yenilenmesi, uygulamanın yeniden açılması nedeniyle günlüğe.
                 if (tvEvents.Line(request.Parameter("m"), request.Parameter("a"), DateTime.UtcNow) is { } line) SubtitleLog.Write(line);
+                if (SourceSwitch.Note(SubtitleAccess.TvEventLog.Clean(request.Parameter("m")), request.Parameter("a"), LgTv.SamsungSourceSwitch.Now()))
+                    SourceSwitchLooped?.Invoke();
                 // LG'nin ekran satırı adresiyle saklanır: kurulum 1280x720 paket kararını ondan da verebilir (#1098).
                 if (tcp.Client.RemoteEndPoint is IPEndPoint tvPeer)
                     LgTv.LgHdPackage.Remember(SubtitleAccess.TvHost(tvPeer.Address), SubtitleAccess.TvEventLog.Clean(request.Parameter("m")));

@@ -115,7 +115,10 @@ struct ProblemCard: View {
             let drift = model.tvOpenProblem == nil ? nil : model.hostPcDrift
             // LG'de TV yanıt verdiği hâlde geliştirici modu kapalıysa Developer Mode süresinin dolduğu söylenir (#1725).
             let expired = model.tvOpenProblem != nil && model.lgDevModeExpired
-            let reason = drift.map { String(format: String(localized: String.LocalizationValue(TVOpenText.hostPcChangedReason)), $0.device, $0.hostPcIp) }
+            // Samsung uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyorsa Anynet+ uyarısı önce gelir (CS-NP2RR2).
+            let loop = model.sourceSwitchLoop ? String(localized: String.LocalizationValue(SamsungSourceSwitch.warning)) : nil
+            let reason = loop
+                ?? drift.map { String(format: String(localized: String.LocalizationValue(TVOpenText.hostPcChangedReason)), $0.device, $0.hostPcIp) }
                 ?? (expired ? String(localized: String.LocalizationValue(TVOpenText.lgDevModeExpiredReason)) : nil)
                 ?? TVOpenText.reason(model.tvOpenProblem).map { String(localized: String.LocalizationValue($0)) }
             // 8787 başka bir uygulamadaysa TV bu Mac'i adres verilmeden bulamayabilir (#1709).

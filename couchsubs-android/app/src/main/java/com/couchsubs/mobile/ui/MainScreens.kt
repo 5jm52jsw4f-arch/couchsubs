@@ -403,7 +403,7 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
         // TV uygulaması bağlı değil: CouchSubs TV'de nerede bulunur (markaya göre), otomatik açma neden olmadı ve
         // "Otomatik açmayı dene" (Windows, Mac ve iPhone ile aynı).
         if (!status.demo && Services.settings.target.showsOnTv && status.connectedTvs == 0)
-            Services.settings.installedTv?.let { tv -> TvOpenCard(tv.brand, status.tvOpenProblem, status.tvReconnecting, status.hostPcDrift, status.lgDevModeExpired, status.serverPortBusy) { onTvInstall(tv) } }
+            Services.settings.installedTv?.let { tv -> TvOpenCard(tv.brand, status.tvOpenProblem, status.tvReconnecting, status.hostPcDrift, status.lgDevModeExpired, status.serverPortBusy, status.sourceSwitchLoop) { onTvInstall(tv) } }
         // #1303: arka plandayken TV bağlantısı koptu; altyazı yalnız telefonda kalıyordu (iPhone ile aynı not).
         if (!status.demo && Services.settings.target.showsOnTv && status.tvLostWhileAway) {
             Tile(Modifier.fillMaxWidth()) {
@@ -510,7 +510,7 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
 @Composable
 private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couchsubs.mobile.tv.TvOpenProblem?, reconnecting: Boolean,
                        drift: com.couchsubs.mobile.tv.SamsungHostPcDrift?, lgDevModeExpired: Boolean, serverPortBusy: Boolean,
-                       onInstall: () -> Unit) {
+                       sourceSwitchLoop: Boolean, onInstall: () -> Unit) {
     Tile(Modifier.fillMaxWidth()) {
         // TV bağlantısı koptu ya da TV alındı göndermeyi bıraktı: "Bağlı" yerine "yeniden bağlanılıyor"; bekçi uygulamayı
         // kendisi yeniden açar, 60 sn içinde bağlanmazsa yalnız "TV'de açın" kalır (Mac/iPhone/Windows ile aynı).
@@ -518,8 +518,11 @@ private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couc
         // 8787 başka bir uygulamadaysa TV bu telefonu adres verilmeden bulamayabilir (#1709; Mac, iPhone, Windows ile aynı).
         if (serverPortBusy) Text(stringResource(R.string.server_port_busy), style = Tokens.Type.caption, color = Tokens.Color.warning)
         Text(stringResource(com.couchsubs.mobile.tv.TvOpenProblem.openOnTv(brand)), style = Tokens.Type.body, color = Tokens.Color.text)
-        // Samsung'da Host PC IP bu telefonun şimdiki adresi değilse genel neden yerine iki adres ve sabit IP önerisi.
-        if (problem != null && drift != null) {
+        if (sourceSwitchLoop) {
+            // Samsung uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor: Anynet+ uyarısı (CS-NP2RR2).
+            Text(stringResource(R.string.tv_open_source_switch), style = Tokens.Type.caption, color = Tokens.Color.warning)
+        } else if (problem != null && drift != null) {
+            // Samsung'da Host PC IP bu telefonun şimdiki adresi değilse genel neden yerine iki adres ve sabit IP önerisi.
             Text(stringResource(R.string.tv_open_host_pc_changed, drift.device, drift.hostPcIp), style = Tokens.Type.caption, color = Tokens.Color.warning)
         } else if (problem != null && lgDevModeExpired) {
             // LG'de TV yanıt verdiği hâlde geliştirici modu kapalı: Developer Mode süresi dolmuş olabilir (#1725).
@@ -529,7 +532,8 @@ private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couc
         }
         SecondaryButton(stringResource(R.string.tv_open_try)) {
             com.couchsubs.mobile.tv.TvOpenRetry.request()
-            com.couchsubs.mobile.service.LiveState.update { it.copy(tvOpenProblem = null, hostPcDrift = null, lgDevModeExpired = false) }
+            com.couchsubs.mobile.service.LiveState.update { it.copy(tvOpenProblem = null, hostPcDrift = null, lgDevModeExpired = false,
+                sourceSwitchLoop = false) }
         }
         // TV uygulaması kurulu değilse ya da açılmıyorsa bu telefondan kurulur (iPhone'daki "TV uygulamasını bu telefondan kur").
         GhostButton(stringResource(R.string.tvinstall_entry), onClick = onInstall)

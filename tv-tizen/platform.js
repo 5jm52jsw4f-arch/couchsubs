@@ -222,6 +222,12 @@
     return a < major || (a === major && b < minor);
   }
 
+  function sourceSwitchMenu(version) {
+    if (!/^\d+\.\d+/.test(String(version || ''))) return 'both';
+    if (versionBelow(version, 5, 0)) return 'old';
+    return versionBelow(version, 6, 5) ? 'both' : 'new';
+  }
+
   var TIZEN_VERSION = tizenVersion();
   var FRONT_ONLY = versionBelow(TIZEN_VERSION, 2, 4);
   var frontWanted = false;
@@ -764,6 +770,9 @@
     // Anynet+ (HDMI-CEC) ya da Otomatik Kaynak Değiştirme TV'yi kendiliğinden HDMI'ya geçirirse uygulama ipucu
     // gösterir (app.js). Menü adları Samsung'unkiler; başka TV'lerde gösterilmez.
     sourceSwitchTip: true,
+    // İpucundaki menü yolu: Tizen 2.4–4.0 (2016–2018) Ayarlar › Genel › Harici Cihaz Yöneticisi ('old'), 6.5 ve sonrası
+    // Ayarlar › Tüm Ayarlar › Bağlantı › Harici Cihaz Yöneticisi ('new'); arası ya da okunamayan sürümde ikisi ('both').
+    sourceSwitchMenu: sourceSwitchMenu(TIZEN_VERSION),
     // HDMI girişi açılamazsa app.js nedenini ve giriş seçimini gösterir.
     noPictureHelp: true,
     // Arka plana düşen uygulama bağlantıyı kapatır: Samsung önplandaki uygulamayı söylemediği için bilgisayar

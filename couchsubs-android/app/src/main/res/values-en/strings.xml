@@ -466,6 +466,7 @@
     <string name="tvinstall_step4">4. Restart the TV: hold the power button on the remote and keep holding until the TV turns off and comes back on with the Samsung logo (about 5 seconds); letting go when it turns off only puts it on standby. If no logo appears, unplug the TV for 30 seconds.</string>
     <string name="tvinstall_phone_ip_unknown">Could not find this phone\'s address; is it on Wi-Fi?</string>
     <string name="tvinstall_signin_note">The first install asks you to sign in once with a free Samsung account: Samsung only accepts the app signed with a certificate made for your TV. If the phone\'s address changes, repeat the Host PC IP step.</string>
+    <string name="tvinstall_source_switch">If the TV keeps switching to HDMI 1 or another source while the CouchSubs TV app is open, turn off Anynet+ (HDMI-CEC) and Auto Source Switching on the TV: Settings › All Settings › Connection › External Device Manager.</string>
     <string name="tvinstall_button">Install and open</string>
     <string name="tvinstall_retry">Try again</string>
     <string name="tvinstall_step_connecting">Connecting to the TV…</string>
@@ -751,6 +752,7 @@
     <string name="tv_open_not_opened">Couldn\'t open it automatically: the TV got the open command but didn\'t open CouchSubs. Open it on the TV with the remote.</string>
     <string name="tv_open_host_pc_changed">Couldn\'t open it automatically: this phone\'s address is now %1$s, but the TV\'s Host PC IP is still %2$s, so the TV refuses the phone. Set Host PC IP on the TV to %1$s and restart the TV, or give this phone a fixed IP in the modem so the address doesn\'t change (also turn off the random MAC address for this Wi-Fi on the phone). Until then, open CouchSubs on the TV with the remote.</string>
     <string name="tv_open_lg_dev_mode_expired">Couldn\'t open it automatically: the TV answers, but its Developer Mode is off. LG Developer Mode may have expired; when it expires, the TV removes the CouchSubs TV app. On the TV, open the Developer Mode app and sign in (turn Dev Mode Status on if it\'s off), press Extend to extend the session, then reinstall the TV app.</string>
+    <string name="tv_open_source_switch">The TV switches to the PS5 input by itself and closes CouchSubs. On the TV, turn off Anynet+ (HDMI-CEC) in External Device Manager.</string>
     <string name="tvinstall_host_pc_fixed">If this phone\'s address keeps changing, give it a fixed IP in the modem (DHCP reservation); on the phone, also turn off the random (private) MAC address for this Wi-Fi network. Then Host PC IP doesn\'t need changing again.</string>
     <string name="tv_open_not_installed">Couldn\'t open it automatically: the TV didn\'t confirm that the CouchSubs TV app is installed, so no open command was sent. Install the TV app, then try again. If the TV shows “Unable to connect to Samsung server” (AS400), the TV can\'t reach Samsung\'s servers: check its internet connection and unplug it for 30 seconds.</string>
     <string name="tv_open_try">Try opening automatically</string>

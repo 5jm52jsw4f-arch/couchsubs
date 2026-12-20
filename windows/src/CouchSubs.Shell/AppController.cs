@@ -221,6 +221,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.PairingRequested += OnPairingRequest;
         server.TvStale += OnTvStale;
         server.ViewerConnected += OnViewerConnected;
+        server.SourceSwitchLooped += OnSourceSwitchLooped;
         server.SendsToTv = settings.Output.ShowsOnTv();
         server.SpeakerColors = settings.SpeakerColors;
         server.SetApart = settings.SetTextApart;
@@ -237,6 +238,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.PairingRequested -= OnPairingRequest;
         server.TvStale -= OnTvStale;
         server.ViewerConnected -= OnViewerConnected;
+        server.SourceSwitchLooped -= OnSourceSwitchLooped;
     }
 
     /// <summary>OBS katmanı ya da ikinci ekran bağlandı: bir kez kaydedilir, sonraki açılışta sunucu hemen açılır
@@ -341,6 +343,31 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     });
 
     private void OnTvAppVersion(string version, string host) => post(() => TvAppReported(version, host));
+
+    /// <summary>
+    /// Samsung TV, uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor (Anynet+ / HDMI-CEC, CS-NP2RR2; bkz.
+    /// <see cref="SamsungSourceSwitch"/>): ana ekranda TV bağlı değilken Anynet+'ı kapatma uyarısı, günlüğe bir satır.
+    /// "Otomatik açmayı dene" ya da uzun açık kalan uygulama siler (Mac, iPhone ve Android ile aynı).
+    /// </summary>
+    private bool sourceSwitchLoop;
+    public bool SourceSwitchLoop
+    {
+        get => sourceSwitchLoop;
+        private set => Set(ref sourceSwitchLoop, value, [nameof(TvOpenReasonText), nameof(HasTvOpenReason)]);
+    }
+
+    private void OnSourceSwitchLooped() => post(() =>
+    {
+        if (tv is not { Brand: TvBrand.Samsung } || !ShowsOnTv) return;
+        SubtitleLog.Write(SamsungSourceSwitch.LogLine(server.SourceSwitch.Count));
+        SourceSwitchLoop = true;
+    });
+
+    private void ForgetSourceSwitch()
+    {
+        server.SourceSwitch.Reset();
+        SourceSwitchLoop = false;
+    }
 
     private TvAppOutdated? tvAppOutdated;
 
@@ -955,11 +982,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Bekçinin son açma denemesi neden olmadı; bilinmiyorsa ya da açıldıysa boş.</summary>
     /// Samsung'da Host PC IP bu bilgisayarın şimdiki adresi değilse genel neden yerine iki adres ve sabit IP önerisi.
     /// LG'de TV yanıt verdiği hâlde geliştirici modu kapalıysa Developer Mode süresinin dolduğu söylenir (#1725).
-    public string TvOpenReasonText => tvOpenProblem is not null && hostPcDrift is { } drift
+    public string TvOpenReasonText => sourceSwitchLoop ? text[SamsungSourceSwitch.Warning]
+        : tvOpenProblem is not null && hostPcDrift is { } drift
         ? text.Format(TvOpenText.HostPcChangedReason, drift.Device, drift.HostPcIp)
         : tvOpenProblem is not null && lgDevModeExpired ? text[TvOpenText.LgDevModeExpiredReason]
         : TvOpenText.Reason(tvOpenProblem) is { } key ? text[key] : "";
-    public bool HasTvOpenReason => tvOpenProblem is not null;
+    public bool HasTvOpenReason => tvOpenProblem is not null || sourceSwitchLoop;
     private TvOpenProblem? tvOpenProblem;
     private TvOpenProblem? OpenProblem
     {
@@ -1034,6 +1062,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         hostPcDriftKeeper = null;
         lgDevModeExpired = false;
         lgDevModeKeeper = null;
+        ForgetSourceSwitch();
         if (!isRunning) return;
         if (keeper is null) StartKeeper();
         else keeper.Reconnect();
@@ -2607,6 +2636,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private async Task OpenTvAppForTestAsync(LgTv target)
     {
         IKeeper? temporary = null;
+        ForgetSourceSwitch();
         if (keeper is not null) keeper.Reconnect();
         else
         {
@@ -3156,8 +3186,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (keeper is not null || !ShowsOnTv || !HasTv || tv is not { } target) return;
         var running = server;
         IKeeper? tvKeeper = null;
+        // Samsung kendi konsol girişine geçip uygulamayı hemen kapatıyorsa (Anynet+, CS-NP2RR2) bekçi onu son kısa
+        // düşüşten sonra 5 dk açmaz: bağlı sayılır (bkz. SamsungSourceSwitch.HoldsOpen; Mac, iPhone ve Android ile aynı).
+        var samsung = target.Brand == TvBrand.Samsung;
         tvKeeper = services.MakeKeeper(target, store.Load<string>(StoreKeys.TvKey), new Dictionary<string, string> { ["server"] = ServerAddress(target), ["key"] = server.AccessKey },
-            () => running.TvConnectedOrPairing, moved => post(() => TvMoved(moved)), key => post(() => store.Save(StoreKeys.TvKey, key)), () => server.ConsolePort,
+            () => running.TvConnectedOrPairing || (samsung && running.SourceSwitch.HoldsOpen(SamsungSourceSwitch.Now())), moved => post(() => TvMoved(moved)), key => post(() => store.Save(StoreKeys.TvKey, key)), () => server.ConsolePort,
             problem => post(() =>
             {
                 // Yerine yenisi kurulan (eski adresteki) bekçinin geç gelen sonucu yok sayılır.

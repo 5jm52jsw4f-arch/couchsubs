@@ -1487,6 +1487,9 @@ final class AppModel: ObservableObject {
     }
 
     private func attachServer() {
+        server.onSourceSwitchLoop = { [weak self] in
+            Task { @MainActor [weak self] in self?.sourceSwitchLooped() }
+        }
         server.onPairingRequest = { [weak self] ticket in
             Task { @MainActor [weak self] in
                 guard let self, let pending = self.server.pairing.pending else { return }
@@ -2663,6 +2666,7 @@ final class AppModel: ObservableObject {
     /// bekçi kurulur, bekleme bitince kapanır.
     private func openTVAppForTest(_ tv: LGTV) async {
         var temporary: KeeperControlling?
+        forgetSourceSwitch()
         if let keeper {
             keeper.reconnect()
         } else {
@@ -3015,8 +3019,13 @@ final class AppModel: ObservableObject {
         hostPcDrift = nil
         lgDevModeExpired = false
         let generation = keeperGeneration
+        // Samsung kendi konsol girişine geçip uygulamayı hemen kapatıyorsa (Anynet+, CS-NP2RR2) bekçi onu son kısa
+        // düşüşten sonra 5 dk açmaz: bağlı sayılır (bkz. `SamsungSourceSwitch.holdsOpen`; iPhone, Windows ve Android ile aynı).
+        let samsung = tv.brand == .samsung
         let keeper = services.makeKeeper(tv: tv, key: store.load(String.self, for: StoreKey.tvKey), params: ["server": serverAddress(for: tv), "key": server.accessKey],
-                                         appConnected: { server.tvConnectedOrPairing }, onMoved: { [weak self] moved in
+                                         appConnected: {
+            server.tvConnectedOrPairing || (samsung && server.sourceSwitch.holdsOpen(now: Date().timeIntervalSince1970))
+        }, onMoved: { [weak self] moved in
             // Bekçinin yeniden bulucusu satırı kendisi yazdı (kimlikle mi, adla mı).
             Task { @MainActor in self?.tvMoved(to: moved, logged: true) }
         }, onKey: { [weak self] key in
@@ -3032,6 +3041,22 @@ final class AppModel: ObservableObject {
         keeper.start(interval: .seconds(5))
         self.keeper = keeper
         if refreshApp { Task { await refreshTVApp() } }
+    }
+
+    /// Samsung TV, uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor (Anynet+ / HDMI-CEC, CS-NP2RR2; bkz.
+    /// `SamsungSourceSwitch`): ana ekranda TV bağlı değilken Anynet+'ı kapatma uyarısı. "Otomatik açmayı dene" ya da
+    /// uzun açık kalan uygulama siler (iPhone, Windows ve Android ile aynı).
+    @Published private(set) var sourceSwitchLoop = false
+
+    private func sourceSwitchLooped() {
+        guard let tv, tv.brand == .samsung, settings.output.showsOnTV else { return }
+        SubtitleLog.write(SamsungSourceSwitch.logLine(count: server.sourceSwitch.count))
+        sourceSwitchLoop = true
+    }
+
+    private func forgetSourceSwitch() {
+        server.sourceSwitch.reset()
+        sourceSwitchLoop = false
     }
 
     private func openResult(_ problem: TVOpenProblem?, brand: TVBrand) {
@@ -3089,6 +3114,7 @@ final class AppModel: ObservableObject {
         hostPcDriftChecked = -1
         lgDevModeExpired = false
         lgDevModeChecked = -1
+        forgetSourceSwitch()
         guard isRunning else { return }
         if let keeper { keeper.reconnect() } else { startKeeper() }
     }

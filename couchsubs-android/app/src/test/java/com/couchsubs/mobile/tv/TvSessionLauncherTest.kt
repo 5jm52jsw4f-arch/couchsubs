@@ -391,6 +391,28 @@ class TvSessionLauncherTest {
         assertEquals(listOf(30_000L, 90_000L, 210_000L, 510_000L, 810_000L, 1_200_000L, 1_230_000L, 1_290_000L, 1_410_000L), opens)
     }
 
+    /**
+     * Anynet+ döngüsü (CS-NP2RR2): TV uygulamayı açılır açılmaz kapatıyorsa bekçi son kısa düşüşten sonra 5 dk açmaz;
+     * "Otomatik açmayı dene" döngüyü unutur ve hemen açar (Mac/iPhone ve Windows ile aynı).
+     */
+    @Test fun samsungSourceSwitchLoopHoldsOpening() {
+        val loop = SamsungSourceSwitch()
+        assertFalse(loop.note("link drop (app hidden; open 2s, quiet 2s)", null, 0.0))
+        assertTrue(loop.note("link drop (app hidden; open 2s, quiet 2s)", null, 20.0))
+        var time = 0L
+        val opens = mutableListOf<Long>()
+        var retried = 0
+        var retryAt: Long? = 10 * 60_000L
+        TvSessionLauncher.keepSamsungOpen(InstalledTv(TvBrand.SAMSUNG, "192.168.1.50"), connected = { loop.holdsOpen(time / 1000.0) },
+            active = { time < 11 * 60_000L }, now = { time }, onRetry = { retried++; loop.reset() },
+            sleep = { time += it; if (retryAt != null && time >= retryAt!!) { retryAt = null; true } else false }) {
+            opens += time
+        }
+        assertTrue(opens.toString(), opens.isNotEmpty() && opens.first() >= 320_000L)
+        assertEquals(1, retried)
+        assertTrue(opens.toString(), 600_000L in opens)
+    }
+
     @Test fun samsungOpenRuleResetsAfterAHealthyConnection() {
         val rule = SamsungOpenRule(maxAttempts = 2)
         assertTrue(rule.shouldTry(false, 0))

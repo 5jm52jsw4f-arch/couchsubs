@@ -270,6 +270,10 @@ public final class SubtitleServer: @unchecked Sendable {
     /// 403 alan Origin değerleri günlüğe bir kez yazılır (GitHub #1132).
     private let rejectedOrigins = SubtitleAccess.RejectedOrigins()
     private let tvEvents = SubtitleAccess.TvEventLog()
+    /// Samsung TV uygulamayı açılır açılmaz arka plana atıyor mu (Anynet+, CS-NP2RR2; TV'nin olay satırlarından).
+    public let sourceSwitch = SamsungSourceSwitch()
+    /// `sourceSwitch` döngüyü tanıdı (bir kez; sunucunun kuyruğunda). Uygulama ana ekranda uyarır ve günlüğe yazar.
+    public var onSourceSwitchLoop: (@Sendable () -> Void)?
     public var onPairingRequest: (@Sendable (SubtitlePairing.Ticket) -> Void)?
     private var legacySeen = false
     public var onLegacyClient: (@Sendable () -> Void)?
@@ -1272,6 +1276,10 @@ public final class SubtitleServer: @unchecked Sendable {
             // TV uygulamasının olay satırı (TV 0.9.116; bkz. SubtitleAccess.TvEventLog): HDMI'nin yeniden kurulması,
             // sayfanın yenilenmesi, uygulamanın yeniden açılması nedeniyle günlüğe.
             if let line = tvEvents.line(message: request.parameter("m"), age: request.parameter("a"), now: Date()) { SubtitleLog.write(line) }
+            if sourceSwitch.note(event: SubtitleAccess.TvEventLog.clean(request.parameter("m")), age: request.parameter("a"),
+                                 now: Date().timeIntervalSince1970) {
+                onSourceSwitchLoop?()
+            }
             // LG'nin ekran satırı adresiyle saklanır: kurulum 1280x720 paket kararını ondan da verebilir (#1098).
             if case let .hostPort(peer, _) = connection.endpoint {
                 LgHdPackage.remember(host: SubtitleAccess.tvHost(fromPeer: "\(peer)"),

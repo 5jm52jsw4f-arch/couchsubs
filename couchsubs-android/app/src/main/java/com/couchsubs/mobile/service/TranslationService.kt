@@ -439,7 +439,11 @@ class TranslationService : Service() {
             com.couchsubs.mobile.tv.TvSessionLauncher.keepLgOpen(settings, subtitlePort, key, consolePort = { server?.consolePort },
                 log = { Log.i(TAG, it) }, onOpenResult = report, connected = connected, relocate = relocate) { active() && settings.target.showsOnTv }
             // Samsung: TV uygulaması bağlı değilken arada bir (ya da "Otomatik açmayı dene"de hemen) yeniden açılır.
-            com.couchsubs.mobile.tv.TvSessionLauncher.keepSamsungOpen(settings, subtitlePort, key, connected = connected,
+            // Samsung kendi konsol girişine geçip uygulamayı hemen kapatıyorsa (Anynet+, CS-NP2RR2) bekçi onu son kısa düşüşten
+            // sonra 5 dk açmaz: bağlı sayılır (bkz. SamsungSourceSwitch.holdsOpen; Mac, iPhone ve Windows ile aynı).
+            val held = { connected() || server?.sourceSwitch?.holdsOpen(System.currentTimeMillis() / 1000.0) == true }
+            com.couchsubs.mobile.tv.TvSessionLauncher.keepSamsungOpen(settings, subtitlePort, key, connected = held,
+                onRetry = { server?.sourceSwitch?.reset(); LiveState.update { it.copy(sourceSwitchLoop = false) } },
                 log = { Log.i(TAG, it) }, onOpenResult = report, openWithSdb = openWithSdb,
                 lastResult = { LiveState.status.value.tvOpenProblem }, installLog = tvInstallLog::write, relocate = relocate,
                 active = { active() && settings.target.showsOnTv })
@@ -928,6 +932,15 @@ class TranslationService : Service() {
         subtitleServer.onPairingRequest = { _ ->
             Log.i(TAG, "TV eşleştirme istedi; onay bekleniyor")
             syncPairing(subtitleServer.pairing)
+        }
+        // Samsung TV uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor (Anynet+, CS-NP2RR2): ana ekranda
+        // uyarı, günlüğe bir satır (Mac, iPhone ve Windows ile aynı).
+        subtitleServer.onSourceSwitchLoop = {
+            if (settings.installedTv?.brand == com.couchsubs.mobile.tv.TvBrand.SAMSUNG && settings.target.showsOnTv) {
+                com.couchsubs.mobile.translation.TranslationLog.write(
+                    com.couchsubs.mobile.tv.SamsungSourceSwitch.logLine(subtitleServer.sourceSwitch.count))
+                LiveState.update { it.copy(sourceSwitchLoop = true) }
+            }
         }
         subtitleServer.onLegacyClient = { LiveState.update { it.copy(legacyTv = true) }; Log.i(TAG, "TV uygulamasını güncelleyin; geçiş bağlantısı.") }
         // TV uygulaması sürümünü akışla bildirir; eskiyse ana ekran "TV uygulamasını güncelle" der (#884, #891).

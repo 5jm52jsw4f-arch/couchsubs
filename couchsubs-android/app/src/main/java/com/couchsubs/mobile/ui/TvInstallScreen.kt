@@ -309,6 +309,8 @@ private fun SamsungInstallScreen(onBack: () -> Unit, onDone: () -> Unit, brandPi
                 modifier = Modifier.padding(start = 36.dp))
         }
         Text(stringResource(R.string.tvinstall_signin_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
+        // Mac ve Windows'taki Samsung TV kartıyla aynı not (Anynet+ / HDMI-CEC, CS-NP2RR2; iPhone ile aynı).
+        Text(stringResource(R.string.tvinstall_source_switch), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 
         when (val current = state) {
             InstallState.Idle -> Unit
@@ -542,7 +544,9 @@ private fun failureText(failure: InstallState.Failed, phoneIp: String?): String 
         SamsungInstallError.CERTIFICATE_REJECTED -> context.getString(R.string.tvinstall_err_rejected)
         SamsungInstallError.TV_CLOCK_WRONG -> context.getString(R.string.tvinstall_err_clock)
         SamsungInstallError.PACKAGE_BLOCKED -> context.getString(R.string.tvinstall_err_blocked)
-        SamsungInstallError.CONNECTION_LOST -> context.getString(R.string.tvinstall_err_connection)
+        // TV kurulum sırasında HDMI-CEC yüzünden başka kaynağa geçerse bağlantı kopar (Mac, Windows ve iPhone ile aynı).
+        SamsungInstallError.CONNECTION_LOST -> context.getString(R.string.tvinstall_err_connection) + "\n\n" +
+            context.getString(R.string.tvinstall_source_switch)
         SamsungInstallError.FOREIGN_APP -> return context.getString(R.string.tvinstall_foreign_body)
         SamsungInstallError.INSTALL_FAILED, null -> context.getString(R.string.tvinstall_err_failed)
     }

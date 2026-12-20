@@ -453,8 +453,11 @@ struct RunningScreen: View {
                     if model.serverPortBusy {
                         MobileNote(text: String(localized: String.LocalizationValue(TVOpenText.serverPortBusyReason)))
                     }
-                    // Samsung'da Host PC IP bu telefonun şimdiki adresi değilse genel neden yerine iki adres ve sabit IP önerisi.
-                    if model.tvOpenProblem != nil, let drift = model.hostPcDrift {
+                    // Samsung uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor: Anynet+ uyarısı (CS-NP2RR2).
+                    if model.sourceSwitchLoop {
+                        MobileNote(text: String(localized: String.LocalizationValue(SamsungSourceSwitch.warning)))
+                    } else if model.tvOpenProblem != nil, let drift = model.hostPcDrift {
+                        // Samsung'da Host PC IP bu telefonun şimdiki adresi değilse genel neden yerine iki adres ve sabit IP önerisi.
                         MobileNote(text: String(format: String(localized: String.LocalizationValue(TVOpenText.hostPcChangedReason)), drift.device, drift.hostPcIp))
                     } else if model.tvOpenProblem != nil, model.lgDevModeExpired {
                         // LG'de TV yanıt verdiği hâlde geliştirici modu kapalı: Developer Mode süresi dolmuş olabilir (#1725).

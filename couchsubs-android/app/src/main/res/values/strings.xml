@@ -475,6 +475,7 @@
     <string name="tvinstall_step4">4. TV\'yi yeniden başlat: kumandanın güç tuşunu TV kapanıp Samsung logosuyla yeniden açılana kadar (yaklaşık 5 saniye) bırakmadan basılı tut; TV kapanınca bırakırsan yalnız bekleme moduna geçer. Logo görünmezse TV\'nin fişini 30 saniye çek.</string>
     <string name="tvinstall_phone_ip_unknown">Telefonun adresi bulunamadı; Wi-Fi\'a bağlı mı?</string>
     <string name="tvinstall_signin_note">İlk kurulumda bir kez ücretsiz Samsung hesabıyla giriş istenir: Samsung uygulamayı yalnız senin TV\'ne özel sertifikayla kabul eder. Telefonun adresi değişirse Host PC IP adımı yinelenir.</string>
+    <string name="tvinstall_source_switch">CouchSubs TV uygulaması açıkken TV sürekli HDMI 1\'e ya da başka bir kaynağa geçiyorsa TV\'de Ayarlar › Tüm Ayarlar › Bağlantı › Harici Cihaz Yöneticisi altında Anynet+ (HDMI-CEC) ve Otomatik Kaynak Değiştirme\'yi kapatın.</string>
     <string name="tvinstall_button">Kur ve aç</string>
     <string name="tvinstall_retry">Tekrar dene</string>
     <string name="tvinstall_step_connecting">TV\'ye bağlanılıyor…</string>
@@ -760,6 +761,7 @@
     <string name="tv_open_not_opened">Otomatik açılamadı: TV açma komutunu aldı ama CouchSubs\'ı açmadı. Kumandayla TV\'den açın.</string>
     <string name="tv_open_host_pc_changed">Otomatik açılamadı: bu telefonun adresi artık %1$s, ama TV\'deki Host PC IP hâlâ %2$s; bu yüzden TV telefonu kabul etmiyor. TV\'de Host PC IP\'yi %1$s yapıp TV\'yi yeniden başlatın ya da adres değişmesin diye modemde bu telefona sabit IP verin (telefonda bu Wi-Fi için rastgele MAC adresini de kapatın). O zamana kadar CouchSubs\'ı kumandayla TV\'den açın.</string>
     <string name="tv_open_lg_dev_mode_expired">Otomatik açılamadı: TV yanıt veriyor ama geliştirici modu kapalı. LG Developer Mode süresi dolmuş olabilir; süre dolunca TV, CouchSubs TV uygulamasını siler. TV\'de Developer Mode uygulamasını açıp giriş yapın (Dev Mode Status kapalıysa açın), Extend ile süreyi uzatın; sonra TV uygulamasını yeniden kurun.</string>
+    <string name="tv_open_source_switch">TV, PS5 girişine kendisi geçip CouchSubs\'ı kapatıyor. TV\'de Harici Cihaz Yöneticisi\'nde Anynet+\'ı (HDMI-CEC) kapatın.</string>
     <string name="tvinstall_host_pc_fixed">Bu telefonun adresi sürekli değişiyorsa modemde ona sabit IP verin (DHCP rezervasyonu); telefonda bu Wi-Fi ağı için rastgele (özel) MAC adresini de kapatın. Böylece Host PC IP\'yi bir daha değiştirmeniz gerekmez.</string>
     <string name="tv_open_not_installed">Otomatik açılamadı: TV, CouchSubs TV uygulamasının kurulu olduğunu doğrulamadı; açma komutu gönderilmedi. TV uygulamasını kurup tekrar deneyin. TV\'de “Samsung sunucusuna bağlanılamıyor” (AS400) yazıyorsa TV, Samsung sunucularına ulaşamıyor: TV\'nin internet bağlantısını kontrol edin ve TV\'yi 30 sn fişten çekin.</string>
     <string name="tv_open_try">Otomatik açmayı dene</string>

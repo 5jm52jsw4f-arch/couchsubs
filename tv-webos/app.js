@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '0.9.147';
+  var APP_VERSION = '0.9.148';
   var t = window.t;
   var config = window.COUCHSUBS_CONFIG || {};
   var platform = window.COUCHSUBS_PLATFORM;
@@ -845,7 +845,7 @@
   }
 
   function checkInput(why) {
-    if (inputCheckBusy || demoRunning() || platform.pickPort || document.hidden || leaving) return;
+    if (inputCheckBusy || demoRunning() || platform.pickPort || document.hidden || leaving || hdmiHeld) return;
     if (Date.now() - userChoiceAt < USER_CHOICE_QUIET_MS) return;
     var port = hdmiPort;
     function decide(inputs) {
@@ -4738,15 +4738,26 @@
   // geldikten kısa süre sonra arka plana düşerse, ya da kısa sürede birkaç kez düşerse bu not edilir; uygulama yeniden
   // göründüğünde ipucu gösterilir. Not localStorage'da durur: TV uygulamayı kapatıp sonra yeniden açsa da ipucu çıkar.
   // Yalnız ipucu menüleri Samsung'a uyan platformda (platform.sourceSwitchTip) çalışır.
+  //
+  // CS-NP2RR2 (Samsung Tizen 3.0, 2017): TV, uygulama açıldıktan ~2 sn sonra PS5 girişine geçiyordu; ipucu yalnız o 2 sn
+  // görünüyor, okunamıyordu. Uygulama iki dakikada iki kez SOURCE_SWITCH_QUICK_MS dolmadan arka plana düştüyse (döngü)
+  // sonraki açılışta HDMI girişi SOURCE_TIP_HOLD_MS boyunca açılmaz: TV'nin geçmesine yol açan görüntü yokken ipucu
+  // okunabilir; Tamam ya da Geri HDMI'yı hemen açar. Menü yolu TV'nin Tizen sürümüne göre (platform.sourceSwitchMenu).
 
   var SOURCE_SWITCH_SOON_MS = 10000;
   var SOURCE_SWITCH_REPEAT = 3;
   var SOURCE_SWITCH_WINDOW_MS = 300000;
   var SOURCE_TIP_MS = 30000;
+  var SOURCE_SWITCH_QUICK_MS = 4000;
+  var SOURCE_SWITCH_LOOP_WINDOW_MS = 120000;
+  var SOURCE_SWITCH_LOOP_VALID_MS = 1800000;
+  var SOURCE_TIP_HOLD_MS = 20000;
   var visibleSince = Date.now();
   var hiddenTimes = [];
   var leaving = false; // Geri tuşuyla çıkılıyor: arka plana düşmesi kendiliğinden değil.
   var sourceTipTimer = null;
+  var hdmiHeld = false;
+  var hdmiHoldTimer = null;
 
   function noteHidden() {
     if (!platform.sourceSwitchTip || leaving) return;
@@ -4756,6 +4767,48 @@
     if (now - visibleSince < SOURCE_SWITCH_SOON_MS || hiddenTimes.length >= SOURCE_SWITCH_REPEAT) {
       save('sourceSwitch', now);
     }
+    if (now - visibleSince < SOURCE_SWITCH_QUICK_MS) noteQuickHide(now);
+  }
+
+  // Hemen arka plana düşüşler localStorage'da tutulur: TV uygulamayı her seferinde yeniden başlatıyor (sayfa yeniden yüklenir).
+  function noteQuickHide(now) {
+    var quick = [];
+    var stored = String(load('sourceSwitchQuick') || '').split(',');
+    for (var i = 0; i < stored.length; i++) {
+      var at = Number(stored[i]);
+      if (at && now - at >= 0 && now - at <= SOURCE_SWITCH_LOOP_WINDOW_MS) quick.push(at);
+    }
+    quick.push(now);
+    save('sourceSwitchQuick', quick.join(','));
+    if (quick.length >= 2) save('sourceSwitchLoop', now);
+  }
+
+  // Ipucu menüsü: Tizen 2.4–4.0 (2016–2018) "Ayarlar › Genel", yeni TV'ler "Tüm Ayarlar › Bağlantı", arası ya da
+  // bilinmeyen sürüm ikisi birden.
+  function sourceSwitchHintKey() {
+    var menu = platform.sourceSwitchMenu;
+    return menu === 'old' ? 'sourceSwitchHintOld' : menu === 'new' ? 'sourceSwitchHint' : 'sourceSwitchHintBoth';
+  }
+
+  // Açılışta: önceki açılışlarda döngü görüldüyse HDMI ipucu kapanana dek (en çok SOURCE_TIP_HOLD_MS) açılmaz. true:
+  // tutuldu (HDMI'yı releaseHdmi açar).
+  function holdHdmiForSourceTip() {
+    if (!platform.sourceSwitchTip) return false;
+    var at = Number(load('sourceSwitchLoop')) || 0;
+    if (!at || Date.now() - at < 0 || Date.now() - at > SOURCE_SWITCH_LOOP_VALID_MS) return false;
+    hdmiHeld = true;
+    save('sourceSwitch', Date.now());
+    tvLog('hdmi held (source switch tip, ' + Math.round(SOURCE_TIP_HOLD_MS / 1000) + 's)');
+    hdmiHoldTimer = setTimeout(releaseHdmi, SOURCE_TIP_HOLD_MS);
+    return true;
+  }
+
+  function releaseHdmi() {
+    if (!hdmiHeld) return;
+    hdmiHeld = false;
+    clearTimeout(hdmiHoldTimer);
+    hdmiHoldTimer = null;
+    startHdmi();
   }
 
   function noteVisible() {
@@ -4765,7 +4818,8 @@
 
   function maybeShowSourceTip() {
     if (!platform.sourceSwitchTip || !load('sourceSwitch')) return;
-    save('sourceSwitch', '');
+    // Not, ipucu okununca (Tamam, Geri ya da süre doldu) silinir: TV ipucu ekrandayken yine geçerse sonraki açılışta da çıkar.
+    $('source-tip-hint').textContent = t(sourceSwitchHintKey());
     $('source-tip').className = '';
     clearTimeout(sourceTipTimer);
     sourceTipTimer = setTimeout(hideSourceTip, SOURCE_TIP_MS);
@@ -4775,7 +4829,13 @@
 
   function hideSourceTip() {
     clearTimeout(sourceTipTimer);
+    if (sourceTipShown()) {
+      save('sourceSwitch', '');
+      save('sourceSwitchLoop', '');
+      save('sourceSwitchQuick', '');
+    }
     $('source-tip').className = 'hidden';
+    releaseHdmi();
   }
 
   // --- Arka plandayken bağlantıyı bırakma (Samsung) ---
@@ -5060,7 +5120,8 @@
   formatKeys();
   var savedBottom = load('bottom') || load('appBottom');
   if (savedBottom) setBottom(Number(savedBottom));
-  startHdmi();
+  // Samsung TV önceki açılışlarda kendiliğinden konsol girişine geçtiyse (Anynet+) ipucu okunana dek HDMI açılmaz.
+  if (!holdHdmiForSourceTip()) startHdmi();
 
   renderVersion();
   watchPictureWindow();

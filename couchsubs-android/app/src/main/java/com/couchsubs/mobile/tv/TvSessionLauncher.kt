@@ -339,9 +339,9 @@ object TvSessionLauncher {
     fun keepSamsungOpen(settings: AppSettings, port: Int, key: String, connected: () -> Boolean, log: (String) -> Unit = {},
                         onOpenResult: (TvOpenProblem?) -> Unit = {}, openWithSdb: ((Boolean) -> com.couchsubs.mobile.tv.samsung.SdbOpen)? = null,
                         lastResult: () -> TvOpenProblem? = { null }, installLog: (String) -> Unit = {},
-                        relocate: () -> Boolean = { false }, active: () -> Boolean) =
+                        relocate: () -> Boolean = { false }, onRetry: () -> Unit = {}, active: () -> Boolean) =
         keepSamsungOpen(settings.installedTv, connected, active, log = log,
-            notOpened = { if (lastResult() == null) onOpenResult(TvOpenProblem.NOT_OPENED) }, relocate = relocate) { attempt ->
+            notOpened = { if (lastResult() == null) onOpenResult(TvOpenProblem.NOT_OPENED) }, relocate = relocate, onRetry = onRetry) { attempt ->
             // TV bir önceki komutta da açmadıysa neden satırı yeniden gönderilen komutla silinmez (her 30 sn'de yanıp sönmesin).
             val keep = lastResult() == TvOpenProblem.NOT_OPENED
             launch(settings, port, key, connected = connected, log = log, openWithSdb = openWithSdb,
@@ -358,7 +358,7 @@ object TvSessionLauncher {
      */
     internal fun keepSamsungOpen(tv: InstalledTv?, connected: () -> Boolean, active: () -> Boolean,
                                  sleep: (Long) -> Boolean = { TvOpenRetry.waitOrRetry(it) }, notOpened: () -> Unit = {},
-                                 relocate: () -> Boolean = { false },
+                                 relocate: () -> Boolean = { false }, onRetry: () -> Unit = {},
                                  now: () -> Long = { android.os.SystemClock.elapsedRealtime() }, log: (String) -> Unit = {},
                                  rule: SamsungOpenRule = SamsungOpenRule(), open: (String) -> Unit) {
         if (tv?.brand != TvBrand.SAMSUNG) return
@@ -367,7 +367,8 @@ object TvSessionLauncher {
         var exhaustedLogged = false
         while (active()) {
             if (sleep(SAMSUNG_OPEN_CHECK_MS)) {
-                // "Otomatik açmayı dene": "açmadı" denetimi atlanır, sayaç sıfırlanır, hemen açılır.
+                // "Otomatik açmayı dene": "açmadı" denetimi atlanır, sayaç sıfırlanır, hemen açılır (Anynet+ döngüsü de unutulur).
+                onRetry()
                 rule.reset()
                 exhaustedLogged = false
                 sentAt = null

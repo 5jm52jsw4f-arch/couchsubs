@@ -764,3 +764,16 @@ test('Tizen: parametresiz yeniden açılış (appcontrol) da sayfaya bildirilir;
   assert.deepEqual(calls, [null]);
   assert.equal(loaded.platform.reconnectOnRelaunch, true);
 });
+
+// CS-NP2RR2 (Samsung 2017, Tizen 3.0): Anynet+ ipucu yeni TV'lerin menü yolunu söylüyordu. 2016–2018 (Tizen 2.4–4.0)
+// Ayarlar › Genel › Harici Cihaz Yöneticisi, 6.5 ve sonrası Tüm Ayarlar › Bağlantı; arası ve okunamayan sürümde ikisi.
+test('Anynet+ ipucunun menü yolu Tizen sürümüne göre', () => {
+  assert.equal(load(1920, 1080, { version: '3.0' }).platform.sourceSwitchMenu, 'old');
+  assert.equal(load(1920, 1080, { version: '4.0.0' }).platform.sourceSwitchMenu, 'old');
+  assert.equal(load(1920, 1080, { version: '2.4.0' }).platform.sourceSwitchMenu, 'old');
+  assert.equal(load(1920, 1080, { version: '5.0' }).platform.sourceSwitchMenu, 'both');
+  assert.equal(load(1920, 1080, { version: '6.0' }).platform.sourceSwitchMenu, 'both');
+  assert.equal(load(1920, 1080, { version: '6.5' }).platform.sourceSwitchMenu, 'new');
+  assert.equal(load(1920, 1080, { version: '9.0' }).platform.sourceSwitchMenu, 'new');
+  assert.equal(load(1920, 1080).platform.sourceSwitchMenu, 'both');
+});

@@ -195,6 +195,8 @@ struct SamsungInstallSection: View {
         InstallSteps(title: TVText.stepsTitle, steps: [TVText.step1, TVText.step2, TVText.step3],
                      highlight: phoneAddress(near: host) ?? TVText.phoneIpUnknown, after: [TVText.step4])
         InfoBox(text: TVText.signinNote, tone: Mobile.Palette.secondary)
+        // Mac ve Windows'taki Samsung TV kartıyla aynı not (Anynet+ / HDMI-CEC, CS-NP2RR2).
+        InfoBox(text: TVText.sourceSwitch, tone: Mobile.Palette.secondary)
         InstallResult(phase: phase)
         Group {
             if phase.isDone {
@@ -311,7 +313,8 @@ struct SamsungInstallSection: View {
         case .certificateRejected: TVText.errRejected
         case .tvClockWrong: TVText.errClock
         case .packageBlocked: TVText.errBlocked
-        case .connectionLost: TVText.errConnection
+        // TV kurulum sırasında HDMI-CEC yüzünden başka kaynağa geçerse bağlantı kopar (Mac ve Windows ile aynı).
+        case .connectionLost: TVText.errConnection + "\n\n" + TVText.sourceSwitch
         case .installFailed: TVText.errFailed
         case .foreignApp: TVText.foreignMessage
         }
