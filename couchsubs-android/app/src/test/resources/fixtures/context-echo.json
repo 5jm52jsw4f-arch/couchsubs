@@ -1,5 +1,5 @@
 {
-  "about": "DeepL'e bağlamla giden çok kısa satırın yanıtı bağlamdaki öteki konuşmanın çevirisi mi (GitHub #1735 g1605, GTA 6: 'Giorgio!' önbellekte başka konuşma olarak kaldı). suspect: true ise cümle bağlamsız yeniden istenir, önbellekteki kayıt yok sayılır. Mac/iPhone ContextEchoTests.swift, Windows ContextEchoTests.cs, Android ContextEchoTest.kt aynı dosyayı okur.",
+  "about": "DeepL'e bağlamla giden çok kısa satırın yanıtı bağlamdaki öteki konuşmanın çevirisi mi (GitHub #1735 g1605, GTA 6: 'Giorgio!' önbellekte başka konuşma olarak kaldı; g1217-1220: yalnız ad satırının yanıtı bağlamdaki 'Meet Giorgio' görevinin çevirisi 'Giorgio ile tanışın'). suspect: true ise cümle bağlamsız yeniden istenir, önbellekteki kayıt yok sayılır. Mac/iPhone ContextEchoTests.swift, Windows ContextEchoTests.cs, Android ContextEchoTest.kt aynı dosyayı okur.",
   "cases": [
     { "source": "Giorgio!", "translation": "Binanın diğer tarafında olduğunu söyledi.", "suspect": true },
     { "source": "Lucia: Giorgio!", "translation": "Lucia: Binanın diğer tarafında olduğunu söyledi.", "suspect": true },
@@ -8,7 +8,12 @@
     { "source": "Let's go!", "translation": "Antrenman yapacaksak spor salonunu bulmaya çalışmalıyız.", "suspect": true },
     { "source": "Giorgio!", "translation": "Giorgio!", "suspect": false },
     { "source": "Lucia: Giorgio!", "translation": "Lucia: Giorgio!", "suspect": false },
-    { "source": "Giorgio!", "translation": "Giorgio ile tanış!", "suspect": false },
+    { "source": "Giorgio!", "translation": "Giorgio ile tanışın", "suspect": true },
+    { "source": "Lucia: Giorgio!", "translation": "Lucia: Giorgio ile tanışın.", "suspect": true },
+    { "source": "Giorgio!", "translation": "Giorgio ile tanış!", "suspect": true },
+    { "source": "Lucia?", "translation": "Lucia mı?", "suspect": false },
+    { "source": "Jason!", "translation": "Jason!", "suspect": false },
+    { "source": "Giorgio!", "translation": "Selam Giorgio!", "suspect": false },
     { "source": "Shotgun!", "translation": "Ön koltuk benim!", "suspect": false },
     { "source": "Thank you.", "translation": "Teşekkür ederim.", "suspect": false },
     { "source": "Let's go!", "translation": "Hadi gidelim!", "suspect": false },

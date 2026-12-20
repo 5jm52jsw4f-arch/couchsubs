@@ -175,6 +175,13 @@ public enum OcrNoise {
            tokens[2].drop(while: { "\"'“‘".contains($0) }).first?.isUppercase == true {
             return ([tokens[0]] + tokens[2...]).joined(separator: " ")
         }
+        // Konuşan adından sonraki işaret ("Lucia: i; So what's up…", "Cop: ( Keep an eye…", "Jason: I. I'm not…"; #1735
+        // g1214-1220): ad kalır, cümleye aynı kural uygulanır. Windows ve Android aynı.
+        if tokens.count >= 3, isBareLabel(tokens[0]) {
+            let body = tokens[1...].joined(separator: " ")
+            let cleaned = withoutLeadingMark(body)
+            if cleaned != body, cleaned.contains(where: \.isLetter) { return tokens[0] + " " + cleaned }
+        }
         var marks = tokens.count >= 3 && tokens[0] == "I" && tokens[1] == "I" ? 2 : 0
         var digit = false
         while marks < 4, marks < tokens.count - 1, let kind = leadingMark(tokens[marks]) ?? nameMark(tokens, at: marks) {

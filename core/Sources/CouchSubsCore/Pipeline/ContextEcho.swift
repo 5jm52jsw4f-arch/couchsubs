@@ -19,10 +19,27 @@ public enum ContextEcho {
         let output = unlabeled(translation)
         let sourceWords = words(body)
         guard sourceWords > 0, sourceWords <= maxSourceWords else { return false }
+        if nameEcho(body: body, output: output) { return true }
         let needed = max(sourceWords + 3, 2 * sourceWords + 1)
         guard words(output) >= needed else { return false }
         return letters(output) >= 2 * letters(body) + 8
     }
+
+    /// Yalnız addan oluşan satırın ("Giorgio!") yanıtı adı aynen taşıyıp en az iki sözcük ekliyorsa ("Giorgio ile
+    /// tanışın"): DeepL bağlamdaki görev yazısını ("Meet Giorgio") çevirip döndürmüştür (GitHub #1735 g1217-1220). Uzunluk
+    /// eşiği üç sözcüklük yankıyı yakalamıyordu. "Lucia?" → "Lucia mı?" kalır. Windows (NameEcho) ve Android aynı.
+    static func nameEcho(body: String, output: String) -> Bool {
+        let parts = body.split(whereSeparator: { $0.isWhitespace })
+        guard parts.count == 1 else { return false }
+        let name = String(parts[0]).trimmingCharacters(in: edgeMarks)
+        guard name.count >= 2, let first = name.first, first.isUppercase, name.allSatisfy(\.isLetter) else { return false }
+        let outputWords = output.split(whereSeparator: { $0.isWhitespace })
+            .map { String($0).trimmingCharacters(in: edgeMarks) }
+            .filter { $0.contains { $0.isLetter || $0.isNumber } }
+        return outputWords.count >= 3 && outputWords.contains(name)
+    }
+
+    private static let edgeMarks = CharacterSet(charactersIn: "!?.,;:…\"'“”‘’¡¿-()")
 
     private static func unlabeled(_ text: String) -> String {
         guard let range = text.range(of: #"^\s*\p{L}+[:：]"#, options: .regularExpression) else { return text }

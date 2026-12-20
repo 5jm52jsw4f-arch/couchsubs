@@ -207,6 +207,13 @@ object OcrNoise {
         if (tokens.size >= 3 && isBareLabel(tokens[0]) && isParenMark(tokens[1]) &&
             tokens[2].trimStart('"', '\'', '“', '‘').firstOrNull()?.isUpperCase() == true
         ) return (listOf(tokens[0]) + tokens.drop(2)).joinToString(" ")
+        // Konuşan adından sonraki işaret ("Lucia: i; So what's up…", "Cop: ( Keep an eye…", "Jason: I. I'm not…"; #1735
+        // g1214-1220): ad kalır, cümleye aynı kural uygulanır. Windows ve Mac/iPhone aynı.
+        if (tokens.size >= 3 && isBareLabel(tokens[0])) {
+            val body = tokens.drop(1).joinToString(" ")
+            val cleaned = withoutLeadingMark(body)
+            if (cleaned != body && cleaned.any { it.isLetter() }) return tokens[0] + " " + cleaned
+        }
         var marks = if (tokens.size >= 3 && tokens[0] == "I" && tokens[1] == "I") 2 else 0
         var digit = false
         while (marks < 4 && marks < tokens.size - 1) {

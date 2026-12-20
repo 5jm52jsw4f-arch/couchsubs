@@ -55,8 +55,20 @@ public static class CardContinuation
         if (b.Length == 0) return null;
         // Aynı kart uzadı ya da harf farkıyla yeniden okundu: kendi önüne eklenmez.
         if (b.Contains(a, StringComparison.Ordinal) || TextMatch.IsSimilar(a, b)) return shownLead;
-        if (a.Contains(b, StringComparison.Ordinal) || StandsAlone(tail, head)) return null;
+        if (a.Contains(b, StringComparison.Ordinal) || StandsAlone(tail, head) || LooksGarbled(tail)) return null;
         return head;
+    }
+
+    /// <summary>
+    /// Kart bozuk okunmuş mu: ilk üç parçasından biri tek küçük harf kırıntısı ("a", "i" değil) ya da en az iki tümü büyük
+    /// harfli sözcük taşıyor. GitHub #1735 g1211-1220 (Windows beta.131 GTA 6): görev yazısının yarım okunuşu "Go to the"
+    /// ardından Lucia'nın "Hoo, wow." repliğinin bozuk okunuşu "in r HOO, WOW" birleşip tek cümle çevriliyordu.
+    /// </summary>
+    internal static bool LooksGarbled(string tail)
+    {
+        var parts = tail.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(part => part.Trim(',', '.', '!', '?', ';', ':', '…', '"', '\'')).ToList();
+        if (parts.Take(3).Any(part => part.Length == 1 && char.IsLower(part[0]) && part[0] is not ('a' or 'i'))) return true;
+        return parts.Count(part => part.Length >= 2 && part.All(char.IsLetter) && part.All(char.IsUpper) && part != "OK") >= 2;
     }
 
     /// <summary>

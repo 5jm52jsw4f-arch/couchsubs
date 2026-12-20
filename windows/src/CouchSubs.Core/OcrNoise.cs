@@ -225,6 +225,15 @@ public static partial class OcrNoise
         if (tokens.Length >= 3 && IsBareLabel(tokens[0]) && IsParenMark(tokens[1])
             && tokens[2].TrimStart('"', '\'', '“', '‘') is { Length: > 0 } next && char.IsUpper(next[0]))
             return string.Join(' ', [tokens[0], .. tokens[2..]]);
+        // Konuşan adından sonraki işaret ("Lucia: i; So what's up…", "Cop: ( Keep an eye…", "Jason: I. I'm not…"; #1735
+        // g1214-1220, Windows beta.131 GTA 6): #1888'den beri Windows'ta renkli ad yeniden okunuyor, işaret satır başında
+        // değil adın ardında kalıyor ve çeviriye gidiyordu. Ad kalır, cümleye aynı kural uygulanır.
+        if (tokens.Length >= 3 && IsBareLabel(tokens[0]))
+        {
+            var body = string.Join(' ', tokens[1..]);
+            var cleaned = WithoutLeadingMark(body);
+            if (cleaned != body && cleaned.Any(char.IsLetter)) return tokens[0] + " " + cleaned;
+        }
         var marks = tokens.Length >= 3 && tokens[0] == "I" && tokens[1] == "I" ? 2 : 0;
         var digit = false;
         while (marks < 4 && marks < tokens.Length - 1 && (LeadingMark(tokens[marks]) ?? NameMark(tokens, marks)) is { } kind)

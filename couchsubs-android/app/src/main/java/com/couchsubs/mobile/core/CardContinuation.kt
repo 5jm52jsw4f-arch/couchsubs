@@ -49,8 +49,18 @@ object CardContinuation {
         if (b.isEmpty()) return null
         // Aynı kart uzadı ya da harf farkıyla yeniden okundu: kendi önüne eklenmez.
         if (b.contains(a) || TextMatch.isSimilar(a, b)) return shownLead
-        if (a.contains(b) || standsAlone(tail, head)) return null
+        if (a.contains(b) || standsAlone(tail, head) || looksGarbled(tail)) return null
         return head
+    }
+
+    /**
+     * Kart bozuk okunmuş mu: ilk üç parçasından biri tek küçük harf kırıntısı ("a", "i" değil) ya da en az iki tümü büyük
+     * harfli sözcük taşıyor ("Go to the" / "in r HOO, WOW"; #1735 g1211-1220). Windows ve Mac/iPhone aynı.
+     */
+    internal fun looksGarbled(tail: String): Boolean {
+        val parts = tail.split(' ').filter { it.isNotEmpty() }.map { it.trim(',', '.', '!', '?', ';', ':', '…', '"', '\'') }
+        if (parts.take(3).any { it.length == 1 && it[0].isLowerCase() && it != "a" && it != "i" }) return true
+        return parts.count { part -> part.length >= 2 && part.all { it.isLetter() && it.isUpperCase() } && part != "OK" } >= 2
     }
 
     /**

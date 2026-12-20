@@ -47,8 +47,16 @@ public enum CardContinuation {
         if b.isEmpty { return nil }
         // Aynı kart uzadı ya da harf farkıyla yeniden okundu: kendi önüne eklenmez.
         if b.contains(a) || TextMatch.isSimilar(a, b) { return shownLead }
-        if a.contains(b) || standsAlone(tail, after: head) { return nil }
+        if a.contains(b) || standsAlone(tail, after: head) || looksGarbled(tail) { return nil }
         return head
+    }
+
+    /// Kart bozuk okunmuş mu: ilk üç parçasından biri tek küçük harf kırıntısı ("a", "i" değil) ya da en az iki tümü büyük
+    /// harfli sözcük taşıyor ("Go to the" / "in r HOO, WOW"; #1735 g1211-1220). Windows ve Android aynı.
+    static func looksGarbled(_ tail: String) -> Bool {
+        let parts = tail.split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",.!?;:…\"'")) }
+        if parts.prefix(3).contains(where: { $0.count == 1 && $0.first!.isLowercase && $0 != "a" && $0 != "i" }) { return true }
+        return parts.filter { $0.count >= 2 && $0.allSatisfy { $0.isLetter && $0.isUppercase } && $0 != "OK" }.count >= 2
     }
 
     /// Kart kendi öznesiyle başlayan tam cümle mi: bağlaç + özne ("and I met", "but now you've gotta") ya da virgülle biten

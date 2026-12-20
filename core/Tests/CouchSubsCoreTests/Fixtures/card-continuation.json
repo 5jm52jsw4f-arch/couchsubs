@@ -1,7 +1,12 @@
 {
-  "about": "İki altyazı kartına bölünen cümle birlikte çevrilir (GitHub #1735 g1126, Windows beta.127, GTA 6; Niko sahnesi). shown: önceki kart, source: hemen ardından gelen kart, leadIn: source'un önüne eklenecek önceki cümle (null: birleşmez). shownLead: önceki kartın kendi önüne eklenmiş metin (isteğe bağlı). Tek başına anlamlı cümleler ve uzayan kart: g1035-1217, beta.129. Mac/iPhone CardContinuationTests.swift, Windows CardContinuationTests.cs, Android CardContinuationTest.kt aynı dosyayı okur.",
+  "about": "İki altyazı kartına bölünen cümle birlikte çevrilir (GitHub #1735 g1126, Windows beta.127, GTA 6; Niko sahnesi). shown: önceki kart, source: hemen ardından gelen kart, leadIn: source'un önüne eklenecek önceki cümle (null: birleşmez). shownLead: önceki kartın kendi önüne eklenmiş metin (isteğe bağlı). Tek başına anlamlı cümleler ve uzayan kart: g1035-1217, beta.129. Bozuk okunuş birleşmez (tek harf kırıntısı ya da iki büyük harfli sözcük: \"Go to the\" / \"in r HOO, WOW\"; g1211-1220, beta.131). Mac/iPhone CardContinuationTests.swift, Windows CardContinuationTests.cs, Android CardContinuationTest.kt aynı dosyayı okur.",
   "cases": [
     { "shown": "He was a pathetic pussy that couldn't take a bump", "source": "without shitting his pants.", "leadIn": "He was a pathetic pussy that couldn't take a bump" },
+    { "shown": "Go to the", "source": "in r HOO, WOW", "leadIn": null },
+    { "shown": "We gotta find the", "source": "in r the car", "leadIn": null },
+    { "shown": "I came all this way for the", "source": "money, man.", "leadIn": "I came all this way for the" },
+    { "shown": "We gotta tell the", "source": "cops about the FIB.", "leadIn": "We gotta tell the" },
+    { "shown": "Get back to the", "source": "car NOW, GO", "leadIn": null },
     { "shown": "I haven't killed anybody", "source": "Niko: since 2012.", "leadIn": "I haven't killed anybody" },
     { "shown": "Niko: I haven't killed anybody", "source": "Niko: since 2012.", "leadIn": "I haven't killed anybody" },
     { "shown": "It's designed to knock 'em out,", "source": "but a million rounds of anything could kill a guy.", "leadIn": "It's designed to knock 'em out," },
