@@ -53,7 +53,7 @@ object SceneText {
         val words = wordCount(block.text)
         val middle = (box.top + box.bottom) / 2
         // Plaka ve tabela altyazının yerinde de atılır (GitHub #1052).
-        if (isSign(block) || isSlogan(block)) return SIGN_REASON
+        if (isSign(block) || isSlogan(block) || isAdBanner(block)) return SIGN_REASON
         if (isNumber(block.text)) return NUMBER_REASON
         if (isCounter(block)) return COUNTER_REASON
         // Plaka numarası ("HV85.", "BN25 32."; #1411) altyazının yerinde de atılır.
@@ -202,6 +202,23 @@ object SceneText {
 
     /** Sloganın en az sözcüğü ([isSlogan]). */
     const val SLOGAN_WORDS = 3
+
+    /**
+     * Reklam şeridi: küçük harfsiz, en az iki sözcük ve [AD_BANNER_LETTERS] harf, arka arkaya en az iki ünlem (aradaki tırnak
+     * ve kesme sayılmaz: "!'!"); soru ve konuşan adı yok. Kullanıcı bildirimi (#1735 g0049, Windows beta.131, GTA 6):
+     * oyundaki televizyon reklamının "FIVE YEAR SUBSCRIPTION DISCOUNT!!!" şeridi 30 sn'de yedi kez (yarım okunuşlarıyla)
+     * altyazı sanılıp çevriliyordu. Tek ünlemli bağırma ("GET DOWN!") altyazı kalır. Mac/iPhone ve Windows
+     * (SceneText.IsAdBanner) aynı.
+     */
+    internal fun isAdBanner(block: Reading): Boolean {
+        val text = block.lines.joinToString(" ") { it.text }
+        if (text.any { it.isLowerCase() } || '?' in text || text.count { it.isLetter() } < AD_BANNER_LETTERS || wordCount(text) < 2 ||
+            block.lines.any { SpeakerPrefix.split(it.text) != null }) return false
+        return text.filter { it !in "'’\"“”" }.contains("!!")
+    }
+
+    /** Reklam şeridinin en az harfi ([isAdBanner]). */
+    const val AD_BANNER_LETTERS = 10
 
     /**
      * Plaka/tabela satırı: kısa (en çok [SIGN_LINE_LENGTH] karakter ve en çok [SHORT_WORDS] sözcük), küçük harfsiz, en az

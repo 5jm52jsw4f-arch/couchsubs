@@ -58,7 +58,7 @@ public static class SceneText
         var words = WordCount(block.Text);
         var middle = (box.Top + box.Bottom) / 2;
         // Plaka ve tabela altyazının yerinde de atılır (GitHub #1052).
-        if (IsSign(block) || IsSlogan(block)) return SignReason;
+        if (IsSign(block) || IsSlogan(block) || IsAdBanner(block)) return SignReason;
         if (IsNumber(block.Text)) return NumberReason;
         if (IsCounter(block)) return CounterReason;
         // Plaka numarası ("HV85.", "BN25 32."; #1411) altyazının yerinde de atılır.
@@ -210,6 +210,24 @@ public static class SceneText
 
     /// <summary>Sloganın en az sözcüğü (<see cref="IsSlogan"/>).</summary>
     internal const int SloganWords = 3;
+
+    /// <summary>
+    /// Reklam şeridi: küçük harfsiz, en az iki sözcük ve <see cref="AdBannerLetters"/> harf, arka arkaya en az iki ünlem
+    /// (aradaki tırnak ve kesme sayılmaz: "!'!"); soru ve konuşan adı yok. Kullanıcı bildirimi (#1735 g0049, Windows beta.131,
+    /// GTA 6): oyundaki televizyon reklamının "FIVE YEAR SUBSCRIPTION DISCOUNT!!!" şeridi 30 sn'de yedi kez (yarım
+    /// okunuşlarıyla) altyazı sanılıp çevriliyordu. Tek ünlemli bağırma ("GET DOWN!") altyazı kalır. Mac/iPhone
+    /// (SceneText.isAdBanner) ve Android aynı.
+    /// </summary>
+    internal static bool IsAdBanner(Reading block)
+    {
+        var text = string.Join(' ', block.Lines.Select(line => line.Text));
+        if (text.Any(char.IsLower) || text.Contains('?') || text.Count(char.IsLetter) < AdBannerLetters || WordCount(text) < 2
+            || block.Lines.Any(line => SpeakerPrefix.Parse(line.Text) is not null)) return false;
+        return new string(text.Where(c => !"'’\"“”".Contains(c)).ToArray()).Contains("!!");
+    }
+
+    /// <summary>Reklam şeridinin en az harfi (<see cref="IsAdBanner"/>).</summary>
+    internal const int AdBannerLetters = 10;
 
     /// <summary>
     /// Plaka/tabela satırı: kısa (en çok <see cref="SignLineLength"/> karakter ve en çok <see cref="ShortWords"/> sözcük),

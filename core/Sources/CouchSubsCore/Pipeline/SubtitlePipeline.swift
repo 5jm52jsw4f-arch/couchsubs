@@ -930,6 +930,17 @@ public final class SubtitlePipeline {
             log("yeniden-okuma: \(SubtitleLog.excerpt(source)) az önce çevrilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi")
             return
         }
+        // Araya başka satır girmiş olsa da az önce gösterilen satırlardan birinin bozuk adla okunuşu ("Lucia: Okay. Go time." →
+        // "Lucia: Okay. Go time. Zia." → "I-ucja: Okay. Go time."; #1735 g0049). Aynı okunan satır sayılmaz: oyun araya başka
+        // satır girdikten sonra aynı repliği yeniden söyleyebilir (gta6-882-arama). Windows ve Android aynı.
+        if let index = recentSent.lastIndex(where: { sent in
+            sent.at > lastClearAt && now() - sent.at < Self.rereadWithinMs
+                && TextMatch.normalize(sent.source) != TextMatch.normalize(source) && Self.isPrefixedReread(source, of: sent.source)
+        }) {
+            recentSent[index].at = now()
+            log("yeniden-okuma: \(SubtitleLog.excerpt(source)) az önce gösterilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi")
+            return
+        }
         // Aynı yerde az önce çevrilen satırın bozuk okunuşu ("Come on, Come on." / "Conmion. Corns on"; GTA 5, CS-5EVH2Y):
         // daha iyi değilse yeni satır değildir, Geçmiş bozuk varyantlarla dolmasın. Windows ve Android aynı.
         if let sent = lastSent, sent.at > lastClearAt, now() - sent.at < Self.misreadVariantMs, Self.sameSpot(box, lastBox),
@@ -1065,9 +1076,8 @@ public final class SubtitlePipeline {
             guard extra.count <= prefixedRereadChars,
                   sameSentence(tokens[count...].joined(separator: " "), body) else { continue }
             if extra.contains(where: \.isLetter), let end = extra.last, !prefixedRereadEnds.contains(end),
-               !isLowercaseCrumb(extra, before: tokens[count]) { continue }
-            if let before, let after = SpeakerPrefix.split(source),
-               !TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), threshold: 0.6) {
+               !isLowercaseCrumb(extra, before: tokens[count]), !isLetterCrumb(extra, body: body) { continue }
+            if let before, let after = SpeakerPrefix.split(source), !similarNames(after.name, before.name) {
                 return false
             }
             return true
@@ -1077,7 +1087,7 @@ public final class SubtitlePipeline {
         if tokens.count > 2, isBareName(tokens[0]),
            tokens[1].drop(while: { "\"'“‘".contains($0) }).first?.isUppercase == true,
            sameSentence(tokens[1...].joined(separator: " "), body),
-           before.map({ TextMatch.isSimilar(TextMatch.normalize(tokens[0]), TextMatch.normalize($0.name), threshold: 0.6) }) ?? true {
+           before.map({ similarNames(tokens[0], $0.name) }) ?? true {
             return true
         }
         // Konuşan adıyla okunan tek satır, az önce adsız çevrilen iki satırlık altyazının bir satırı (Hogwarts Legacy,
@@ -1132,10 +1142,43 @@ public final class SubtitlePipeline {
         guard !source.contains("\n"), let after = SpeakerPrefix.split(source),
               TextMatch.normalize(after.body).split(separator: " ").count >= 3 else { return false }
         let rows = body.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard rows.count >= 2, rows.contains(where: { sameSentence(after.body, $0) }) else { return false }
+        guard rows.count >= 2, let row = rows.firstIndex(where: { sameSentence(after.body, $0) }) else { return false }
+        // Adsız alt satır başka konuşanın sözü olabilir ("Stranger: Yo, this a no loitering… / They go for our shit…" ardından
+        // "Cat-plSan: They go for our shit…"; #1735 g0049): uzun satırsa (en az `unnamedRowWords` sözcük) adı ilk konuşanınkine
+        // benzemese de aynı satırdır; kısa yanıt ("Lucia: I don't know.") yeni satır olabilir.
         guard let before else { return true }
-        return TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), threshold: 0.6)
+        if row > 0, SpeakerPrefix.split(rows[row]) == nil,
+           TextMatch.normalize(after.body).split(separator: " ").count >= unnamedRowWords { return true }
+        return similarNames(after.name, before.name)
     }
+
+    /// İki konuşan adı (biri bozuk okunmuş) aynı ad mı: yazı tanımanın karıştırdığı harfler ("I"/"|"/"1" → "l", "j" → "i")
+    /// eşlenip harfler %60 benzer ("I-ucja" / "Lucia", "I-ua'a" / "Lucia"; #1735 g0049). Windows (SimilarNames) ve Android aynı.
+    static func similarNames(_ a: String, _ b: String) -> Bool {
+        TextMatch.isSimilar(foldedName(a), foldedName(b), threshold: 0.6)
+    }
+
+    private static func foldedName(_ name: String) -> String {
+        String(name.compactMap { c -> Character? in
+            if c == "I" || c == "|" || c == "1" { return "l" }
+            guard c.isLetter else { return nil }
+            let lower = Character(c.lowercased())
+            return lower == "j" ? "i" : lower
+        })
+    }
+
+    /// Cümlenin önüne okunmuş bir iki harflik kırıntı ("El Oh shit! You! Help! Please!"; #1735 g0049): yalnız harf, sık
+    /// sözcük değil; cümle en az üç sözcük. Windows (IsLetterCrumb) ve Android aynı.
+    private static func isLetterCrumb(_ extra: String, body: String) -> Bool {
+        (1...2).contains(extra.count) && extra.allSatisfy(\.isLetter) && !OcrNoise.commonWords.contains(extra.lowercased())
+            && !spokenShortWords.contains(extra.lowercased()) && TextMatch.normalize(body).split(separator: " ").count >= 3
+    }
+
+    /// Adsız alt satırın başka adla yeniden okunuşu sayılması için en az sözcük (`isNamedRow`).
+    private static let unnamedRowWords = 6
+
+    /// Kırıntı sayılmayan kısa sözcük ve ünlemler (`isLetterCrumb`).
+    private static let spokenShortWords: Set<String> = ["hi", "ah", "uh", "eh", "ha", "hm", "mm", "my", "we", "he", "i"]
 
     /// Büyük harfle başlayan cümlenin önüne okunmuş küçük harfli çöp ("g icy You'll see…", "a I-ft Well, your pal…"; #1735 g1446):
     /// küçük harf ya da rakamla başlar, noktalama taşımaz. "Okay. Let's go." gibi başına gerçek cümle eklenen satır yenidir.

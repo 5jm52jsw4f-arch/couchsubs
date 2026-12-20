@@ -2788,6 +2788,11 @@
   {"name": "#1735 modifiye dükkânı: sol kenarda kesik \"shifts.\" satırı çevrilmez", "lines": [{"text": "shifts. Pair with full engine", "box": [0.0, 0.8, 0.29, 0.87], "confidence": 1.0}], "subtitle": ""},
   {"name": "#1735 modifiye dükkânı: sol kenarda kesik \"nn paint job\" satırı çevrilmez", "lines": [{"text": "nn paint job and interior, and", "box": [0.0, 0.8, 0.3, 0.87], "confidence": 1.0}], "subtitle": ""},
   {"name": "#1735 karşıt örnek: sol kenara dayanmayan küçük harfli sola yaslı satır altyazıdır", "lines": [{"text": "and I met that bachelorette party", "box": [0.06, 0.8, 0.4, 0.87], "confidence": 1.0}], "subtitle": "and I met that bachelorette party"},
-  {"name": "#1735 karşıt örnek: ortalanmış küçük harfli süren altyazı çevrilir", "lines": [{"text": "and I met that bachelorette party", "box": [0.3, 0.86, 0.7, 0.93], "confidence": 1.0}], "subtitle": "and I met that bachelorette party"}
+  {"name": "#1735 karşıt örnek: ortalanmış küçük harfli süren altyazı çevrilir", "lines": [{"text": "and I met that bachelorette party", "box": [0.3, 0.86, 0.7, 0.93], "confidence": 1.0}], "subtitle": "and I met that bachelorette party"},
+  {"name": "#1735 g0049 televizyon reklamı şeridi altyazı değil (\"FIVE YEAR SUBSCRIPTION DISCOUNT!!!\")", "lines": [{"text": "FIVE YEAR SUBSCRIPTION DISCOUNT!!!", "box": [0.3, 0.86, 0.7, 0.93], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 g0049 reklam şeridinin yarım okunuşu altyazı değil (\"EAR SUBSCRIPTION DISCOUNT!!!\")", "lines": [{"text": "EAR SUBSCRIPTION DISCOUNT!!!", "box": [0.32, 0.86, 0.68, 0.93], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 g0049 reklam şeridinin tırnaklı ünlemi (\"OISCOUNT!'!\")", "lines": [{"text": "FIVE YEAR SUBSCRIPTION OISCOUNT!'!", "box": [0.3, 0.86, 0.7, 0.93], "confidence": 1.0}], "subtitle": ""},
+  {"name": "#1735 karşıt örnek: tek ünlemli büyük harfli bağırma altyazıdır", "lines": [{"text": "EVERYBODY GET DOWN NOW!", "box": [0.35, 0.86, 0.65, 0.93], "confidence": 1.0}], "subtitle": "EVERYBODY GET DOWN NOW!"},
+  {"name": "#1735 karşıt örnek: küçük harfli çift ünlemli replik altyazıdır", "lines": [{"text": "Get the fuck out of here!!", "box": [0.35, 0.86, 0.65, 0.93], "confidence": 1.0}], "subtitle": "Get the fuck out of here!!"}
  ]
 }

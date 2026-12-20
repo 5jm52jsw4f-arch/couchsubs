@@ -77,6 +77,19 @@ object OcrNoise {
     private const val TRAIL_CLOSERS = ")]}|¦"
 
     /**
+     * Cümle bittikten sonra satırın sonunda tek başına kalan kırıntı: "1", "l"; dik çizgilerden oluşan konuşma işareti
+     * okunuşu ("'Ill", "II", "lll"); simgenin okunuşu olan tek küçük harf ("t"). GitHub #1735 g0049 (beta.131, GTA 6):
+     * "Stranger: Fucking pussy! 'Ill" ve "Caden O: Come on, man! Yeah, whoa... t" aynı replik yeniden çevrilip TV'de
+     * kırıntıyla tekrar gösteriliyordu. "I'll" gibi sözcükler dokunulmaz. Mac/iPhone ve Windows aynı.
+     */
+    internal fun isTrailingCrumb(token: String): Boolean {
+        if (token == "1" || token == "l") return true
+        if (token.length == 1 && token[0] in GLYPH_LETTERS) return true
+        val core = token.trimStart('\'', '’', '`')
+        return core.length in 2..3 && core.all { it in "Il|1i" } && core.any { it != 'i' }
+    }
+
+    /**
      * Satır sonundaki eşsiz kapanış imi atılır: yazı tanıma altyazının bittiği yerdeki kenarı ")", "]", "|" okuyor
      * ("You in?)", "Yen!)", "lid?)", "fixes m)", "Sure, if you … it, ]"; #1735 beta.124: TV'de ve geçmişte "Sen de var
      * mısın?)"). Çevirmen imi olduğu gibi taşıyordu. Yalnız satırda açılışı olmayan kapanış atılır ("(laughs)", "CAPACITY
@@ -94,8 +107,8 @@ object OcrNoise {
             // Tek başına kapanış imleri (" )", " ]", " |").
             tokens.removeAt(tokens.size - 1)
             changed = true
-        } else if (tokens.last() in setOf("1", "l") && tokens[tokens.size - 2].last() in ".?!…") {
-            // Cümle bittikten sonra tek başına "1", "l".
+        } else if (tokens[tokens.size - 2].last() in ".?!…" && isTrailingCrumb(tokens.last())) {
+            // Cümle bittikten sonra tek başına "1", "l", konuşma işaretinin okunuşu ("'Ill", "II") ya da simge harfi ("t").
             tokens.removeAt(tokens.size - 1)
             changed = true
         }

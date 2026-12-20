@@ -896,6 +896,17 @@ class SubtitlePipeline(
                 return null
             }
         }
+        // Araya başka satır girmiş olsa da az önce gösterilen satırlardan birinin bozuk adla okunuşu ("Lucia: Okay. Go time." →
+        // "Lucia: Okay. Go time. Zia." → "I-ucja: Okay. Go time."; #1735 g0049). Aynı okunan satır sayılmaz: oyun araya başka
+        // satır girdikten sonra aynı repliği yeniden söyleyebilir (gta6-882-arama). Windows ve Mac/iPhone aynı.
+        recentSent.lastOrNull {
+            it.at > lastClearAt && now() - it.at < REREAD_WITHIN_MS &&
+                TextMatch.normalize(it.source) != TextMatch.normalize(source) && isPrefixedReread(source, it.source)
+        }?.let {
+            it.at = now()
+            onLog?.invoke("yeniden-okuma: \"${source.take(60)}\" az önce gösterilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi")
+            return null
+        }
         // Aynı yerde az önce çevrilen satırın bozuk okunuşu ("Come on, Come on." / "Conmion. Corns on"; GTA 5, CS-5EVH2Y):
         // daha iyi değilse yeni satır değildir, Geçmiş bozuk varyantlarla dolmasın. Mac/iPhone ve Windows aynı.
         lastSent?.let { sent ->
@@ -1520,10 +1531,10 @@ internal fun isPrefixedReread(source: String, previous: String): Boolean {
     while (count <= 2 && count < tokens.size) {
         val extra = tokens.take(count).joinToString(" ")
         val matches = extra.length <= PREFIXED_REREAD_CHARS && sameSentence(tokens.drop(count).joinToString(" "), body)
-        if (matches && (extra.none { it.isLetter() } || extra.last() in PREFIXED_REREAD_ENDS || isLowercaseCrumb(extra, tokens[count]))) {
+        if (matches && (extra.none { it.isLetter() } || extra.last() in PREFIXED_REREAD_ENDS || isLowercaseCrumb(extra, tokens[count]) ||
+                isLetterCrumb(extra, body))) {
             val after = SpeakerPrefix.split(source)
-            if (before != null && after != null
-                && !TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), 0.6)) return false
+            if (before != null && after != null && !similarNames(after.name, before.name)) return false
             return true
         }
         count++
@@ -1533,7 +1544,7 @@ internal fun isPrefixedReread(source: String, previous: String): Boolean {
     if (tokens.size > 2 && isBareName(tokens[0]) &&
         tokens[1].trimStart('"', '\'', '“', '‘').firstOrNull()?.isUpperCase() == true &&
         sameSentence(tokens.drop(1).joinToString(" "), body) &&
-        (before == null || TextMatch.isSimilar(TextMatch.normalize(tokens[0]), TextMatch.normalize(before.name), 0.6))) return true
+        (before == null || similarNames(tokens[0], before.name))) return true
     // Konuşan adıyla okunan tek satır, az önce adsız çevrilen iki satırlık altyazının bir satırı (Hogwarts Legacy, #1443
     // beta.114: "Yes. A powerful magic … that seems / to have been lost to time." ardından "Professor Fig: Yes. A
     // powerful-magic … that seems"): ad sonradan okunmuş, satırın biri kaçmış; yeni replik değildir.
@@ -1588,9 +1599,45 @@ private fun isNamedRow(source: String, before: SpeakerPrefix.Split?, body: Strin
     val after = SpeakerPrefix.split(source) ?: return false
     if (TextMatch.normalize(after.body).split(' ').count { it.isNotEmpty() } < 3) return false
     val rows = body.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-    if (rows.size < 2 || rows.none { sameSentence(after.body, it) }) return false
-    return before == null || TextMatch.isSimilar(TextMatch.normalize(after.name), TextMatch.normalize(before.name), 0.6)
+    val row = rows.indexOfFirst { sameSentence(after.body, it) }
+    if (rows.size < 2 || row < 0) return false
+    if (before == null) return true
+    // Adsız alt satır başka konuşanın sözü olabilir ("Stranger: Yo, this a no loitering… / They go for our shit…" ardından
+    // "Cat-plSan: They go for our shit…"; #1735 g0049): uzun satırsa (en az UNNAMED_ROW_WORDS sözcük) adı ilk konuşanınkine
+    // benzemese de aynı satırdır; kısa yanıt ("Lucia: I don't know.") yeni satır olabilir.
+    if (row > 0 && SpeakerPrefix.split(rows[row]) == null &&
+        TextMatch.normalize(after.body).split(' ').count { it.isNotEmpty() } >= UNNAMED_ROW_WORDS) return true
+    return similarNames(after.name, before.name)
 }
+
+/** Adsız alt satırın başka adla yeniden okunuşu sayılması için en az sözcük ([isNamedRow]). */
+private const val UNNAMED_ROW_WORDS = 6
+
+/**
+ * İki konuşan adı (biri bozuk okunmuş) aynı ad mı: yazı tanımanın karıştırdığı harfler ("I"/"|"/"1" → "l", "j" → "i")
+ * eşlenip harfler %60 benzer ("I-ucja" / "Lucia", "I-ua'a" / "Lucia"; #1735 g0049). Windows (SimilarNames) ve Mac/iPhone aynı.
+ */
+internal fun similarNames(a: String, b: String): Boolean = TextMatch.isSimilar(foldedName(a), foldedName(b), 0.6)
+
+private fun foldedName(name: String): String = buildString {
+    for (c in name) {
+        if (c == 'I' || c == '|' || c == '1') append('l')
+        else if (c.isLetter()) c.lowercaseChar().let { append(if (it == 'j') 'i' else it) }
+    }
+}
+
+/**
+ * Cümlenin önüne okunmuş bir iki harflik kırıntı ("El Oh shit! You! Help! Please!"; #1735 g0049): yalnız harf, sık sözcük
+ * değil; cümle en az üç sözcük. Windows (IsLetterCrumb) ve Mac/iPhone (isLetterCrumb) aynı.
+ */
+private fun isLetterCrumb(extra: String, body: String): Boolean {
+    val lower = extra.lowercase(java.util.Locale.ROOT)
+    return extra.length in 1..2 && extra.all { it.isLetter() } && lower !in OcrNoise.commonWords && lower !in SPOKEN_SHORT_WORDS &&
+        TextMatch.normalize(body).split(' ').count { it.isNotEmpty() } >= 3
+}
+
+/** Kırıntı sayılmayan kısa sözcük ve ünlemler ([isLetterCrumb]). */
+private val SPOKEN_SHORT_WORDS = setOf("hi", "ah", "uh", "eh", "ha", "hm", "mm", "my", "we", "he", "i")
 
 /**
  * Büyük harfle başlayan cümlenin önüne okunmuş küçük harfli çöp ("g icy You'll see…", "a I-ft Well, your pal…"; #1735 g1446):

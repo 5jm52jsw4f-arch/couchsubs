@@ -1133,6 +1133,17 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             Write($"yeniden-okuma: {SubtitleLog.Excerpt(source)} az önce çevrilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi");
             return null;
         }
+        // Araya başka satır girmiş olsa da az önce gösterilen satırlardan birinin bozuk adla okunuşu ("Lucia: Okay. Go time." →
+        // "Lucia: Okay. Go time. Zia." → "I-ucja: Okay. Go time."; #1735 g0049). Aynı okunan satır sayılmaz: oyun araya başka
+        // satır girdikten sonra aynı repliği yeniden söyleyebilir (gta6-882-arama). Mac/iPhone ve Android aynı.
+        var prefixed = recentSent.FindLastIndex(recent => recent.At > lastClearAt && now() - recent.At < RereadWithinMs
+            && TextMatch.Normalize(recent.Source) != TextMatch.Normalize(source) && IsPrefixedReread(source, recent.Source));
+        if (prefixed >= 0)
+        {
+            recentSent[prefixed] = recentSent[prefixed] with { At = now() };
+            Write($"yeniden-okuma: {SubtitleLog.Excerpt(source)} az önce gösterilen satırın başına işaret ya da bozuk ad okunmuş hali, yeniden çevrilmedi");
+            return null;
+        }
         // Aynı yerde az önce çevrilen satırın bozuk okunuşu ("Come on, Come on." / "Conmion. Corns on"; GTA 5, CS-5EVH2Y):
         // daha iyi değilse yeni satır değildir, Geçmiş bozuk varyantlarla dolmasın. Mac/iPhone ve Android aynı.
         if (lastSent is { } variant && variant.At > lastClearAt && now() - variant.At < MisreadVariantMs && SameSpot(box, LastBox)
@@ -1287,16 +1298,16 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         {
             var extra = string.Join(' ', tokens[..count]);
             if (extra.Length > PrefixedRereadChars || !SameSentence(string.Join(' ', tokens[count..]), body)) continue;
-            if (extra.Any(char.IsLetter) && !PrefixedRereadEnds.Contains(extra[^1]) && !IsLowercaseCrumb(extra, tokens[count])) continue;
-            if (before is not null && SpeakerPrefix.Parse(source) is { } after
-                && !TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6)) return false;
+            if (extra.Any(char.IsLetter) && !PrefixedRereadEnds.Contains(extra[^1]) && !IsLowercaseCrumb(extra, tokens[count])
+                && !IsLetterCrumb(extra, body)) continue;
+            if (before is not null && SpeakerPrefix.Parse(source) is { } after && !SimilarNames(after.Name, before.Name)) return false;
             return true;
         }
         // İki noktası okunmamış konuşan adı ("Andre, Hey easy, tiger." / "Hey easy, tiger. Easy, tiger."; GitHub #1735
         // beta.124, GTA 6): tek, büyük harfli, sık sözcük olmayan ad parçası ve ardından büyük harfle süren aynı cümle.
         if (tokens.Length > 2 && IsBareName(tokens[0]) && tokens[1].TrimStart('"', '\'', '“', '‘').FirstOrDefault() is var opening
             && char.IsUpper(opening) && SameSentence(string.Join(' ', tokens[1..]), body)
-            && (before is null || TextMatch.IsSimilar(TextMatch.Normalize(tokens[0]), TextMatch.Normalize(before.Name), 0.6))) return true;
+            && (before is null || SimilarNames(tokens[0], before.Name))) return true;
         // Konuşan adıyla okunan tek satır, az önce adsız çevrilen iki satırlık altyazının bir satırı (Hogwarts Legacy,
         // #1443 beta.114: "Yes. A powerful magic … that seems / to have been lost to time." ardından "Professor Fig: Yes. A
         // powerful-magic … that seems"): ad sonradan okunmuş, satırın biri kaçmış; yeni replik değildir.
@@ -1351,9 +1362,48 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
         if (source.Contains('\n') || SpeakerPrefix.Parse(source) is not { } after) return false;
         if (TextMatch.Normalize(after.Body).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 3) return false;
         var rows = body.Split('\n').Select(row => row.Trim()).Where(row => row.Length > 0).ToList();
-        if (rows.Count < 2 || !rows.Any(row => SameSentence(after.Body, row))) return false;
-        return before is null || TextMatch.IsSimilar(TextMatch.Normalize(after.Name), TextMatch.Normalize(before.Name), 0.6);
+        var row = rows.FindIndex(candidate => SameSentence(after.Body, candidate));
+        if (rows.Count < 2 || row < 0) return false;
+        if (before is null) return true;
+        // Adsız alt satır başka konuşanın sözü olabilir ("Stranger: Yo, this a no loitering… / They go for our shit…" ardından
+        // "Cat-plSan: They go for our shit…"; #1735 g0049): uzun satırsa (en az UnnamedRowWords sözcük) adı ilk konuşanınkine
+        // benzemese de aynı satırdır; kısa yanıt ("Lucia: I don't know.") yeni satır olabilir.
+        if (row > 0 && SpeakerPrefix.Parse(rows[row]) is null
+            && TextMatch.Normalize(after.Body).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= UnnamedRowWords) return true;
+        return SimilarNames(after.Name, before.Name);
     }
+
+    /// <summary>Adsız alt satırın başka adla yeniden okunuşu sayılması için en az sözcük (<see cref="IsNamedRowOf"/>).</summary>
+    private const int UnnamedRowWords = 6;
+
+    /// <summary>
+    /// İki konuşan adı (biri bozuk okunmuş) aynı ad mı: yazı tanımanın karıştırdığı harfler ("I"/"|"/"1" → "l", "j" → "i")
+    /// eşlenip harfler %60 benzer ("I-ucja" / "Lucia", "I-ua'a" / "Lucia"; #1735 g0049). Mac/iPhone (similarNames) ve Android aynı.
+    /// </summary>
+    internal static bool SimilarNames(string a, string b) => TextMatch.IsSimilar(FoldedName(a), FoldedName(b), 0.6);
+
+    private static string FoldedName(string name)
+    {
+        var folded = new System.Text.StringBuilder();
+        foreach (var c in name)
+        {
+            if (c is 'I' or '|' or '1') folded.Append('l');
+            else if (char.IsLetter(c)) folded.Append(char.ToLowerInvariant(c) is var lower && lower == 'j' ? 'i' : lower);
+        }
+        return folded.ToString();
+    }
+
+    /// <summary>
+    /// Cümlenin önüne okunmuş bir iki harflik kırıntı ("El Oh shit! You! Help! Please!"; #1735 g0049): yalnız harf, sık sözcük
+    /// değil; cümle en az üç sözcük. Mac/iPhone (isLetterCrumb) ve Android aynı.
+    /// </summary>
+    private static bool IsLetterCrumb(string extra, string body) =>
+        extra.Length is >= 1 and <= 2 && extra.All(char.IsLetter) && !OcrNoise.CommonWords.Contains(extra.ToLowerInvariant())
+        && !SpokenShortWords.Contains(extra.ToLowerInvariant())
+        && TextMatch.Normalize(body).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 3;
+
+    /// <summary>Kırıntı sayılmayan kısa sözcük ve ünlemler (<see cref="IsLetterCrumb"/>).</summary>
+    private static readonly HashSet<string> SpokenShortWords = ["hi", "ah", "uh", "eh", "ha", "hm", "mm", "my", "we", "he", "i"];
 
     /// <summary>
     /// Büyük harfle başlayan cümlenin önüne okunmuş küçük harfli çöp ("g icy You'll see…", "a I-ft Well, your pal…"; #1735

@@ -96,8 +96,8 @@ public enum OcrNoise {
             // Tek başına kapanış imleri (" )", " ]", " |").
             tokens.removeLast()
             changed = true
-        } else if ["1", "l"].contains(tokens[tokens.count - 1]), let end = tokens[tokens.count - 2].last, ".?!…".contains(end) {
-            // Cümle bittikten sonra tek başına "1", "l".
+        } else if let end = tokens[tokens.count - 2].last, ".?!…".contains(end), isTrailingCrumb(tokens[tokens.count - 1]) {
+            // Cümle bittikten sonra tek başına "1", "l", konuşma işaretinin okunuşu ("'Ill", "II") ya da simge harfi ("t").
             tokens.removeLast()
             changed = true
         }
@@ -125,6 +125,18 @@ public enum OcrNoise {
         }
         guard changed, tokens.joined().contains(where: \.isLetter) else { return line }
         return tokens.joined(separator: " ")
+    }
+
+    /// Cümle bittikten sonra satırın sonunda tek başına kalan kırıntı: "1", "l", kenarın okunuşu; dik çizgilerden oluşan
+    /// konuşma işareti okunuşu ("'Ill", "II", "lll"); simgenin okunuşu olan tek küçük harf ("t"). GitHub #1735 g0049 (Windows
+    /// beta.131, GTA 6): "Stranger: Fucking pussy! 'Ill" ve "Caden O: Come on, man! Yeah, whoa... t" aynı replik yeniden
+    /// çevrilip TV'de kırıntıyla tekrar gösteriliyordu. "I'll" gibi sözcükler dokunulmaz. Windows (IsTrailingCrumb) ve Android
+    /// (isTrailingCrumb) aynı.
+    static func isTrailingCrumb(_ token: String) -> Bool {
+        if token == "1" || token == "l" { return true }
+        if token.count == 1, let c = token.first, glyphLetters.contains(c) { return true }
+        let core = token.drop(while: { "'’`".contains($0) })
+        return (2...3).contains(core.count) && core.allSatisfy({ "Il|1i".contains($0) }) && core.contains(where: { $0 != "i" })
     }
 
     /// Satırdaki kapanış imi açılışından çok mu ("|" ve "¦" hep eşsizdir).

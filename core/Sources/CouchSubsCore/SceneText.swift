@@ -54,7 +54,7 @@ public enum SceneText {
         let words = wordCount(block.text)
         let middle = (box.top + box.bottom) / 2
         // Plaka ve tabela altyazının yerinde de atılır (GitHub #1052).
-        if isSign(block) || isSlogan(block) { return signReason }
+        if isSign(block) || isSlogan(block) || isAdBanner(block) { return signReason }
         if isNumber(block.text) { return numberReason }
         if isCounter(block) { return counterReason }
         // Plaka numarası ("HV85.", "BN25 32."; #1411) altyazının yerinde de atılır.
@@ -243,6 +243,21 @@ public enum SceneText {
 
     /// Sloganın en az sözcüğü (`isSlogan`).
     static let sloganWords = 3
+
+    /// Reklam şeridi: küçük harfsiz, en az iki sözcük ve `adBannerLetters` harf, arka arkaya en az iki ünlem (aradaki tırnak ve
+    /// kesme sayılmaz: "!'!"); soru ve konuşan adı yok. Kullanıcı bildirimi (#1735 g0049, Windows beta.131, GTA 6): oyundaki
+    /// televizyon reklamının "FIVE YEAR SUBSCRIPTION DISCOUNT!!!" şeridi 30 sn'de yedi kez (yarım okunuşlarıyla) altyazı
+    /// sanılıp çevriliyordu. Tek ünlemli bağırma ("GET DOWN!") altyazı kalır. Windows (SceneText.IsAdBanner) ve Android aynı.
+    static func isAdBanner(_ block: Reading) -> Bool {
+        let text = block.lines.map(\.text).joined(separator: " ")
+        guard !text.contains(where: \.isLowercase), !text.contains("?"),
+              text.filter(\.isLetter).count >= adBannerLetters, wordCount(text) >= 2,
+              !block.lines.contains(where: { SpeakerPrefix.split($0.text) != nil }) else { return false }
+        return text.filter { !"'’\"“”".contains($0) }.contains("!!")
+    }
+
+    /// Reklam şeridinin en az harfi (`isAdBanner`).
+    static let adBannerLetters = 10
 
     /// Plaka/tabela satırı: kısa (en çok `signLineLength` harf ve en çok `shortWords` sözcük), küçük harfsiz, en az bir
     /// büyük harf; soru işareti, tire ile başlayan karşılıklı konuşma ve konuşan adı yok. Büyük/küçük harfi olmayan yazıya

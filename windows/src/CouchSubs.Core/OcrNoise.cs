@@ -87,6 +87,20 @@ public static partial class OcrNoise
     private const string TrailClosers = ")]}|¦";
 
     /// <summary>
+    /// Cümle bittikten sonra satırın sonunda tek başına kalan kırıntı: "1", "l"; dik çizgilerden oluşan konuşma işareti
+    /// okunuşu ("'Ill", "II", "lll"); simgenin okunuşu olan tek küçük harf ("t"). GitHub #1735 g0049 (beta.131, GTA 6):
+    /// "Stranger: Fucking pussy! 'Ill" ve "Caden O: Come on, man! Yeah, whoa... t" aynı replik yeniden çevrilip TV'de
+    /// kırıntıyla tekrar gösteriliyordu. "I'll" gibi sözcükler dokunulmaz. Mac/iPhone (isTrailingCrumb) ve Android aynı.
+    /// </summary>
+    internal static bool IsTrailingCrumb(string token)
+    {
+        if (token is "1" or "l") return true;
+        if (token.Length == 1 && GlyphLetters.Contains(token[0])) return true;
+        var core = token.TrimStart('\'', '’', '`');
+        return core.Length is >= 2 and <= 3 && core.All(c => "Il|1i".Contains(c)) && core.Any(c => c != 'i');
+    }
+
+    /// <summary>
     /// Satır sonundaki eşsiz kapanış imi atılır: yazı tanıma altyazının bittiği yerdeki kenarı ")", "]", "|" okuyor
     /// ("You in?)", "Yen!)", "lid?)", "fixes m)", "Sure, if you … it, ]"; #1735 beta.124: TV'de ve geçmişte "Sen de var
     /// mısın?)"). Çevirmen imi olduğu gibi taşıyordu. Yalnız satırda açılışı olmayan kapanış atılır ("(laughs)", "CAPACITY
@@ -108,8 +122,8 @@ public static partial class OcrNoise
             tokens.RemoveAt(tokens.Count - 1);
             changed = true;
         }
-        // Cümle bittikten sonra tek başına "1", "l", "|".
-        else if (tokens[^1] is "1" or "l" && ".?!…".Contains(tokens[^2][^1]))
+        // Cümle bittikten sonra tek başına "1", "l", konuşma işaretinin okunuşu ("'Ill", "II") ya da simge harfi ("t").
+        else if (".?!…".Contains(tokens[^2][^1]) && IsTrailingCrumb(tokens[^1]))
         {
             tokens.RemoveAt(tokens.Count - 1);
             changed = true;
