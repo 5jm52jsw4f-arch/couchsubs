@@ -46,6 +46,8 @@ object UiCommands {
         // GTA 6 duş sahnesinin tuş eylemleri (#1606): kendi ek alanda tek sözcük bağlamsız çevriliyordu ("SCRUB" → "Ezik...",
         // "LEAVE" → "Defolun."). Tuş eylemi emir kipinde: "LEAVE" her yerde "Çık".
         "SCRUB" to "Ovala", "LEAVE AND DRESS" to "Çık ve giyin", "MOVE HANDS" to "Ellerini oynat",
+        // GTA 6 sualtı ve elde eşya tuş ipuçları (#1897: sağ alttaki "DIVE", "SURFACE", "THROW (R2)").
+        "DIVE" to "Dal", "SURFACE" to "Yüzeye çık", "THROW" to "Fırlat",
     )
 
     /**

@@ -1195,7 +1195,7 @@ object AutoText {
         val median = if (heights.size >= 3) heights[heights.size / 2] else null
         return Reading(lines.filterIndexed { i, l ->
             val small = median != null && l.box != null && l.box.bottom - l.box.top < 0.5 * median && l.text.none { it.isLowerCase() }
-            (i in card || (!small && keep(l.text, menu, body))).also { kept -> if (!kept) tally?.drop("logo", l.text) }
+            (i in card || isPrompt(l.text) || (!small && keep(l.text, menu, body))).also { kept -> if (!kept) tally?.drop("logo", l.text) }
         })
     }
 
@@ -1255,6 +1255,20 @@ object AutoText {
         }
         text = cleaned
         return line.copy(text = text, box = box, words = null, icons = null)
+    }
+
+    /**
+     * Tuş ipucu ("THROW (R2)", "RECENTER L3", "DROP", "PUT DOWN", simgeli "DIVE ￼"): kısa ve büyük harfli olsa da logo ya da
+     * yer adı değildir, atılmaz. #1897 (CS-6C2Y28, Android beta.131, GTA 6, "Tuş ipuçlarını da çevir" açık): sağ alttaki
+     * tuş ipuçları menü dışında bu süzgeçte atılıyor, hiç çevrilmiyordu; Mac ve Windows otomatik alanda tuşlu etiketleri
+     * zaten tutuyor. Ölçüt: simge işareti, tuş adıyla ipucu kalıbı ([ButtonPrompts.isPrompt], [ButtonPrompts.isBarPiece]) ya da
+     * arayüz sözlüğündeki bir komut ([UiCommands.translateCommand]).
+     */
+    internal fun isPrompt(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.none { it.isLetter() }) return false
+        return ButtonIcons.MARKER in trimmed || ButtonPrompts.isPrompt(trimmed) || ButtonPrompts.isBarPiece(trimmed) ||
+            UiCommands.translateCommand(trimmed) != null
     }
 
     private fun keep(text: String, menu: Boolean, body: Boolean): Boolean {

@@ -535,11 +535,13 @@ class RegionWatcher(
             val stylish = auto || styled
             // Menü şeridinin sekmeleri tek satır okunsa da ayrı satırlardır (#859); kutular alana oranlı.
             val aspect = (region.right - region.left) * 16 / maxOf(1e-6, (region.bottom - region.top) * 9)
-            // Menüdeki tuş etiketleri ("HOLSTER (L1)", "SELECT ✕") menü durumunda çevrilir; başka yerde kısa ipucu atılır.
+            // Tuş etiketleri ("HOLSTER (L1)", "SELECT ✕") otomatik alanda ve menüde çevrilir; hazır alanda kısa ipucu atılır.
             // Aynı yazının iki okunuşu tek satır kalır; satırın başındaki/sonundaki simge kutunun dışında kalır (#827;
             // "Ekranı çevir" ile aynı). Kenardaki kumanda simgesi ("RECENTER L3") çeviriye girmez, görünür kalır (#860).
             // Otomatik alanda etiketin sonuna tuş simgesinden okunan tek harf ("RADIO CONTROLS f") çeviriye girmez (#1362).
-            val unprompted = (if (keepPrompts) marked else marked.withoutButtonPrompts()).withoutOcrNoise().lines
+            // #1897: otomatik alanda tuşlu etiketler menü dışında da tutulur (Mac ve Windows ile aynı); önceden yalnız menüde
+            // tutuluyordu, sağ alttaki "THROW (R2)" ipucu çevrilmeden atılıyordu.
+            val unprompted = (if (keepPrompts || auto) marked else marked.withoutButtonPrompts()).withoutOcrNoise().lines
             tally.dropped("çöp", marked.lines, unprompted)
             val all = unprompted
                 // Menü satırının başındaki görev simgesi ("KM", "KK"; daire içinde harfler) yazı değildir (#1365).
@@ -588,7 +590,7 @@ class RegionWatcher(
             val cards = if (lines.isNotEmpty() && boxes.size == lines.size) MissionCard.find(lines, region.box) else emptyList()
             val groups = when {
                 // Otomatik ve hazır alan: kısa etiketler kendi bloğu, uzun yazı paragraf ([autoGroups]; Mac ve Windows gibi).
-                stylish && lines.isNotEmpty() && boxes.size == lines.size -> autoGroups(lines, keepPrompts, cards)
+                stylish && lines.isNotEmpty() && boxes.size == lines.size -> autoGroups(lines, menu, cards)
                 cards.isNotEmpty() -> {
                     val taken = cards.flatMap { it.all }.toSet()
                     val rest = lines.indices.filter { it !in taken }.map { lines[it] }

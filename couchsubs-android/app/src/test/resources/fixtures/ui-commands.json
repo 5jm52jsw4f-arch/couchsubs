@@ -3,6 +3,8 @@
   "translate": [
     { "text": "SET DESTINATION ￼ EXIT ￼", "expected": "Hedef belirle ￼ Çık ￼" },
     { "text": "OPEN ￼", "expected": "Aç ￼" },
+    { "text": "DIVE ￼", "expected": "Dal ￼" },
+    { "text": "SURFACE ￼", "expected": "Yüzeye çık ￼" },
     { "text": "SCROLL ￼ SEND ￼ EXIT ￼", "expected": "Kaydır ￼ Gönder ￼ Çık ￼" },
     { "text": "DRINK ￼", "expected": "İç ￼" },
     { "text": "PUT DOWN ￼", "expected": "Bırak ￼" },
@@ -123,6 +125,7 @@
     { "text": "SCRUB", "expected": "SCRUB" }
   ],
   "translateCommand": [
+    { "text": "THROW (R2)", "expected": "Fırlat R2" },
     { "text": "Scrub", "expected": "Ovala" },
     { "text": "Scrub ￼", "expected": "Ovala ￼" },
     { "text": "Move Hands L", "expected": "Ellerini oynat" },

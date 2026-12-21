@@ -28,6 +28,17 @@ class AutoTextTest {
         assertEquals(emptyList<String>(), clean(false, "GAMING" to 1f, "REPUBLIC OF" to 1f, "GAMERS" to 1f, "GEN.TR" to 1f))
     }
 
+    /**
+     * #1897 (CS-6C2Y28, Android beta.131, GTA 6): sağ alttaki tuş ipuçları menü dışında logo sayılıp atılıyordu ("THROW (R2)",
+     * "DROP", "PUT DOWN", harita tuş çubuğu "RECENTER L3", "EXIT"); Mac ve Windows tutuyor. Yer adı ve araç adı yine atılır.
+     */
+    @Test
+    fun outsideMenusButtonPromptsAreKept() {
+        assertEquals(listOf("THROW (R2)", "DROP", "PUT DOWN", "DIVE", "SURFACE", "RECENTER L3", "EXIT", "DROP (O)"),
+            clean(false, "THROW (R2)" to 1f, "DROP" to 1f, "PUT DOWN" to 1f, "DIVE" to 1f, "SURFACE" to 1f, "RECENTER L3" to 1f,
+                "EXIT" to 1f, "DROP (O)" to 1f, "DINKA" to 1f, "ENDURO" to 1f, "JACK HOFFMAN" to 1f, "LUCIA" to 1f))
+    }
+
     @Test
     fun styleColorsComeFromTheColorPlane() {
         val width = 100
