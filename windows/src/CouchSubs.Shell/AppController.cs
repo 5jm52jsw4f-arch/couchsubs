@@ -146,7 +146,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             store.Save(StoreKeys.SubtitleAccessKey, accessKey);
         }
         server.RotateKey(accessKey);
-        if (services.Xbox is { } xbox) xbox.TokenUpdated += OnXboxTokenUpdated;
+        if (services.Xbox is { } xbox)
+        {
+            xbox.TokenUpdated += OnXboxTokenUpdated;
+            xbox.SignInExpired += OnXboxSignInExpired;
+        }
         accountId = store.Load<byte[]>(StoreKeys.AccountId);
         console = store.Load<RegisteredConsole>(StoreKeys.Console);
         consoleKind = store.Load<GameConsoleKind?>(StoreKeys.ConsoleKind) ?? GameConsoleKind.PlayStation;
@@ -846,6 +850,21 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             store.Save(StoreKeys.XboxToken, token);
         });
     }
+    /// <summary>
+    /// Microsoft yenileme jetonu kesin reddedildi (#1910, CS-3URWP2; <see cref="MicrosoftSignIn"/>): kayıtlı jeton silinir,
+    /// ana ekranda ve Ayarlar'da "Microsoft ile giriş yap" görünür. Oturum zaten durdu (yeniden denenmez); ana ekranın durum
+    /// satırı yeniden giriş metnini gösterir. Mac/iPhone/Android'de XboxAuth jetonu aynı anda siler.
+    /// </summary>
+    private void OnXboxSignInExpired() => post(() =>
+    {
+        if (xboxToken is null) return;
+        xboxGeneration++;
+        store.Remove(StoreKeys.XboxToken);
+        xboxToken = null;
+        Changed(nameof(HasXboxAccount), nameof(CanStart), nameof(CanAdvance), nameof(Ps5StatusText), nameof(NeedsXboxLink), nameof(XboxLinkTitle));
+        UpdateReconnectOffer();
+    });
+
     public async Task<IReadOnlyList<XboxConsole>> DiscoverXboxConsolesAsync()
     {
         var found = await (services.Xbox ?? throw new InvalidOperationException(text["Xbox streaming isn't available in this version."])).DiscoverAsync(xboxToken ?? throw new InvalidOperationException(text["Microsoft sign-in isn't finished."]));
@@ -3499,6 +3518,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public void Reconnect(string reason = "kullanıcı")
     {
         if (!isRunning || isStarting || demoMode || !sessionIsConsole) return;
+        // Microsoft girişinin süresi doldu (#1910): jeton yok, yeniden bağlanmak aynı yere çıkar; önce yeniden giriş.
+        if (IsXbox && !XboxReadsWindow && xboxToken is null) return;
         RemotePlayLog.Note($"Yeniden bağlanılıyor ({reason}); son durum: {sessionState.Phase} ({DisconnectLogName(sessionState.Reason)})");
         SubtitleLog.Write($"bağlantı yeniden kuruluyor ({reason})");
         var old = session;
@@ -3559,6 +3580,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
 
     private void UpdateReconnectOffer() =>
         OffersReconnect = isRunning && !demoMode && sessionIsConsole && session is not null
+                          // Microsoft girişi gerekiyorsa (#1910) yeniden bağlanmak aynı yere çıkar; giriş düğmesi görünür.
+                          && !(IsXbox && !XboxReadsWindow && xboxToken is null)
                           && reconnectOffer.Shows(session.HasGivenUp, Clock());
 
     /// <summary>Çeviri başlamamışken bağlı olmamak bir sorun değildir; nokta gri kalır.</summary>

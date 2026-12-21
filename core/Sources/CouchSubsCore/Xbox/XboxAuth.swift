@@ -155,6 +155,7 @@ public actor XboxAuth {
                                               headers: ["Content-Type": Self.form, "Cache-Control": "no-store, must-revalidate, no-cache"],
                                               body: formBody([("client_id", Self.clientId), ("grant_type", "refresh_token"),
                                                               ("refresh_token", current.refreshToken), ("scope", Self.scope)]))
+        try expireIfRejected(response)
         if response.status == 400 { throw XboxError(.signInRequired, "Microsoft girişinin süresi doldu") }
         let token = try XboxUserToken.fromResponse(json(response, "Microsoft jeton yenileme"), now: clock(), previous: current)
         userToken = token
@@ -211,11 +212,20 @@ public actor XboxAuth {
         guard let refresh = userToken?.refreshToken else { throw XboxError(.signInRequired, "Microsoft girişi gerekiyor") }
         let response = try await http.request("POST", "https://login.live.com/oauth20_token.srf", headers: ["Content-Type": Self.form], body: formBody([
             ("client_id", Self.clientId), ("scope", Self.transferScope), ("grant_type", "refresh_token"), ("refresh_token", refresh)]))
+        try expireIfRejected(response)
         if response.status == 400 { throw XboxError(.signInRequired, "Microsoft girişinin süresi doldu") }
         guard let lpt = try json(response, "Konsol aktarım jetonu")["access_token"] as? String, !lpt.isEmpty else {
             throw XboxError(.service, "Konsol aktarım jetonu gelmedi")
         }
         return lpt
+    }
+
+    /// Yenileme jetonu kesin reddedildiyse (#1910, `MicrosoftSignIn.expired`) kayıtlı jeton silinir (`onUserToken(nil)`:
+    /// uygulama Anahtar Zinciri'nden siler, ana ekranda "Microsoft ile giriş yap" görünür) ve yeniden giriş istenir.
+    private func expireIfRejected(_ response: XboxHTTPResponse) throws {
+        guard MicrosoftSignIn.expired(status: response.status, body: response.text) else { return }
+        signOut()
+        throw XboxError(.signInRequired, MicrosoftSignIn.expiredDetail)
     }
 
     private func json(_ response: XboxHTTPResponse, _ what: String) throws -> JSON {

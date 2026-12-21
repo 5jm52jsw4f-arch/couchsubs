@@ -138,6 +138,56 @@ final class XboxAuthTests: XCTestCase {
         XCTAssertEqual(http.calls.count, count)
     }
 
+    /// #1910 (CS-3URWP2): yenileme jetonu "grant is expired, must sign in again" ile reddedilince jeton silinir.
+    func testExpiredRefreshTokenSignsOut() async throws {
+        let expired = try XboxUserToken.fromResponse(try parseJSON(#"{"access_token":"OLD","refresh_token":"R","expires_in":0}"#), now: now)
+        let body = #"{"error":"invalid_grant","error_description":"AADSTS70000: The user could not be authenticated as the grant is expired. The user must sign in again.","error_codes":[70000]}"#
+        let saved = Box()
+        saved.value = "kayıtlı"
+        let auth = XboxAuth(http: FakeHTTP { _, _, _ in status(400, body) }, clock: { now }, userToken: expired,
+                            onUserToken: { saved.value = $0?.accessToken })
+        do {
+            _ = try await auth.userAccessToken()
+            XCTFail()
+        } catch let error as XboxError {
+            XCTAssertEqual(error.kind, .signInRequired)
+            XCTAssertEqual(error.message, MicrosoftSignIn.expiredDetail)
+        }
+        XCTAssertNil(saved.value)
+        let signedIn = await auth.signedIn
+        XCTAssertFalse(signedIn)
+    }
+
+    func testServerErrorKeepsTheToken() async throws {
+        let expired = try XboxUserToken.fromResponse(try parseJSON(#"{"access_token":"OLD","refresh_token":"R","expires_in":0}"#), now: now)
+        let saved = Box()
+        saved.value = "kayıtlı"
+        let auth = XboxAuth(http: FakeHTTP { _, _, _ in status(503, "") }, clock: { now }, userToken: expired,
+                            onUserToken: { saved.value = $0?.accessToken })
+        do {
+            _ = try await auth.userAccessToken()
+            XCTFail()
+        } catch let error as XboxError {
+            XCTAssertEqual(error.kind, .service)
+        }
+        XCTAssertEqual(saved.value, "kayıtlı")
+        let signedIn = await auth.signedIn
+        XCTAssertTrue(signedIn)
+    }
+
+    func testSignInExpiredClassification() {
+        let body = #"{"error":"invalid_grant","error_description":"AADSTS70000: The user could not be authenticated as the grant is expired. The user must sign in again."}"#
+        XCTAssertTrue(MicrosoftSignIn.expired(status: 400, body: body))
+        XCTAssertTrue(MicrosoftSignIn.expired(status: 400, body: #"{"error":"invalid_request","error_description":"AADSTS700082: The refresh token has expired due to inactivity."}"#))
+        XCTAssertTrue(MicrosoftSignIn.expired(status: 401, body: #"{"error":"interaction_required"}"#))
+        XCTAssertFalse(MicrosoftSignIn.expired(status: 500, body: body))
+        XCTAssertFalse(MicrosoftSignIn.expired(status: 503, body: ""))
+        XCTAssertFalse(MicrosoftSignIn.expired(status: 429, body: #"{"error":"temporarily_unavailable"}"#))
+        XCTAssertFalse(MicrosoftSignIn.expired(status: -1, body: "timeout"))
+        XCTAssertFalse(MicrosoftSignIn.expired(status: 400, body: #"{"error":"invalid_scope"}"#))
+        XCTAssertEqual(MicrosoftSignIn.logLine, "Xbox: Microsoft girişinin süresi doldu (invalid_grant), yeniden giriş gerekli")
+    }
+
     func testXstsNoProfile() async throws {
         let token = try XboxUserToken.fromResponse(try parseJSON(#"{"access_token":"A","refresh_token":"R","expires_in":3600}"#), now: now)
         let http = FakeHTTP { _, url, _ in

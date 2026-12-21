@@ -203,6 +203,7 @@ public sealed class XboxService : IXboxService, IDisposable
 {
     private readonly XboxBridge bridge = new();
     public event Action<string>? TokenUpdated;
+    public event Action? SignInExpired;
     public void Clear() => bridge.Clear();
     public void CloseSessionsForUpdate() => bridge.CloseSessions("güncelleme uygulanıyor");
 
@@ -221,8 +222,19 @@ public sealed class XboxService : IXboxService, IDisposable
 
     public async Task<IReadOnlyList<XboxConsole>> DiscoverAsync(string token)
     {
-        await bridge.RestoreAsync(token);
-        var result = await bridge.CallAsync("consoles");
+        JsonElement result;
+        try
+        {
+            await bridge.RestoreAsync(token);
+            result = await bridge.CallAsync("consoles");
+        }
+        catch (Exception error) when (MicrosoftSignIn.Expired(error.Message))
+        {
+            // Yenileme jetonu kesin reddedildi (#1910): jeton silinir, Xbox listesi yerine yeniden giriş istenir.
+            SubtitleLog.Write(MicrosoftSignIn.LogLine);
+            SignInExpired?.Invoke();
+            throw new InvalidOperationException(MicrosoftSignIn.Message(Localizer.Current), error);
+        }
         if (result.TryGetProperty("userToken", out var refreshed)) TokenUpdated?.Invoke(refreshed.GetRawText());
         return result.GetProperty("consoles").EnumerateArray().Select(item => new XboxConsole(
             item.GetProperty("id").GetString()!, item.GetProperty("name").GetString() ?? "Xbox",
@@ -230,7 +242,8 @@ public sealed class XboxService : IXboxService, IDisposable
     }
 
     public CouchSubs.RemotePlay.IStreamSession MakeStream(XboxConsole console, string token, bool legacyFrameRate, bool playAudio) =>
-        new XboxStreamSession(bridge, console, token, refreshed => TokenUpdated?.Invoke(refreshed), legacyFrameRate, playAudio);
+        new XboxStreamSession(bridge, console, token, refreshed => TokenUpdated?.Invoke(refreshed), legacyFrameRate, playAudio,
+            () => SignInExpired?.Invoke());
 
     public void Dispose() => bridge.Dispose();
 }

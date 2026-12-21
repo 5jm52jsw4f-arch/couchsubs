@@ -307,6 +307,14 @@ class XboxStreamSession(
         if (stopped.get()) return
         // Durum bildirilmeden önce: ana ekran "Yeniden bağlan"ı bu bildirimle hemen gösterir.
         if (retryDelayMs == null) gaveUp = true
+        // Microsoft girişinin süresi doldu (#1910): jeton XboxAuth'ta silindi; kalıcı günlükte tek satır, yeniden denenmez
+        // (SIGN_IN_REQUIRED ölümcül), ekranda yeniden giriş metni.
+        if (kind == XboxError.SIGN_IN_REQUIRED && detail == MicrosoftSignIn.EXPIRED_DETAIL) {
+            log(MicrosoftSignIn.LOG_LINE)
+            com.couchsubs.mobile.translation.TranslationLog.write(MicrosoftSignIn.LOG_LINE)
+            onState(SessionState.Disconnected(DisconnectKind.OTHER, describe(kind)))
+            return
+        }
         log("kopma ($kind): $detail")
         log(XboxEndCause.line(kind, detail))
         if (kind == XboxError.NO_FIRST_FRAME && XboxSessionMachine.isAudioOnly(detail)) {

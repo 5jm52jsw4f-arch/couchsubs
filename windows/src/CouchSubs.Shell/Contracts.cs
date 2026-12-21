@@ -913,6 +913,9 @@ public sealed record XboxLoginChallenge(string Code, Uri Url, int ExpiresIn);
 public interface IXboxService
 {
     event Action<string>? TokenUpdated;
+    /// <summary>Microsoft yenileme jetonu kesin reddedildi (<see cref="MicrosoftSignIn"/>, #1910): kayıtlı jeton silinmeli,
+    /// yeniden giriş istenmeli.</summary>
+    event Action? SignInExpired { add { } remove { } }
     void Clear();
     /// <summary>Güncelleme yardımcı süreçleri kapatmadan önce açık oturum kapatılır (en çok <see cref="XboxCloseWait.ExitLimit"/>).</summary>
     void CloseSessionsForUpdate() { }

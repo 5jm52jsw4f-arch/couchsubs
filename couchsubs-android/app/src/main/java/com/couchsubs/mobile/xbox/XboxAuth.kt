@@ -119,6 +119,7 @@ class XboxAuth(
         val response = http.request("POST", "$LOGIN/token",
             mapOf("Content-Type" to FORM, "Cache-Control" to "no-store, must-revalidate, no-cache"),
             formBody("client_id" to CLIENT_ID, "grant_type" to "refresh_token", "refresh_token" to current.refreshToken, "scope" to SCOPE))
+        expireIfRejected(response)
         // 400: yenileme jetonu geçersiz (xal-node TokenRefreshError); kullanıcı yeniden giriş yapmalı.
         if (response.status == 400) throw XboxException(XboxError.SIGN_IN_REQUIRED, "Microsoft girişinin süresi doldu")
         val token = XboxUserToken.fromResponse(json(response, "Microsoft jeton yenileme"), clock(), current)
@@ -177,9 +178,20 @@ class XboxAuth(
         val refresh = userToken?.refreshToken ?: throw XboxException(XboxError.SIGN_IN_REQUIRED, "Microsoft girişi gerekiyor")
         val response = http.request("POST", "https://login.live.com/oauth20_token.srf", mapOf("Content-Type" to FORM),
             formBody("client_id" to CLIENT_ID, "scope" to TRANSFER_SCOPE, "grant_type" to "refresh_token", "refresh_token" to refresh))
+        expireIfRejected(response)
         if (response.status == 400) throw XboxException(XboxError.SIGN_IN_REQUIRED, "Microsoft girişinin süresi doldu")
         return json(response, "Konsol aktarım jetonu").optString("access_token").takeIf { it.isNotEmpty() }
             ?: throw XboxException(XboxError.SERVICE, "Konsol aktarım jetonu gelmedi")
+    }
+
+    /**
+     * Yenileme jetonu kesin reddedildiyse (#1910, [MicrosoftSignIn.expired]) kayıtlı jeton silinir (`onUserToken(null)`:
+     * şifreli depodan silinir, ana ekranda "Microsoft ile giriş yap" görünür) ve yeniden giriş istenir.
+     */
+    private fun expireIfRejected(response: XboxHttpResponse) {
+        if (!MicrosoftSignIn.expired(response.status, response.body)) return
+        signOut()
+        throw XboxException(XboxError.SIGN_IN_REQUIRED, MicrosoftSignIn.EXPIRED_DETAIL)
     }
 
     private fun json(response: XboxHttpResponse, what: String): JSONObject {

@@ -207,13 +207,48 @@ class XboxAuthTest {
 
     @Test fun invalidRefreshTokenAsksForSignIn() {
         val expired = XboxUserToken.fromResponse(JSONObject("""{"access_token":"OLD","refresh_token":"R","expires_in":0}"""), clock)
-        val auth = XboxAuth(FakeHttp { _, _, _ -> XboxHttpResponse(400, """{"error":"invalid_grant"}""") }, { clock }, {}, expired)
+        val saved = mutableListOf<XboxUserToken?>()
+        val auth = XboxAuth(FakeHttp { _, _, _ -> XboxHttpResponse(400, """{"error":"invalid_grant"}""") }, { clock }, {}, expired,
+            { saved.add(it) })
         try {
             auth.userAccessToken()
             fail()
         } catch (error: XboxException) {
             assertEquals(XboxError.SIGN_IN_REQUIRED, error.kind)
+            assertEquals(MicrosoftSignIn.EXPIRED_DETAIL, error.message)
         }
+        // #1910: kayıtlı jeton silinir, ana ekranda yeniden giriş istenir.
+        assertEquals(listOf<XboxUserToken?>(null), saved)
+        assertFalse(auth.signedIn)
+    }
+
+    /** #1910 (CS-3URWP2): Microsoft'un "grant is expired, must sign in again" yanıtı. */
+    @Test fun expiredGrantIsSignInExpired() {
+        val body = """{"error":"invalid_grant","error_description":"AADSTS70000: The user could not be authenticated as the grant is expired. The user must sign in again.","error_codes":[70000]}"""
+        assertTrue(MicrosoftSignIn.expired(400, body))
+        assertTrue(MicrosoftSignIn.expired(400, """{"error":"invalid_request","error_description":"AADSTS700082: The refresh token has expired due to inactivity."}"""))
+        assertTrue(MicrosoftSignIn.expired(401, """{"error":"interaction_required"}"""))
+        // Geçici hatalar yeniden giriş değildir.
+        assertFalse(MicrosoftSignIn.expired(500, body))
+        assertFalse(MicrosoftSignIn.expired(503, ""))
+        assertFalse(MicrosoftSignIn.expired(429, """{"error":"temporarily_unavailable"}"""))
+        assertFalse(MicrosoftSignIn.expired(0, "timeout"))
+        assertFalse(MicrosoftSignIn.expired(400, """{"error":"invalid_scope"}"""))
+        assertEquals("Xbox: Microsoft girişinin süresi doldu (invalid_grant), yeniden giriş gerekli", MicrosoftSignIn.LOG_LINE)
+    }
+
+    @Test fun serverErrorKeepsTheToken() {
+        val expired = XboxUserToken.fromResponse(JSONObject("""{"access_token":"OLD","refresh_token":"R","expires_in":0}"""), clock)
+        val saved = mutableListOf<XboxUserToken?>()
+        val auth = XboxAuth(FakeHttp { _, _, _ -> XboxHttpResponse(503, "") }, { clock }, {}, expired, { saved.add(it) })
+        try {
+            auth.userAccessToken()
+            fail()
+        } catch (error: XboxException) {
+            assertEquals(XboxError.SERVICE, error.kind)
+        }
+        assertTrue(saved.isEmpty())
+        assertTrue(auth.signedIn)
     }
 
     @Test fun xstsNoXboxProfile() {

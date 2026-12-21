@@ -15,7 +15,9 @@ using Microsoft.Web.WebView2.Wpf;
 namespace CouchSubs.App.Services;
 
 /// <summary>Receives Xbox WebRTC video in an off-screen WebView2 and passes decoded frames to the normal OCR pipeline.</summary>
-internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, string token, Action<string> tokenUpdated, bool legacyFrameRate, bool playAudio) : IStreamSession
+/// <param name="signInExpired">Microsoft yenileme jetonu kesin reddedildi (#1910): uygulama kayıtlı jetonu siler.</param>
+internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, string token, Action<string> tokenUpdated, bool legacyFrameRate, bool playAudio,
+    Action? signInExpired = null) : IStreamSession
 {
     // Oynatıcı sayfası yalnız WebRTC el sıkışma komutlarını çağırabilir; giriş ve token dönen komutlar ona kapalı.
     // Canlı tutma isteğini artık uygulama gönderir (bkz. StartKeepalive).
@@ -142,6 +144,8 @@ internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, 
             string? reason = null;
             var cause = XboxEndCause.Network;
             var permanent = false;
+            // Microsoft yenileme jetonu kesin reddedildi (#1910): yeniden bağlanmak aynı yere çıkar.
+            var signInExpiredNow = false;
             // WebRTC bağlandı ama Xbox'tan tek kare gelmeden bitti (Xbox kapattı ya da ilk kare sınırı doldu).
             var noFirstFrame = false;
             try
@@ -187,7 +191,9 @@ internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, 
             {
                 reason = error.Message;
                 cause = endCause ?? CauseOf(error);
-                Log($"kopma: {reason}");
+                signInExpiredNow = MicrosoftSignIn.Expired(reason);
+                // Jeton reddinde günlüğe yalnız tek satır (aşağıda); ham yanıt (başlıklarla birlikte) yazılmaz.
+                if (!signInExpiredNow) Log($"kopma: {reason}");
             }
             finally
             {
@@ -210,6 +216,16 @@ internal sealed class XboxStreamSession(XboxBridge bridge, XboxConsole console, 
                 await StopRemoteAsync();
             }
             if (cancel.IsCancellationRequested) break;
+            if (signInExpiredNow)
+            {
+                // Microsoft girişinin süresi doldu (#1910, CS-3URWP2): eskiden "Xbox yayını kapattı, yeniden bağlanılıyor"
+                // deniyor ve her denemede aynı hata geliyordu. Yeniden denenmez; jeton silinir, ana ekranda giriş istenir.
+                SubtitleLog.Write(MicrosoftSignIn.LogLine);
+                Volatile.Write(ref gaveUp, true);
+                signInExpired?.Invoke();
+                StateChanged?.Invoke(SessionState.Disconnected(DisconnectKind.Refused, MicrosoftSignIn.Message(Localizer.Current)));
+                break;
+            }
             Log(XboxEndCauses.Line(cause, reason));
             var since = Interlocked.Exchange(ref streamingSince, 0);
             endReason = null;

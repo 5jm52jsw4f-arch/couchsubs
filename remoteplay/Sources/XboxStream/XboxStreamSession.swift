@@ -311,6 +311,13 @@ public final class XboxStreamSession: NSObject, @unchecked Sendable {
         guard !stopped else { return }
         // Durum bildirilmeden önce: ana ekran "Yeniden bağlan"ı bu bildirimle hemen gösterir (Android ile aynı).
         if retryDelayMs == nil { locked { gaveUp = true } }
+        // Microsoft girişinin süresi doldu (#1910): jeton XboxAuth'ta silindi; günlükte tek satır, yeniden denenmez
+        // (signInRequired ölümcül), ekranda yeniden giriş metni.
+        if kind == .signInRequired && detail == MicrosoftSignIn.expiredDetail {
+            log(detail)
+            onState?(.disconnected(.other(describe(kind))))
+            return
+        }
         log("kopma (\(kind.rawValue)): \(detail)")
         log(XboxEndCause.line(kind, detail))
         if kind == .noFirstFrame && XboxStop.isAudioOnly(detail) {

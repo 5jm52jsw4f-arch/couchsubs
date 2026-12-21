@@ -740,6 +740,33 @@ public class AppControllerTests
         Assert.False(controller.NeedsXboxLink);
     }
 
+    /// #1910 (CS-3URWP2): Microsoft yenileme jetonu kesin reddedilince kayıtlı jeton silinir, ana ekranda "Microsoft ile
+    /// giriş yap" görünür; seçilen Xbox kalır.
+    [Fact]
+    public void ExpiredMicrosoftSignInRemovesTheTokenAndAsksForSignIn()
+    {
+        var store = new MemoryStore();
+        store.Save(StoreKeys.SetupComplete, true);
+        store.Save(StoreKeys.ConsoleKindLocked, true);
+        store.Save(StoreKeys.ConsoleKind, GameConsoleKind.Xbox);
+        store.Save(StoreKeys.XboxToken, "{}");
+        store.Save(StoreKeys.XboxConsole, new XboxConsole("F4", "Salon Xbox", "XboxSeriesS", true));
+        var xbox = new FakeXbox([]);
+        var controller = new AppController(new FakeServices { Xbox = xbox }, store, new MemorySettings(), new FakeSleep(),
+            Localizer.ForLanguage("tr"), action => action());
+        Assert.True(controller.HasXboxAccount);
+        Assert.False(controller.NeedsXboxLink);
+
+        xbox.ExpireSignIn();
+        Assert.False(controller.HasXboxAccount);
+        Assert.Null(store.Load<string>(StoreKeys.XboxToken));
+        Assert.True(controller.NeedsXboxLink);
+        Assert.Equal("Microsoft ile giriş yapın", controller.XboxLinkTitle);
+        Assert.Equal("Salon Xbox", controller.SelectedXboxConsole?.Name);
+        Assert.Equal("Microsoft girişinin süresi doldu. Ayarlar › Cihazlar › Xbox ve bağlantı › Microsoft Hesabı'ndan yeniden giriş yapın.",
+            MicrosoftSignIn.Message(Localizer.ForLanguage("tr")));
+    }
+
     /// Eski sürüm Xbox adını bozuk kaydettiyse (#223) liste sorulunca kayıtlı ad düzelir; konsol yeniden seçilmez.
     [Fact]
     public async Task XboxDiscoveryRepairsSavedConsoleName()
@@ -4028,6 +4055,8 @@ internal sealed class FakeXbox(IReadOnlyList<XboxConsole> consoles) : IXboxServi
 {
     public List<bool> LegacyFrameRateRequests { get; } = [];
     public event Action<string>? TokenUpdated { add { } remove { } }
+    public event Action? SignInExpired;
+    public void ExpireSignIn() => SignInExpired?.Invoke();
     public void Clear() { }
     public Action? ClosedForUpdate { get; set; }
     public void CloseSessionsForUpdate() => ClosedForUpdate?.Invoke();
