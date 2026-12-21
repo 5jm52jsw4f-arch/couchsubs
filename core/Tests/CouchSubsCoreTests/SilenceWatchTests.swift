@@ -89,4 +89,39 @@ final class SilenceWatchTests: XCTestCase {
         func sendSubtitle(_ text: String, durationMs: Int, box: TextBox?, replaces: Bool) {}
         func clear() {}
     }
+
+    /// Kâğıt yazısı (yükleme ekranı ipucu) sayılıp atılan satır bekçiye aday olmaz; aynı ekrandaki konuşma gönderilir (#1913;
+    /// ortak deneme silence-paper.json, Windows ve Android aynı).
+    func testPaperTextIsNotForcedAsSubtitle() throws {
+        let url = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!.appendingPathComponent("silence-paper.json")
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let paperReads = try XCTUnwrap(root["paperReads"] as? [String])
+        let later = try XCTUnwrap(root["later"] as? [String])
+        let speech = try XCTUnwrap(root["speech"] as? String)
+        XCTAssertEqual(root["paperHoldMs"] as? Int, SilenceWatch.paperHoldMs)
+
+        var watch = SilenceWatch()
+        for t in stride(from: 0, through: 9_000, by: 1_000) {
+            watch.paper(paperReads, at: t)
+            XCTAssertNil(watch.due(later, at: t))
+        }
+        for t in stride(from: 10_000, through: 38_000, by: 1_000) { XCTAssertNil(watch.due(later, at: t)) }
+        // Son atılıştan paperHoldMs sonra bekçi yeniden korur (diyalog kaybolmasın).
+        XCTAssertNil(watch.due(later, at: 9_000 + SilenceWatch.paperHoldMs + 1))
+        XCTAssertNotNil(watch.due(later, at: 19_000 + SilenceWatch.paperHoldMs + 1))
+
+        var mixed = SilenceWatch()
+        for t in stride(from: 0, through: 9_000, by: 1_000) {
+            mixed.paper(paperReads, at: t)
+            XCTAssertNil(mixed.due(later + [speech], at: t))
+        }
+        XCTAssertEqual(mixed.due(later + [speech], at: 10_000), speech)
+
+        // Oyunun altyazısı koyu yazı sayılınca kâğıt yazısı unutulur.
+        var dark = SilenceWatch()
+        dark.paper(paperReads, at: 0)
+        dark.forgetPaper()
+        XCTAssertNil(dark.due(later, at: 0))
+        XCTAssertNotNil(dark.due(later, at: 10_000))
+    }
 }

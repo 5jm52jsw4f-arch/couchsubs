@@ -3,8 +3,10 @@ package com.couchsubs.mobile.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 /** Sessizlik bekçisi (Mac SilenceWatchTests ve Windows SilenceWatchTests ile aynı örnekler). */
@@ -45,5 +47,42 @@ class SilenceWatchTest {
         assertNull(gap.due(listOf(line), 6_000))
         assertNull(gap.due(listOf(line), 15_000))
         assertEquals(line, gap.due(listOf(line), 16_000))
+    }
+
+    /**
+     * Kâğıt yazısı (yükleme ekranı ipucu) sayılıp atılan satır bekçiye aday olmaz; aynı ekrandaki konuşma gönderilir (#1913;
+     * ortak deneme silence-paper.json, Windows ve Mac aynı).
+     */
+    @Test fun paperTextIsNotForcedAsSubtitle() {
+        val root = JSONObject(Fixtures.text("silence-paper.json"))
+        fun strings(name: String) = root.getJSONArray(name).let { array -> (0 until array.length()).map { array.getString(it) } }
+        val paperReads = strings("paperReads")
+        val later = strings("later")
+        val speech = root.getString("speech")
+        assertEquals(SilenceWatch.PAPER_HOLD_MS, root.getLong("paperHoldMs"))
+
+        val watch = SilenceWatch()
+        for (t in 0L..9_000L step 1_000L) {
+            watch.paper(paperReads, t)
+            assertNull(watch.due(later, t))
+        }
+        for (t in 10_000L..38_000L step 1_000L) assertNull(watch.due(later, t))
+        // Son atılıştan PAPER_HOLD_MS sonra bekçi yeniden korur (diyalog kaybolmasın).
+        assertNull(watch.due(later, 9_000 + SilenceWatch.PAPER_HOLD_MS + 1))
+        assertNotNull(watch.due(later, 19_000 + SilenceWatch.PAPER_HOLD_MS + 1))
+
+        val mixed = SilenceWatch()
+        for (t in 0L..9_000L step 1_000L) {
+            mixed.paper(paperReads, t)
+            assertNull(mixed.due(later + speech, t))
+        }
+        assertEquals(speech, mixed.due(later + speech, 10_000))
+
+        // Oyunun altyazısı koyu yazı sayılınca kâğıt yazısı unutulur.
+        val dark = SilenceWatch()
+        dark.paper(paperReads, 0)
+        dark.forgetPaper()
+        assertNull(dark.due(later, 0))
+        assertNotNull(dark.due(later, 10_000))
     }
 }

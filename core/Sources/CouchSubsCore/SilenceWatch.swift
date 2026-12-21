@@ -13,10 +13,15 @@ public struct SilenceWatch: Equatable {
     static let minWords = 3
     /// Rakam taşıyan satır ancak bu kadar sözcükle konuşma sayılır (sayaç, para, saat gibi HUD yazıları geçmesin).
     static let digitWords = 5
+    /// Açık zeminde koyu yazı sayılıp atılan satır son atılışından bu kadar süre bekçiye aday olmaz (`paper`).
+    public static let paperHoldMs = 30_000
+    /// Okunuşu bu oranda benzeyen satır aynı kâğıt yazısı sayılır (`SceneTextMemory.similarity` ile aynı).
+    static let paperSimilarity = 0.75
 
     private var since: Int?
     private var lastFired: Int?
     private var done: Set<String> = []
+    private var paperLines: [String: Int] = [:]
 
     public init() {}
 
@@ -25,7 +30,8 @@ public struct SilenceWatch: Equatable {
 
     /// Okunan satırlardan çevrilmesi gereken (süre dolduysa); yoksa nil.
     mutating func due(_ lines: [String], at time: Int) -> String? {
-        let speech = lines.filter { Self.isSpeech($0) && !done.contains(TextMatch.normalize($0)) }
+        paperLines = paperLines.filter { time - $0.value <= Self.paperHoldMs && time >= $0.value }
+        let speech = lines.filter { Self.isSpeech($0) && !done.contains(TextMatch.normalize($0)) && !onPaper($0) }
         guard let candidate = speech.max(by: { $0.count < $1.count }) else {
             since = nil
             return nil
@@ -43,6 +49,27 @@ public struct SilenceWatch: Equatable {
         done.insert(TextMatch.normalize(text))
         lastFired = time
         since = time
+    }
+
+    /// Açık zeminde koyu yazı (`InkTone`: yükleme ekranının kâğıdı, duvardaki ilan) sayılıp atılan satırlar (#1913, Metro
+    /// 2033 Redux): yükleme ekranındaki ipucu paragrafı her karede kâğıt yazısı sayılıp atılıyordu; 10 sn sonra satırlar
+    /// sabit satır (HUD) süzgecine geçince bekçi tutanı "sabit satır" sanıp paragrafın tek satırını ("ideal criteria are
+    /// disposed of.") altyazı diye çevirtiyordu. Bu satırlar `paperHoldMs` boyunca aday olmaz. Oyunun altyazısı koyu yazıysa
+    /// `DarkInkStyle` InkTone'u kapatır ve `forgetPaper` çağrılır. Windows (Paper) ve Android (paper) aynı.
+    mutating func paper(_ lines: [String], at time: Int) {
+        for line in lines {
+            let key = TextMatch.normalize(line)
+            if !key.isEmpty { paperLines[key] = time }
+        }
+    }
+
+    /// Oyunun altyazısı koyu yazı sayıldı: kâğıt yazısı diye tutulan satırlar unutulur.
+    mutating func forgetPaper() { paperLines.removeAll() }
+
+    private func onPaper(_ line: String) -> Bool {
+        guard !paperLines.isEmpty else { return false }
+        let key = TextMatch.normalize(line)
+        return paperLines.keys.contains { $0 == key || TextMatch.isSimilar(key, $0, threshold: Self.paperSimilarity) }
     }
 
     /// Konuşmaya benzeyen satır: en az üç sözcük, küçük harf içerir ve cümle sonu noktalamasıyla biter ya da konuşan

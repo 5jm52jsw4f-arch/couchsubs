@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+using System.Text.Json;
 using CouchSubs.Core;
 
 namespace CouchSubs.Core.Tests;
@@ -50,5 +51,47 @@ public class SilenceWatchTests
         Assert.Null(gap.Due([line], 6_000));
         Assert.Null(gap.Due([line], 15_000));
         Assert.Equal(line, gap.Due([line], 16_000));
+    }
+
+    /// <summary>
+    /// Kâğıt yazısı (yükleme ekranı ipucu) sayılıp atılan satır bekçiye aday olmaz; aynı ekrandaki konuşma gönderilir (#1913;
+    /// ortak deneme silence-paper.json, Mac ve Android aynı).
+    /// </summary>
+    [Fact]
+    public void PaperTextIsNotForcedAsSubtitle()
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllText(PackFixtures.Path("silence-paper.json")));
+        var root = fixture.RootElement;
+        string[] Strings(string name) => [.. root.GetProperty(name).EnumerateArray().Select(item => item.GetString()!)];
+        var paperReads = Strings("paperReads");
+        var later = Strings("later");
+        var speech = root.GetProperty("speech").GetString()!;
+        Assert.Equal(SilenceWatch.PaperHoldMs, root.GetProperty("paperHoldMs").GetInt32());
+
+        var watch = new SilenceWatch();
+        for (var t = 0; t <= 9_000; t += 1_000)
+        {
+            watch.Paper(paperReads, t);
+            Assert.Null(watch.Due(later, t));
+        }
+        for (var t = 10_000; t <= 38_000; t += 1_000) Assert.Null(watch.Due(later, t));
+        // Son atılıştan PaperHoldMs sonra bekçi yeniden korur (diyalog kaybolmasın).
+        Assert.Null(watch.Due(later, 9_000 + SilenceWatch.PaperHoldMs + 1));
+        Assert.NotNull(watch.Due(later, 19_000 + SilenceWatch.PaperHoldMs + 1));
+
+        var mixed = new SilenceWatch();
+        for (var t = 0; t <= 9_000; t += 1_000)
+        {
+            mixed.Paper(paperReads, t);
+            Assert.Null(mixed.Due([.. later, speech], t));
+        }
+        Assert.Equal(speech, mixed.Due([.. later, speech], 10_000));
+
+        // Oyunun altyazısı koyu yazı sayılınca kâğıt yazısı unutulur.
+        var dark = new SilenceWatch();
+        dark.Paper(paperReads, 0);
+        dark.ForgetPaper();
+        Assert.Null(dark.Due(later, 0));
+        Assert.NotNull(dark.Due(later, 10_000));
     }
 }

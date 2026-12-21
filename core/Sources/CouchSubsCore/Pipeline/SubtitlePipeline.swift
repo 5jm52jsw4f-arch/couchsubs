@@ -628,6 +628,8 @@ public final class SubtitlePipeline {
         let rows = sceneMemory.filter(packaged.kept, at: now(), in: place, band: subtitleBand)
         for (line, first) in sceneMemory.removed { logSceneText(line.text, "\(SceneTextMemory.reason) (\(first))") }
         for (line, first) in sceneMemory.leftovers { logSceneText(line.text, "\(SceneTextMemory.blockReason) (\(first))") }
+        // Kâğıt yazısının yeniden okunuşu da bekçiye aday olmaz (`SilenceWatch.paper`, #1913).
+        silence.paper((sceneMemory.removed + sceneMemory.leftovers).filter { $0.reason == InkTone.reason }.map(\.line.text), at: now())
         if mission.observe(stickyRows.removed + claimed, area: place, at: now()) {
             log(mission.region == nil ? "görev satırı kalktı" : "görev satırı kendi yerinde gösteriliyor")
             onMissionChanged?(mission.region)
@@ -664,13 +666,17 @@ public final class SubtitlePipeline {
         let reading = listed ? Reading.empty : rows.subtitleBlock(in: place, band: subtitleBand, darkInk: darkInk, dropped: { [weak self] block, reason in
             sceneTexts += block.lines.map(\.text)
             self?.sceneMemory.remember(block.lines.map(\.text), reason: reason, at: readAt)
-            if reason == InkTone.reason { darkBlocks.append(block) }
+            if reason == InkTone.reason {
+                darkBlocks.append(block)
+                self?.silence.paper(block.lines.map(\.text), at: readAt)
+            }
             self?.logSceneText(block.text, reason)
             self?.onSceneTextDropped?(reason)
         }, notices: { edge.append($0.placed(in: place)) },
            age: { sticky.unchangedMs($0, at: readAt) }, stale: { staleTexts += $0.lines.map(\.text) })
         for block in darkBlocks where darkInkStyle.observe(block, in: place) {
             sceneMemory.forget(reason: InkTone.reason)
+            silence.forgetPaper()
             log("koyu yazılı altyazı: bu oyunun altyazısı koyu yazı sayıldı, açık zemindeki koyu yazı bu oturumda atılmıyor")
         }
         logStale(staleTexts)

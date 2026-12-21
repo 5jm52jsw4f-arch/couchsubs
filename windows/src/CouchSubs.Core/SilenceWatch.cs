@@ -15,10 +15,15 @@ public sealed class SilenceWatch
     internal const int MinWords = 3;
     /// <summary>Rakam taşıyan satır ancak bu kadar sözcükle konuşma sayılır (sayaç, para, saat gibi HUD yazıları geçmesin).</summary>
     internal const int DigitWords = 5;
+    /// <summary>Açık zeminde koyu yazı sayılıp atılan satır son atılışından bu kadar süre bekçiye aday olmaz (<see cref="Paper"/>).</summary>
+    public const int PaperHoldMs = 30_000;
+    /// <summary>Okunuşu bu oranda benzeyen satır aynı kâğıt yazısı sayılır (<see cref="SceneTextMemory.Similarity"/> ile aynı).</summary>
+    internal const double PaperSimilarity = 0.75;
 
     private long? since;
     private long? lastFired;
     private readonly HashSet<string> done = [];
+    private readonly Dictionary<string, long> paper = [];
 
     /// <summary>Hat bir çeviri gönderdi: sessizlik bitti.</summary>
     public void Sent() => since = null;
@@ -26,7 +31,9 @@ public sealed class SilenceWatch
     /// <summary>Okunan satırlardan çevrilmesi gereken (süre dolduysa); yoksa null.</summary>
     public string? Due(IEnumerable<string> lines, long time)
     {
-        var candidate = lines.Where(line => IsSpeech(line) && !done.Contains(TextMatch.Normalize(line)))
+        foreach (var stale in paper.Where(entry => time - entry.Value > PaperHoldMs || time < entry.Value).Select(entry => entry.Key).ToList())
+            paper.Remove(stale);
+        var candidate = lines.Where(line => IsSpeech(line) && !done.Contains(TextMatch.Normalize(line)) && !OnPaper(line))
             .OrderByDescending(line => line.Length).FirstOrDefault();
         if (candidate is null)
         {
@@ -48,6 +55,30 @@ public sealed class SilenceWatch
         done.Add(TextMatch.Normalize(text));
         lastFired = time;
         since = time;
+    }
+
+    /// <summary>
+    /// Açık zeminde koyu yazı (<see cref="InkTone"/>: yükleme ekranının kâğıdı, duvardaki ilan) sayılıp atılan satırlar
+    /// (#1913, Metro 2033 Redux): yükleme ekranındaki ipucu paragrafı her karede kâğıt yazısı sayılıp atılıyordu; 10 sn
+    /// sonra satırlar sabit satır (HUD) süzgecine geçince bekçi tutanı "sabit satır" sanıp paragrafın tek satırını
+    /// ("ideal criteria are disposed of.", "sections of their bodies.") altyazı diye çevirtiyordu. Bu satırlar
+    /// <see cref="PaperHoldMs"/> boyunca aday olmaz. Oyunun altyazısı koyu yazıysa <see cref="DarkInkStyle"/> InkTone'u
+    /// kapatır ve <see cref="ForgetPaper"/> çağrılır. Mac/iPhone (paper) ve Android (paper) aynı.
+    /// </summary>
+    public void Paper(IEnumerable<string> lines, long time)
+    {
+        foreach (var line in lines)
+            if (TextMatch.Normalize(line) is { Length: > 0 } key) paper[key] = time;
+    }
+
+    /// <summary>Oyunun altyazısı koyu yazı sayıldı: kâğıt yazısı diye tutulan satırlar unutulur.</summary>
+    public void ForgetPaper() => paper.Clear();
+
+    private bool OnPaper(string line)
+    {
+        if (paper.Count == 0) return false;
+        var key = TextMatch.Normalize(line);
+        return paper.Keys.Any(other => other == key || TextMatch.IsSimilar(key, other, PaperSimilarity));
     }
 
     /// <summary>

@@ -368,6 +368,14 @@ public static class SessionSummary
     /// </summary>
     public static string Packs(UserSettings settings) => PackLogSummary.Line(settings.SourceLanguage, settings.GamePacks);
 
+    /// <summary>
+    /// Hangi yazı tanımanın okuduğu (#1913, Metro 2033 Redux: günlükten Windows'un mu gelişmiş okuyucunun mu okuduğu
+    /// anlaşılamıyordu; bozuk okumaların kaynağı ayrılamadı). Gelişmiş seçili ama açılamadıysa (model yok ya da ekran kartı
+    /// oturumu kurulamadı) Windows'unki okur; sonradan art arda hatada bırakılması FallbackTextReader'ın kendi satırıyla. Yalnız Windows'ta seçim var; Mac/iPhone/Android'de tek okuyucu.
+    /// </summary>
+    public static string Ocr(OcrEngine selected, bool advancedActive) => advancedActive ? "yazı tanıma: gelişmiş"
+        : selected == OcrEngine.Advanced ? "yazı tanıma: Windows (gelişmiş seçili ama açılamadı)" : "yazı tanıma: Windows";
+
     /// <summary>Günlük paylaşımının ayar satırı: <see cref="ScreenText"/>, <see cref="ScreenTextKinds"/> ve <see cref="Packs"/>.</summary>
     public static string Header(UserSettings settings) => $"{ScreenText(settings)}, {ScreenTextKinds(settings)}, {Packs(settings)}";
 }

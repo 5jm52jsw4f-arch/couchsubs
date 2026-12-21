@@ -78,6 +78,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private SubtitlePipeline? pipeline;
     /// <summary>Hattın yazı okuyucusu; ek bölgelerin tek seferlik okuması da bunu kullanır.</summary>
     private ITextReader? activeReader;
+    /// <summary>Son kurulan hattın yazı tanıması, "oturum başladı" satırına (<see cref="SessionSummary.Ocr"/>).</summary>
+    private string ocrSummary = SessionSummary.Ocr(OcrEngine.Windows, advancedActive: false);
     private int extraBusy;
     private bool subtitlesPaused;
     /// <summary>Oyundaki altyazının son görüldüğü yer; deneme altyazısı TV'de oraya yerleşir.</summary>
@@ -3125,7 +3127,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 + $"motor: {(OnlineTranslationActive ? settings.OnlineEngine.ToString() : "ücretsiz")}, seçilen motor: {settings.Engine}, "
                 + $"yalnızca oyun paketi: {(!demoMode && settings.UsesPackOnlySubtitles() ? "açık" : "kapalı")}, "
                 + $"görüntü: {(demoMode ? "deneme modu" : readsCapture ? IsXbox ? "seçilen pencere (Xbox, bağlanılmaz)" : "seçilen pencere" : IsXbox ? "Xbox" : readsWindow ? "Remote Play penceresi" : "PS5")}"
-                + $", {SessionSummary.ScreenText(settings)}, {SessionSummary.ScreenTextKinds(settings)}, {SessionSummary.Packs(settings)}");
+                + $", {ocrSummary}, {SessionSummary.ScreenText(settings)}, {SessionSummary.ScreenTextKinds(settings)}, {SessionSummary.Packs(settings)}");
             // Dinlenen port her oturumda günlüğe (#1709: 8787 başka uygulamadaydı, günlükte görünmüyordu).
             SubtitleLog.Write(serverStarted ? PortLogLine() : "Altyazı sunucusu açılamadı; TV bağlanamaz");
 
@@ -4292,6 +4294,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         ActiveSourceLanguage = settings.SourceLanguage;
         var reader = services.MakeReader(settings.SourceLanguage, settings.OcrEngine);
         activeReader = reader;
+        ocrSummary = SessionSummary.Ocr(settings.OcrEngine, reader is FallbackTextReader);
         // Gelişmiş yazı tanıma Windows'un dil paketine gerek duymaz.
         OcrMissing = reader is null || (!(settings.OcrEngine == OcrEngine.Advanced && AdvancedOcrInstalled)
                                         && !services.HasOcrLanguage(settings.SourceLanguage));

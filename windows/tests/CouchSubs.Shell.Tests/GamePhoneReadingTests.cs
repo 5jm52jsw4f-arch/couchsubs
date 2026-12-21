@@ -46,6 +46,15 @@ public class GamePhoneReadingTests
         Assert.Contains("paketler: kapalı: ayar", SessionSummary.Packs(new UserSettings { GamePacks = false }));
     }
 
+    /// <summary>"oturum başladı" satırı hangi yazı tanımanın okuduğunu yazar (#1913).</summary>
+    [Fact]
+    public void SessionLogSaysWhichTextRecognitionReads()
+    {
+        Assert.Equal("yazı tanıma: Windows", SessionSummary.Ocr(OcrEngine.Windows, advancedActive: false));
+        Assert.Equal("yazı tanıma: gelişmiş", SessionSummary.Ocr(OcrEngine.Advanced, advancedActive: true));
+        Assert.Equal("yazı tanıma: Windows (gelişmiş seçili ama açılamadı)", SessionSummary.Ocr(OcrEngine.Advanced, advancedActive: false));
+    }
+
     [Fact]
     public void SessionLogSaysWhetherThePhoneIsRead()
     {

@@ -14,6 +14,10 @@ class SilenceWatch {
         const val MIN_WORDS = 3
         /** Rakam taşıyan satır ancak bu kadar sözcükle konuşma sayılır (sayaç, para, saat gibi HUD yazıları geçmesin). */
         const val DIGIT_WORDS = 5
+        /** Açık zeminde koyu yazı sayılıp atılan satır son atılışından bu kadar süre bekçiye aday olmaz ([paper]). */
+        const val PAPER_HOLD_MS = 30_000L
+        /** Okunuşu bu oranda benzeyen satır aynı kâğıt yazısı sayılır ([SceneTextMemory.SIMILARITY] ile aynı). */
+        const val PAPER_SIMILARITY = 0.75
 
         /**
          * Konuşmaya benzeyen satır: en az üç sözcük, küçük harf içerir ve cümle sonu noktalamasıyla biter ya da konuşan
@@ -48,13 +52,15 @@ class SilenceWatch {
     private var since: Long? = null
     private var lastFired: Long? = null
     private val done = mutableSetOf<String>()
+    private val paperLines = mutableMapOf<String, Long>()
 
     /** Hat bir çeviri gönderdi: sessizlik bitti. */
     fun sent() { since = null }
 
     /** Okunan satırlardan çevrilmesi gereken (süre dolduysa); yoksa null. */
     fun due(lines: List<String>, time: Long): String? {
-        val candidate = lines.filter { isSpeech(it) && TextMatch.normalize(it) !in done }.maxByOrNull { it.length }
+        paperLines.entries.removeAll { time - it.value > PAPER_HOLD_MS || time < it.value }
+        val candidate = lines.filter { isSpeech(it) && TextMatch.normalize(it) !in done && !onPaper(it) }.maxByOrNull { it.length }
         if (candidate == null) {
             since = null
             return null
@@ -69,5 +75,28 @@ class SilenceWatch {
         done.add(TextMatch.normalize(text))
         lastFired = time
         since = time
+    }
+
+    /**
+     * Açık zeminde koyu yazı ([InkTone]: yükleme ekranının kâğıdı, duvardaki ilan) sayılıp atılan satırlar (#1913, Metro 2033
+     * Redux): yükleme ekranındaki ipucu paragrafı her karede kâğıt yazısı sayılıp atılıyordu; 10 sn sonra satırlar sabit satır
+     * (HUD) süzgecine geçince bekçi tutanı "sabit satır" sanıp paragrafın tek satırını ("ideal criteria are disposed of.")
+     * altyazı diye çevirtiyordu. Bu satırlar [PAPER_HOLD_MS] boyunca aday olmaz. Oyunun altyazısı koyu yazıysa [DarkInkStyle]
+     * InkTone'u kapatır ve [forgetPaper] çağrılır. Windows (Paper) ve Mac/iPhone (paper) aynı.
+     */
+    fun paper(lines: List<String>, time: Long) {
+        for (line in lines) {
+            val key = TextMatch.normalize(line)
+            if (key.isNotEmpty()) paperLines[key] = time
+        }
+    }
+
+    /** Oyunun altyazısı koyu yazı sayıldı: kâğıt yazısı diye tutulan satırlar unutulur. */
+    fun forgetPaper() = paperLines.clear()
+
+    private fun onPaper(line: String): Boolean {
+        if (paperLines.isEmpty()) return false
+        val key = TextMatch.normalize(line)
+        return paperLines.keys.any { it == key || TextMatch.isSimilar(key, it, PAPER_SIMILARITY) }
     }
 }

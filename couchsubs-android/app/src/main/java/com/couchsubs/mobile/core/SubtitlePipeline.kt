@@ -640,6 +640,8 @@ class SubtitlePipeline(
             val remembered = sceneMemory.filter(filtered, now(), area, subtitleBand)
             for ((line, first) in sceneMemory.removed) logSceneText(line.text, "${SceneTextMemory.REASON} ($first)")
             for ((line, first) in sceneMemory.leftovers) logSceneText(line.text, "${SceneTextMemory.BLOCK_REASON} ($first)")
+            // Kâğıt yazısının yeniden okunuşu da bekçiye aday olmaz ([SilenceWatch.paper], #1913).
+            silence.paper((sceneMemory.removed + sceneMemory.leftovers).filter { it.second == InkTone.REASON }.map { it.first.text }, now())
             filteredRows = filtered
             if (mission.observe(stickyRows.removed + claimed, area, now())) {
                 missionChanged = true
@@ -671,13 +673,17 @@ class SubtitlePipeline(
             }, age = { stickyRows.unchangedMs(it, readAt) }, stale = { block -> staleTexts += block.lines.map { it.text } },
                 darkInk = if (darkInkStyle.isGameStyle) null else darkInk) { block, reason ->
                 sceneMemory.remember(block.lines.map { it.text }, reason, readAt)
-                if (reason == InkTone.REASON) darkBlocks += block
+                if (reason == InkTone.REASON) {
+                    darkBlocks += block
+                    silence.paper(block.lines.map { it.text }, readAt)
+                }
                 logSceneText(block.text, reason)
                 onSceneTextDropped?.invoke(reason)
             }.also {
                 for (block in darkBlocks) {
                     if (darkInkStyle.observe(block, area)) {
                         sceneMemory.forget(InkTone.REASON)
+                        silence.forgetPaper()
                         onLog?.invoke(
                             "koyu yazılı altyazı: bu oyunun altyazısı koyu yazı sayıldı, açık zemindeki koyu yazı bu oturumda atılmıyor")
                     }

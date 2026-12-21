@@ -760,6 +760,9 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             rows = sceneMemory.Filter(rows, now(), area, subtitleBand);
             foreach (var (line, first) in sceneMemory.Removed) LogSceneText(line.Text, $"{SceneTextMemory.Reason} ({first})");
             foreach (var (line, first) in sceneMemory.Leftovers) LogSceneText(line.Text, $"{SceneTextMemory.BlockReason} ({first})");
+            // Kâğıt yazısının yeniden okunuşu da bekçiye aday olmaz (SilenceWatch.Paper, #1913).
+            silence.Paper(sceneMemory.Removed.Concat(sceneMemory.Leftovers).Where(entry => entry.Reason == InkTone.Reason)
+                .Select(entry => entry.Line.Text), now());
             missionMoved = mission.Observe([.. stickyRows.Removed, .. claimed], area, now());
             missionRegion = mission.Region;
             clearance = mission.Clearance;
@@ -796,7 +799,11 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
             reading = (listed ? Reading.Empty : rows).SubtitleBlock(area, subtitleBand, (block, reason) =>
                                          {
                                              sceneMemory.Remember(block.Lines.Select(line => line.Text), reason, readAt);
-                                             if (reason == InkTone.Reason) darkBlocks.Add(block);
+                                             if (reason == InkTone.Reason)
+                                             {
+                                                 darkBlocks.Add(block);
+                                                 silence.Paper(block.Lines.Select(line => line.Text), readAt);
+                                             }
                                              LogSceneText(block.Text, reason);
                                              OnSceneTextDropped?.Invoke(reason);
                                          },
@@ -808,6 +815,7 @@ public sealed class SubtitlePipeline(ITextReader reader, ITextTranslator transla
                 if (darkInkStyle.Observe(block, area))
                 {
                     sceneMemory.Forget(InkTone.Reason);
+                    silence.ForgetPaper();
                     Write("koyu yazılı altyazı: bu oyunun altyazısı koyu yazı sayıldı, açık zemindeki koyu yazı bu oturumda atılmıyor");
                 }
             LogStale(staleTexts);

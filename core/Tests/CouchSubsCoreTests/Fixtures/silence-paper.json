@@ -1,0 +1,20 @@
+{
+  "about": "#1913 (Windows beta.131, Metro 2033 Redux): yükleme ekranının kâğıdındaki ipucu paragrafı her karede 'koyu yazı açık zeminde (kâğıt/tabela)' sayılıp atılıyordu; ~10 sn sonra satırlar sabit satır süzgecine geçince bekçi paragrafın tek satırını altyazı diye çevirtiyordu (#78 \"'f your flashlight is not bright enough, use the charger.\", #43 \"ideal criteria are disposed of.\", #54 \"sections of their bodies.\"). paperReads her saniye kâğıt yazısı diye atılır (0-9 sn); later bekçiye gelen okunuştur: kâğıt yazısı paperHoldMs (son atılıştan) dolana dek aday olmaz. speech aynı ekrandaki gerçek konuşmadır: her zamanki gibi 10 sn sonra gönderilir.",
+  "paperHoldMs": 30000,
+  "paperReads": [
+    "'f your flashlight is not bright enough, use the charger.",
+    "Af your flashlight is not bright enough, use the charger.",
+    "Jf your flashlight is not bright enough, use the charger.",
+    "/f your flashlight is not bright enough, use the charger.",
+    "If your flashlight is not bright enough, use the charger.",
+    "ideal criteria are disposed of.",
+    "sections of their bodies."
+  ],
+  "later": [
+    "'f your flashlight is not bright enough, use the charger.",
+    "yif your flashlight is not bright enough, use the charger.",
+    "ideal criteria are disposed of.",
+    "sections of their bodies."
+  ],
+  "speech": "We should reach the lighthouse before dark."
+}
