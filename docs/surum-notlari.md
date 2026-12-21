@@ -6,12 +6,14 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
 
 **Bu sürümde yeni**
 
-- **Üstünü örtsün:** Ana altyazının iç boşluğu geri geldi; yazı kutunun kenarına yapışmıyor. İsteyenler için yeni seçenek: Ayarlar › Altyazı › Türkçenin Yeri › "Sıkı örtü (iç boşluksuz)".
-- **Üstünü örtsün:** Çeviri hemen geldiğinde önce boş siyah kutu görünmüyor.
-- **Yazı tanıma:** İtalik yazı tipinde "/" okunan l ve I harfleri ile kesme işareti boşlukları onarılıyor.
-- **Windows:** Renkli konuşan adı yazı tanımada düşmüyor; ad altyazının başında kalıyor.
-- **Altyazı:** Altyazı alanının kenarında kesik okunan yan panel yazısı altyazı sayılmıyor; aynı satırın yarım okunuşu yeniden çevrilmiyor.
-- **GTA 6 telefonu:** Kartlı sayfa (haber, gönderi) başka bölünüşle okununca kartlar kalkıp yeniden çizilmiyor, titreme bitti.
+- **Xbox:** Microsoft girişinin süresi dolunca uygulama bunu söyleyip yeniden giriş istiyor; "Xbox yayını kapattı" deyip boşuna yeniden bağlanmıyor.
+- **Samsung TV:** TV kendi konsol girişine geçip CouchSubs'ı kapatıyorsa (Anynet+) döngü tanınıyor; ana ekranda Anynet+'ı kapatma uyarısı çıkıyor, TV'deki ipucu okunacak kadar kalıyor.
+- **Telefon ve tablet:** "Bu telefonda" altyazısı ekranın tamamını kullanıyor; büyük yazıda uzun çeviri sığana dek küçülüyor, altı kesilmiyor.
+- **Android TV:** Katman TV'nin görüntü kipini değiştirmiyor.
+- **Altyazı:** Bozuk okunan konuşan adıyla aynı replik yeniden çevrilmiyor; ad sonrasındaki ve cümle sonundaki işaret kırıntıları atılıyor; oyundaki TV reklam şeridi altyazı sayılmıyor.
+- **Windows:** Bozuk okunan konuşan adı başka okumadan geri eklenmiyor.
+
+**beta.131'de gelenler:** Üstünü örtsün iç boşluğu ve Sıkı örtü seçeneği, italik yazı onarımı, yan panel kesikleri, GTA 6 telefonu kartlı sayfa.
 
 **beta.130'da gelenler:** Açılışta oyun paketleri, iki karta bölünen konuşma, Samsung TV kaydı, Xbox oturumu.
 
