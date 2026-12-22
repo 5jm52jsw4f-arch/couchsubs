@@ -447,9 +447,54 @@ class AndroidTvTest {
         assertFalse(AndroidTvInstaller.isPlaySigned(dumpsys(null)))
     }
 
+    private fun playInstaller(adbd: FakeAdbd, key: AdbKey, steps: MutableList<InstallStep> = mutableListOf()) =
+        AndroidTvInstaller("127.0.0.1", adbd.port, { key }, null, { steps += it }, playWaitMs = 300, playPollMs = 50)
+            .apply { exitWaitMs = 0 }
+
     @Test
-    fun outdatedPlayCopyIsReplacedWithoutAsking() {
-        // Play'den kurulmuş 0.9.140 (Play imzalı): bizim APK'mız onun üstüne kurulamıyordu, TV hep "güncelle" diyordu.
+    fun outdatedPlayCopyIsNotRemovedButSentToPlayStore() {
+        // 22 Ara: Play'den kurulmuş eski kopya (Play imzalı) kaldırılmaz, üstüne APK kurulmaz; TV'de Play sayfası açılır, olmazsa
+        // kullanıcıdan TV'deki Play Store'dan güncellemesi istenir (REPLACE_NEEDED, fromPlay).
+        val key = tempKey()
+        val adbd = FakeAdbd(services = { service, _ ->
+            when {
+                service.startsWith("shell:dumpsys") -> dumpsys("0.9.140", "com.android.vending", AndroidTvInstaller.PLAY_SIGNATURE_HASH)
+                else -> ""
+            }
+        }).start()
+        val steps = mutableListOf<InstallStep>()
+        val error = expect<AndroidInstallException> { playInstaller(adbd, key, steps).ensureInstalled({ apk }, "0.9.144") }
+        assertEquals(AndroidInstallError.REPLACE_NEEDED, error.error)
+        assertTrue(error.installedFromPlay)
+        assertTrue(InstallStep.OPEN_PLAY in steps)
+        assertTrue(adbd.opened.any { it == AndroidTvInstaller.OPEN_PLAY_COMMAND })
+        assertFalse(adbd.opened.any { it.contains("uninstall") || it.startsWith("exec:cmd package install") || it.contains("pm install") })
+        adbd.join()
+    }
+
+    @Test
+    fun outdatedPlayCopyUpdatedFromPlayStoreIsOpened() {
+        // Kullanıcı TV'de açılan Play sayfasında Güncelle'ye bastı: Play kopyası güncellendi, APK gönderilmez.
+        val key = tempKey()
+        var marketOpened = false
+        val adbd = FakeAdbd(services = { service, _ ->
+            when {
+                service == AndroidTvInstaller.OPEN_PLAY_COMMAND -> { marketOpened = true; "Starting: Intent { act=android.intent.action.VIEW }\n" }
+                service.startsWith("shell:dumpsys") ->
+                    dumpsys(if (marketOpened) "0.9.149" else "0.9.140", "com.android.vending", AndroidTvInstaller.PLAY_SIGNATURE_HASH)
+                else -> ""
+            }
+        }).start()
+        val result = playInstaller(adbd, key).ensureInstalled({ apk }, "0.9.149")
+        assertTrue(result.installed)
+        assertEquals("0.9.149", result.version)
+        assertFalse(adbd.opened.any { it.contains("uninstall") || it.startsWith("exec:cmd package install") })
+        adbd.join()
+    }
+
+    @Test
+    fun playCopyIsReplacedOnlyWithConsent() {
+        // Kullanıcı "TV'deki kopyayı kaldırıp kur" dedi (Katman modu yalnız APK'da): Play kopyası kaldırılıp APK kurulur.
         val key = tempKey()
         var removed = false
         val adbd = FakeAdbd(services = { service, _ ->
@@ -463,14 +508,31 @@ class AndroidTvTest {
             }
         }).start()
         val steps = mutableListOf<InstallStep>()
-        val result = installer(adbd, key, steps).ensureInstalled({ apk }, "0.9.144")
+        val result = installer(adbd, key, steps).ensureInstalled({ apk }, "0.9.144", allowReplace = true)
         assertTrue(result.installed)
         assertEquals("0.9.144", result.version)
         assertTrue(removed)
-        assertTrue(InstallStep.UNINSTALLING in steps)
-        // Kaldırma kurulumdan önce: boşuna bir APK gönderimi ve imza hatası yok.
+        assertFalse(InstallStep.OPEN_PLAY in steps)
         val opened = adbd.opened
         assertTrue(opened.indexOfFirst { it.contains("uninstall") } < opened.indexOfFirst { it.startsWith("exec:cmd package install") })
+        adbd.join()
+    }
+
+    @Test
+    fun ourApkCopyIsStillUpdatedWithApk() {
+        // ADB ile kurulmuş kendi APK'mız (bizim imza): eski davranış, APK ile güncellenir, Play sayfası açılmaz.
+        val key = tempKey()
+        var updated = false
+        val adbd = FakeAdbd(services = { service, _ ->
+            when {
+                service.startsWith("shell:dumpsys") -> dumpsys(if (updated) "0.9.149" else "0.9.140")
+                service.startsWith("exec:cmd package install") -> { updated = true; "Success\n" }
+                else -> ""
+            }
+        }).start()
+        val result = installer(adbd, key).ensureInstalled({ apk }, "0.9.149")
+        assertTrue(result.installed)
+        assertFalse(adbd.opened.any { it == AndroidTvInstaller.OPEN_PLAY_COMMAND || it.contains("uninstall") })
         adbd.join()
     }
 

@@ -193,6 +193,12 @@ class PerdeScreenshots {
 
     @Test fun tvKurulum() = shoot("tv-kurulum", null, ad = false) { TvInstallScreen(onBack = {}) }
 
+    /** Android TV / Google TV kurulumu (22 Ara): önerilen yol TV'nin Play Store'u, hata ayıklama ikinci yol. */
+    @Test fun tvKurulumAndroidTv() {
+        Services.settings.tvInstallBrand = TvBrand.ANDROID_TV
+        shoot("tv-kurulum-android-tv", null, ad = false) { TvInstallScreen(onBack = {}) }
+    }
+
     @Test fun karsilama() = shoot("karsilama", null, ad = false) { WelcomeScreen {} }
 
     /**

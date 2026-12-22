@@ -429,9 +429,55 @@ public class AdbConnectionTests
         "  versionName=0.9.140\n  installerPackageName=com.android.vending\n  signatures=PackageSignatures{a1b2c3 version:2, signatures:[186474d9], past signatures:[]}\n";
 
     [Fact]
-    public async Task OutdatedPlayCopyIsReplacedWithoutAsking()
+    public async Task OutdatedPlayCopyIsNotRemovedButSentToPlayStore()
     {
-        // Play'den kurulmuş 0.9.140 (Play imzalı): APK'mız onun üstüne kurulamıyordu, TV hep "güncelle" diyordu (16 Ara).
+        // 22 Ara: Play'den kurulmuş eski kopya (Play imzalı) kaldırılmaz, üstüne APK kurulmaz; güncellemesi TV'deki Play
+        // Store'dan (PlayUpdate). Masaüstü OpenPlayStore vermez: TV'de Play sayfası da açılmaz.
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var apk = Path.Combine(dir, "couchsubs.apk");
+        await File.WriteAllBytesAsync(apk, RandomNumberGenerator.GetBytes(3000));
+        using var key = AndroidTvInstaller.LoadOrCreateKey(dir);
+        await using var tv = new FakeAdbd { TrustedKey = key, Reply = PlayDumpsys };
+        tv.Serve();
+        var error = await Assert.ThrowsAsync<AndroidInstallException>(() =>
+            new AndroidTvInstaller("127.0.0.1", dir, tv.Port).EnsureInstalledAsync(apk, "0.9.144"));
+        Assert.Equal(AndroidInstallError.PlayUpdate, error.Error);
+        Assert.DoesNotContain(tv.OpenedServices, s => s.Contains("uninstall") || s.StartsWith("exec:cmd package install") || s.Contains("pm install"));
+        Assert.DoesNotContain(tv.OpenedServices, s => s.Contains("market://"));
+    }
+
+    [Fact]
+    public async Task OutdatedPlayCopyIsUpdatedThroughThePlayPage()
+    {
+        // OpenPlayStore (kullanıcının başlattığı kurulum): TV'de Play sayfası açılır, Play kopyası güncellenince açılır.
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        using var key = AndroidTvInstaller.LoadOrCreateKey(dir);
+        var opened = false;
+        await using var tv = new FakeAdbd
+        {
+            TrustedKey = key,
+            ReplyFor = service =>
+            {
+                if (service.Contains("market://")) { opened = true; return "Starting: Intent { act=android.intent.action.VIEW }\n"; }
+                if (service.StartsWith("shell:dumpsys", StringComparison.Ordinal)) return opened ? PlayDumpsys.Replace("0.9.140", "0.9.149") : PlayDumpsys;
+                return null;
+            },
+        };
+        tv.Serve();
+        var installer = new AndroidTvInstaller("127.0.0.1", dir, tv.Port)
+        {
+            OpenPlayStore = true, PlayWait = TimeSpan.FromSeconds(5), PlayPoll = TimeSpan.FromMilliseconds(50),
+        };
+        var (version, installed) = await installer.EnsureInstalledAsync("yok.apk", "0.9.149");
+        Assert.True(installed);
+        Assert.Equal("0.9.149", version);
+        Assert.DoesNotContain(tv.OpenedServices, s => s.Contains("uninstall") || s.StartsWith("exec:cmd package install"));
+    }
+
+    [Fact]
+    public async Task PlayCopyIsReplacedOnlyWithConsent()
+    {
+        // Kullanıcı "Kaldırıp Kur" dedi (ReplaceForeign; Katman modu yalnız APK'da): Play kopyası kaldırılıp APK kurulur.
         var dir = Directory.CreateTempSubdirectory().FullName;
         var apk = Path.Combine(dir, "couchsubs.apk");
         await File.WriteAllBytesAsync(apk, RandomNumberGenerator.GetBytes(3000));
@@ -449,7 +495,7 @@ public class AdbConnectionTests
         };
         tv.Serve();
         var lines = new List<string>();
-        var installer = new AndroidTvInstaller("127.0.0.1", dir, tv.Port) { Log = lines.Add };
+        var installer = new AndroidTvInstaller("127.0.0.1", dir, tv.Port) { Log = lines.Add, ReplaceForeign = true };
         var (version, installed) = await installer.EnsureInstalledAsync(apk, "0.9.144");
         Assert.True(installed);
         Assert.Equal("0.9.144", version);
@@ -457,7 +503,7 @@ public class AdbConnectionTests
         var install = tv.OpenedServices.FindIndex(s => s.StartsWith("exec:cmd package install"));
         Assert.True(uninstall >= 0 && install > uninstall, string.Join(" | ", tv.OpenedServices));
         Assert.DoesNotContain(tv.OpenedServices, s => s.Contains("market://"));
-        Assert.Contains(lines, l => l.Contains("Google Play'den") && l.Contains("186474d9"));
+        Assert.Contains(lines, l => l.Contains("Google Play'den") && l.Contains("kullanıcı onayladı"));
     }
 
     [Fact]

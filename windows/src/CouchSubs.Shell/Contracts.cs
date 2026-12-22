@@ -1186,7 +1186,8 @@ public enum TvAppKind { Unknown, Working, UpToDate, DevModeOff, NeedsPassphrase,
 /// <param name="ComputerAddress">HostPcMismatch'te TV'nin göreceği bu bilgisayar adresi.</param>
 /// <param name="Hosts">ChooseAndroidTv'de bulunan TV'lerin adresleri.</param>
 /// <summary>TV'ye bağlı uygulama bu cihazdaki TV paketinden eski (#884, #891).</summary>
-public sealed record TvAppOutdated(string Installed, string Bundled)
+/// <param name="FromPlay">TV uygulaması Google Play'den kurulmuş (TV 0.9.149+ bildirir): güncellemesi TV'deki Play Store'dan.</param>
+public sealed record TvAppOutdated(string Installed, string Bundled, bool FromPlay = false)
 {
     /// <summary>0.9.69'den eski TV uygulamaları sürüm bildirmez; ekranda böyle görünür.</summary>
     public const string Unreported = "< 0.9.69";

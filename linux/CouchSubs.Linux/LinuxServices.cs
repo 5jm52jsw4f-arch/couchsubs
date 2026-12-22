@@ -315,6 +315,7 @@ public sealed class LinuxServices : IAppServices
                 AndroidInstallError.ForeignApp => DevModeError.ForeignApp,
                 AndroidInstallError.NotPaired => DevModeError.NotPaired,
                 AndroidInstallError.PairingFailed => DevModeError.PairingFailed,
+                AndroidInstallError.PlayUpdate => DevModeError.PlayUpdate,
                 _ => DevModeError.InstallFailed,
             }, error.Message);
         }

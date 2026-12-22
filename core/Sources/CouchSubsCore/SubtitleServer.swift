@@ -454,6 +454,7 @@ public final class SubtitleServer: @unchecked Sendable {
     public var consolePort: Int? { queue.sync { reportedPort } }
 
     private var reportedVersion: String?
+    private var reportedFromPlay = false
 
     /// Sürüm bildirmeyen (0.9.69'den eski) TV bağlantıları. Bunlara `clear` geciktirilerek gider (bkz. `legacyClearHold`).
     private var legacyClients: Set<ObjectIdentifier> = []
@@ -475,6 +476,15 @@ public final class SubtitleServer: @unchecked Sendable {
     /// kapalıyken ya da anahtar bu cihazda değilken TV'deki sürüm başka yoldan okunamıyor, TV uygulaması eski kalıyor ve
     /// hiç "TV uygulamasını güncelle" çıkmıyordu (GitHub #884, #891). Windows ve Android ile aynı.
     public var tvAppVersion: String? { queue.sync { reportedVersion } }
+
+    /// Son bağlanan TV uygulaması Google Play'den kurulmuş (`/events?store=play`; TV 0.9.149+, Android TV): güncellemesi TV'deki
+    /// Play Store'dan yapılır. Windows ve Android ile aynı.
+    public var tvAppFromPlay: Bool { queue.sync { reportedFromPlay } }
+
+    /// `store` parametresi Google Play mi.
+    public static func isPlayStore(_ value: String?) -> Bool {
+        value?.trimmingCharacters(in: .whitespaces).lowercased() == "play"
+    }
 
     /// TV uygulaması altyazı akışına her bağlandığında bildirdiği sürümle (boş: eski TV uygulaması) ve bağlanan TV'nin
     /// adresiyle (bilinmiyorsa boş; bkz. `SubtitleAccess.tvHost`) ana iş parçacığında çağrılır.
@@ -1254,6 +1264,7 @@ public final class SubtitleServer: @unchecked Sendable {
             if !obs {
                 let version = Self.tvAppVersion(request.parameter("v"))
                 reportedVersion = version
+                reportedFromPlay = Self.isPlayStore(request.parameter("store"))
                 unreported = version.isEmpty
                 var peer = ""
                 if case let .hostPort(host, _) = connection.endpoint { peer = SubtitleAccess.tvHost(fromPeer: "\(host)") }

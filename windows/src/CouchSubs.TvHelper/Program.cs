@@ -71,8 +71,8 @@ try
             {
                 Pairing = pairing,
                 OnApprovalNeeded = Approve,
-                // TV'de Play sayfası açılmaz (PlayListed verilmez): Play'deki sürüm geride, Play kopyası başka anahtarla
-                // imzalı; Play'den kurulunca TV eski sürümde kalıp hep "güncelle" deniyordu (16 Ara). APK ile kurulur.
+                // İlk kurulum APK ile (PlayListed verilmez); Play'den kurulmuş kopyanın güncellemesinde TV'de Play sayfası
+                // açılır, olmazsa "PlayUpdate" hatası döner (Mac: TV'deki Play Store'dan güncelleyin).
                 OnPlayOpened = () => Emit("progress", ("step", "play")),
                 // --replace-foreign: kullanıcı "Kaldırıp Kur" dedi; yoksa başka imzalı uygulamada ForeignApp hatası döner.
                 ReplaceForeign = args.Contains("--replace-foreign"),

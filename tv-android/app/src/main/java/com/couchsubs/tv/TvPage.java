@@ -328,6 +328,14 @@ final class TvPage {
                     + (inputs.isEmpty() ? "" : " · inputs " + inputs);
         }
 
+        /**
+         * Uygulamanın kurulduğu mağaza: Google Play'den kurulduysa "play", değilse (bilgisayarın ya da telefonun ADB ile kurduğu
+         * APK) boş. Sayfa bunu altyazı akışında bildirir (`store=play`); telefon/bilgisayar eski Play kopyası için "TV'deki
+         * Play Store'dan güncelleyin" der, kendisi kurmayı denemez (22 Ara).
+         */
+        @JavascriptInterface
+        public String installSource() { return StoreSource.of(context) ? "play" : ""; }
+
         /** Panelde görünen sürüm: Android uygulamasının kendi sürümü (ortak sayfadaki sayı diğer TV'lerinkidir). */
         @JavascriptInterface
         public String appVersion() {

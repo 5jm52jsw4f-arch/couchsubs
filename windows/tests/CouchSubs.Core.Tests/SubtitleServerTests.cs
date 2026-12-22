@@ -185,6 +185,15 @@ public class SubtitleServerTests
         {
             await WaitUntil(() => server.TvAppVersion == "0.9.69");
         }
+        Assert.False(server.TvAppFromPlay);
+        // Google Play'den kurulmuş TV uygulaması (TV 0.9.149+) store=play bildirir (22 Ara).
+        using (var play = await Http.GetAsync($"http://127.0.0.1:{port}/events?v=0.9.149&store=play", HttpCompletionOption.ResponseHeadersRead))
+        {
+            await WaitUntil(() => server.TvAppFromPlay);
+        }
+        Assert.True(SubtitleServer.IsPlayStore("play"));
+        Assert.False(SubtitleServer.IsPlayStore(null));
+        Assert.False(SubtitleServer.IsPlayStore("sideload"));
         Assert.Equal("", SubtitleServer.ParseTvAppVersion("0.9.70<script>"));
         Assert.True(SubtitleServer.IsTvAppOutdated("", "0.9.69"));
         Assert.True(SubtitleServer.IsTvAppOutdated("0.9.49", "0.9.69"));

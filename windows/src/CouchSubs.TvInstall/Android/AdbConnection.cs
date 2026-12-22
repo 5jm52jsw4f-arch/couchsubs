@@ -13,7 +13,11 @@ namespace CouchSubs.TvInstall.Android;
 /// NotPaired: kablosuz hata ayıklama portu bu bilgisayarın anahtarını tanımıyor (önce eşleme kodu ile eşlenmeli).
 /// PairingFailed: eşleme kodu yanlış ya da TV'deki eşleme penceresi kapandı. Telefonlardaki NOT_PAIRED / PAIRING_FAILED.
 /// </summary>
-public enum AndroidInstallError { Unreachable, NotApproved, InstallFailed, ForeignApp, NotPaired, PairingFailed }
+/// <summary>
+/// Android TV kurulum hataları. <see cref="PlayUpdate"/>: TV'deki CouchSubs Google Play'den kurulmuş ve eski; kaldırılmaz, üstüne
+/// APK kurulmaz, güncellemesi TV'deki Play Store'dan yapılır (telefonlardaki REPLACE_NEEDED + Play kopyası).
+/// </summary>
+public enum AndroidInstallError { Unreachable, NotApproved, InstallFailed, ForeignApp, NotPaired, PairingFailed, PlayUpdate }
 
 public sealed class AndroidInstallException(AndroidInstallError error, string? detail = null)
     : Exception(detail is null ? error.ToString() : $"{error}: {detail}")

@@ -227,6 +227,10 @@ struct TVAppCard: View {
         case .androidTV:
             Card(title: "CouchSubs TV app") {
                 Text("The TV app is not installed. CouchSubs installs it over the network once debugging is on.")
+                // 22 Ara: önerilen yol TV'nin Play Store'u (Windows TvAppCard ile aynı metinler).
+                Text("Recommended: install from the TV's Play Store").fontWeight(.semibold)
+                HintText(text: "On the TV, open the Play Store, search for “CouchSubs”, press Install and open the app. It finds this computer by itself and the Play Store brings the updates; no debugging is needed.")
+                HintText(text: "No Play Store on the TV, or want Overlay mode (the TV app from the Play Store does not have it)? Turn on debugging and CouchSubs installs it from this computer:")
                 HintText(text: "1. On the TV, open Settings › Device Preferences › About (Google TV: Settings › System › About).")
                 HintText(text: "2. Press OK on Build 7 times until it says you are a developer.")
                 HintText(text: "3. Go back to Device Preferences (Google TV: System) › Developer options and turn on USB debugging. Turn on Network debugging too if you see it.")
@@ -287,6 +291,8 @@ struct TVAppCard: View {
         // Android TV'ye ulaşılamadı: yeni TV'lerde 5555 kapalıdır, çözüm kablosuz hata ayıklama (#1433; Windows ile aynı).
         if brand == .androidTV, error == .unreachable {
             text += "\n\n" + String(localized: "If the TV runs Android 11 or later (for example a Google TV), its USB/network debugging port (5555) may be closed: turn on Developer options › Wireless debugging on the TV and use Connect with a pairing code below.")
+            // Play Store'dan kurulmuş TV uygulamasında hata ayıklama gerekmez (22 Ara; Windows PlayStoreHint ile aynı).
+            text += "\n\n" + String(localized: "If you installed the TV app from the Play Store on the TV, update it from the Play Store too; no debugging is needed.")
         }
         if let reason {
             let label = samsung ? String(localized: "Details:") : String(localized: "TV says:")
@@ -363,6 +369,9 @@ struct TVAppCard: View {
             String(localized: "The connection to the TV dropped during the install. Keep the TV on and on the same network as this computer, then try again.")
         case .foreignApp:
             String(localized: "Another app on this TV is using the CouchSubs identity. Remove it and install CouchSubs?")
+        // 22 Ara: Play'den kurulmuş eski kopya kaldırılmaz; güncellemesi TV'deki Play Store'dan (Windows PlayUpdateMessage ile aynı).
+        case .playUpdate:
+            String(localized: "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and choose Update (a new version can take a few hours to show up on Play). Only the TV app this computer installs has Overlay mode: if you want it, uninstall CouchSubs on the TV (Settings › Apps › See all apps › CouchSubs › Uninstall) and install it here again.")
         }
     }
 }

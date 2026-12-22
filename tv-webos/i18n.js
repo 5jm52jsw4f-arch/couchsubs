@@ -26,6 +26,7 @@
       diagnostics: 'Tanı',
       // Bağlı telefon/bilgisayardaki TV uygulaması bu TV'dekinden yeni (%1: o sürüm).
       appOutdated: 'TV uygulaması eski, %1 var: telefonda/bilgisayarda "TV uygulamasını güncelle"',
+      appOutdatedPlay: 'TV uygulaması eski, %1 var: TV\'deki Play Store\'dan CouchSubs\'ı güncelleyin',
       server: 'Uygulama',
       connection: 'Bağlantı',
       loading: '(yükleniyor)',
@@ -93,6 +94,7 @@
       pictureWindow: 'Window',
       diagnostics: 'Diagnostics',
       appOutdated: 'TV app is out of date, %1 is available: "Update the TV App" on the phone/computer',
+      appOutdatedPlay: 'TV app is out of date, %1 is available: update CouchSubs from the Play Store on the TV',
       server: 'App',
       connection: 'Connection',
       loading: '(loading)',

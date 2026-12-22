@@ -284,14 +284,20 @@ struct HomeNotices: View {
             .noticeCard()
         case .tvOutdated:
             // LG: paket güncel ama TV eski sürümü çalıştırmayı sürdürüyor (kapatıp açtıktan sonra da): TV'de kapatıp açın.
-            NoticeCard(text: model.tvAppStaleRunning
-                       ? String(format: String(localized: "CouchSubs on the TV is still running an old version (%@). On the TV, close CouchSubs and open it again."),
-                                model.tvAppOutdated?.installed ?? "")
-                       : String(format: String(localized: "TV app is out of date (%@ → %@)"),
-                                model.tvAppOutdated?.installed ?? "", model.tvAppOutdated?.bundled ?? "")) {
-                Button("Update the TV App") { Task { await model.updateTVApp() } }
-                    .buttonStyle(.dsSecondary)
-                    .disabled(model.tvAppUpdating && model.tvApp == .working)
+            if let outdated = model.tvAppOutdated, outdated.fromPlay, !model.tvAppStaleRunning {
+                // Play'den kurulmuş TV uygulaması TV'deki Play Store'dan güncellenir; Mac kurmayı önermez (Windows ile aynı).
+                NoticeCard(text: String(format: String(localized: "TV app is out of date (%@). Update it from the Play Store on the TV: search for “CouchSubs” and choose Update."),
+                                        outdated.installed)) { EmptyView() }
+            } else {
+                NoticeCard(text: model.tvAppStaleRunning
+                           ? String(format: String(localized: "CouchSubs on the TV is still running an old version (%@). On the TV, close CouchSubs and open it again."),
+                                    model.tvAppOutdated?.installed ?? "")
+                           : String(format: String(localized: "TV app is out of date (%@ → %@)"),
+                                    model.tvAppOutdated?.installed ?? "", model.tvAppOutdated?.bundled ?? "")) {
+                    Button("Update the TV App") { Task { await model.updateTVApp() } }
+                        .buttonStyle(.dsSecondary)
+                        .disabled(model.tvAppUpdating && model.tvApp == .working)
+                }
             }
         case .tvReinstall:
             NoticeCard(text: model.tvStatusText) {

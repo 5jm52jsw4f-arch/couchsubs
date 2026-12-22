@@ -3631,6 +3631,35 @@ public class TvAppInstallTests
         Assert.False(controller.ShowTvAppUpdate);
     }
 
+    /// <summary>
+    /// 22 Ara: Google Play'den kurulmuş Android TV uygulaması (TV 0.9.149+ akışta store=play bildirir) eskiyse bu bilgisayar
+    /// kurmayı denemez, "TV uygulamasını güncelle" düğmesi çıkmaz; durum satırı TV'deki Play Store'u gösterir. Mac, iPhone ve
+    /// Android ile aynı.
+    /// </summary>
+    [Fact]
+    public async Task OutdatedPlayStoreTvAppIsUpdatedFromThePlayStore()
+    {
+        var services = new FakeServices();
+        services.Bundled[TvBrand.AndroidTv] = new BundledTvApp("couchsubs-androidtv_0.7.0.apk", "0.7.0");
+        services.AndroidHosts.Add("192.168.1.40");
+        var controller = Make(services, new MemoryStore());
+        await controller.PairAsync(new LgTv("Android TV", "192.168.1.40", TvBrand.AndroidTv));
+        var before = services.BrandInstalls.Count;
+        controller.TvAppReported("0.6.0", "192.168.1.40", fromPlay: true);
+        await Task.Yield();
+        Assert.Equal(new TvAppOutdated("0.6.0", "0.7.0", true), controller.TvAppOutdated);
+        Assert.False(controller.ShowTvAppUpdate);
+        Assert.Equal(before, services.BrandInstalls.Count);
+        Assert.Contains("Play Store", controller.TvStatusText);
+        var text = Localizer.ForLanguage("tr");
+        Assert.Contains("Play Store", text[TvAppMessages.PlayUpdateMessage]);
+        Assert.NotEqual(TvAppMessages.PlayUpdateMessage, text[TvAppMessages.PlayUpdateMessage]);
+        // Telefon/bilgisayarın kurduğu APK (store yok): eski davranış, güncelleme önerilir.
+        controller.TvAppReported("0.6.0", "192.168.1.40");
+        Assert.Equal(new TvAppOutdated("0.6.0", "0.7.0"), controller.TvAppOutdated);
+        Assert.True(controller.ShowTvAppUpdate);
+    }
+
     /// <summary>İki TV'li ev (X, beta.105): seçili TV LG, altyazı aynı ağdaki Android TV'nin eski uygulamasına gidiyor.
     /// Öbür TV'nin bildirdiği sürüm LG'ninki sayılmaz: LG için güncelleme önerilmez, kurulmaya çalışılmaz. LG'nin kendi
     /// bildirimi sayılır. Mac, iPhone ve Android ile aynı.</summary>

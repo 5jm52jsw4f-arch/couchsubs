@@ -1,0 +1,1 @@
+0.9.149: When the app installed from Google Play is out of date, it says to update it from the Play Store on the TV; the phone and the computer know this too.

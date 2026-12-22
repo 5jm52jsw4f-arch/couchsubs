@@ -222,6 +222,7 @@ public partial class TvAppCard : UserControl
         DevModeError.ForeignApp => "Another App Is Installed",
         DevModeError.NotPaired => "The TV Doesn't Know This Computer",
         DevModeError.PairingFailed => "Pairing Didn't Work",
+        DevModeError.PlayUpdate => "Update It From the TV's Play Store",
         _ => "The TV App Couldn't Be Installed",
     };
 

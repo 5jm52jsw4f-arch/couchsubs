@@ -647,8 +647,9 @@ final class PhoneModel: ObservableObject {
                 SubtitleLog.write("TV bağlantısı geçiş izniyle anahtarsız açıldı; TV uygulamasını güncelleyin.")
             }
         }
-        server.onTVAppVersion = { [weak self] version, host in
-            Task { @MainActor [weak self] in self?.tvAppReported(version, from: host) }
+        server.onTVAppVersion = { [weak self, weak server = self.server] version, host in
+            let fromPlay = server?.tvAppFromPlay ?? false
+            Task { @MainActor [weak self] in self?.tvAppReported(version, from: host, fromPlay: fromPlay) }
         }
         shareLatestTVAppVersion()
 
@@ -1728,7 +1729,8 @@ final class PhoneModel: ObservableObject {
             saveInstalledTVApp(InstalledTVApp(brand: installed.brand, host: moved.host, port: installed.port, version: installed.version))
         }
         if let update = tvAppUpdate, update.host == old {
-            tvAppUpdate = TVAppUpdate(brand: update.brand, host: moved.host, port: update.port, installed: update.installed, bundled: update.bundled)
+            tvAppUpdate = TVAppUpdate(brand: update.brand, host: moved.host, port: update.port, installed: update.installed, bundled: update.bundled,
+                                      fromPlay: update.fromPlay)
         }
         if moved.brand == .lg, LGKeys.load(moved.host) == nil, let key = LGKeys.load(old) { LGKeys.save(moved.host, key: key) }
         // Çeviri sürerken bekçi eski adresi tutar; yeni kayıtla yeniden kurulur.
@@ -3158,7 +3160,7 @@ final class PhoneModel: ObservableObject {
     /// uygulaması bağlanınca bildirdiği sürüm kayıtlı TV'ninki sanılıyor, kayıtlı TV'de uygulama yokken ana ekrandaki
     /// "TV uygulamasını bu telefondan kur" hiç kalkmıyordu (X, beta.105). Öneriler yalnız kayıtlı TV'yi ilgilendirir;
     /// başka TV'nin uygulaması bağlıyken kurulum önerisi kalkar. Mac, Windows ve Android ile aynı.
-    func tvAppReported(_ version: String, from host: String = "") {
+    func tvAppReported(_ version: String, from host: String = "", fromPlay: Bool = false) {
         runningTVAppVersion = version
         shareLatestTVAppVersion()
         let savedHost = installedTVApp?.host ?? tv?.host
@@ -3189,7 +3191,8 @@ final class PhoneModel: ObservableObject {
         if SubtitleServer.isTVAppOutdated(reported: version, bundled: bundled) {
             let installed = version.isEmpty ? SubtitleServer.unreportedTVAppVersion : version
             if tvAppUpdate == nil { SubtitleLog.write("TV uygulaması eski: TV \(installed), bu telefondaki paket \(bundled).") }
-            tvAppUpdate = TVAppUpdate(brand: target.0, host: target.1, port: target.2, installed: installed, bundled: bundled)
+            tvAppUpdate = TVAppUpdate(brand: target.0, host: target.1, port: target.2, installed: installed, bundled: bundled,
+                                      fromPlay: fromPlay && target.0 == .androidTV)
         } else {
             tvAppUpdate = nil
             if !version.isEmpty, installedTVApp?.version != version, let installed = installedTVApp {
@@ -3235,6 +3238,15 @@ final class PhoneModel: ObservableObject {
     }
 
     /// Telefondan kurulum ya da sürüm denetimi bitti: TV hatırlanır. Android TV onaysız eşlendiği için altyazı hedefi olur.
+    /// Android TV uygulaması TV'nin Play Store'undan kuruldu (kurulum ekranındaki önerilen yol, 22 Ara): telefon TV'ye bağlanıp
+    /// kurmadı, TV kaydı yok. Altyazı TV'ye gider; TV uygulaması telefonu ağda kendisi bulur ve eşleşmek ister. Android'deki
+    /// TvAppUpdate.installedFromStore ile aynı.
+    func tvAppInstalledFromStore() {
+        InstallLog.shared.write("TV kurulumu (Android TV): kullanıcı TV uygulamasını TV'nin Play Store'undan kurdu")
+        tvAppMissing = false
+        if !settings.output.showsOnTV { settings.output = .tv }
+    }
+
     func tvAppInstalled(brand: TVBrand, host: String, port: UInt16?, version: String) async {
         // LG: kurulum (ya da kapat-aç) açık uygulamayı kapatıp açtı; açılan uygulamanın bildirdiği sürüm denetlenir.
         if brand == .lg {

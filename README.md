@@ -84,7 +84,7 @@ kendisi bulur ve tek tıkla günceller. Kurulum istemeyenler için zip paketleri
 | **LG** (webOS 4 ve üstü) | Gerçek TV'de denendi. Uygulamayı CouchSubs kendisi kurar |
 | **Samsung** (Tizen, 2019 ve sonrası) | Gerçek TV'de denendi (75" Neo QLED). Uygulamayı CouchSubs kendisi kurar; bir kez Samsung hesabıyla giriş istenir |
 | **Samsung** (Tizen 2.4–4.0, 2016–2018) | Deneysel: kullanıcılar UE43MU7000U'da (2017) ve 40KU7000'de (2016) elle kurup çalıştırdı; CouchSubs'ın kendi kurulumu bu TV'lerde henüz denenmedi ([ayrıntı](docs/tv-kurulum.md#20162018-samsung-tvler-deneysel)) |
-| **Android TV / Google TV** (Vestel, Arçelik, Beko, Grundig, Philips ve diğerleri) | Gerçek TV'de denendi. Uygulamayı CouchSubs ağ üzerinden kendisi kurar |
+| **Android TV / Google TV** (Vestel, Arçelik, Beko, Grundig, Philips ve diğerleri) | Gerçek TV'de denendi. Uygulama TV'nin Play Store'undan kurulur; Play Store yoksa CouchSubs ağ üzerinden kendisi kurar |
 | Vestel, Arçelik, Beko, Grundig'in Linux modelleri, Philips Saphi ve Titan OS | Desteklenmiyor: uygulama kurmanın bir yolunu bulamadık |
 
 Bilgisayar tarafında Mac ve Windows gerçek cihazla denendi. Geri bildiriminiz çok değerli.
@@ -126,7 +126,9 @@ yalnız altyazıyı okumak için kullanır. Siz oyunu HDMI'dan, gecikmesiz oynam
    uygulamasını kendisi kurar:
    - **LG:** TV ekranındaki 6 karakterli parolayı bir kez yazarsınız.
    - **Samsung:** tarayıcıda bir kez Samsung hesabınızla giriş yaparsınız (Samsung uygulamayı TV'nize özel imzalatır).
-   - **Android TV:** TV'de "hata ayıklamaya izin verilsin mi?" sorusuna **İzin ver** dersiniz.
+   - **Android TV / Google TV:** en kolayı TV'nin Play Store'u: "CouchSubs" diye aratıp **Yükle**'ye basarsınız,
+     güncellemeleri de Play Store getirir. Play Store'u olmayan TV'lerde (ya da Katman modu için) hata ayıklamayı açarsınız;
+     uygulama ağ üzerinden kurulur, TV'de "hata ayıklamaya izin verilsin mi?" sorusuna **İzin ver** dersiniz.
 
 **Bilmeniz gerekenler**
 
@@ -289,7 +291,8 @@ Windows are tested on real hardware.
 
 **Setup:** open the app and follow the setup assistant. On the TV step it shows how to turn on developer mode for your
 TV brand and then installs the TV app by itself (LG: type the on-screen passphrase once; Samsung: sign in with a
-Samsung account once; Android TV: allow debugging on the TV). Guide: [docs/tv-setup.md](docs/tv-setup.md).
+Samsung account once; Android TV / Google TV: install "CouchSubs" from the TV's Play Store, or on TVs without the Play
+Store allow debugging on the TV). Guide: [docs/tv-setup.md](docs/tv-setup.md).
 On Windows, if SmartScreen appears, choose **More info › Run anyway**.
 
 **Local AI translation:** in **Settings › Translation** choose **Local model** to translate with a model running on your

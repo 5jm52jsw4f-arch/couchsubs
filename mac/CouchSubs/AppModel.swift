@@ -693,6 +693,8 @@ struct TVAppOutdated: Equatable {
     static let unreported = SubtitleServer.unreportedTVAppVersion
     let installed: String
     let bundled: String
+    /// TV uygulaması Google Play'den kurulmuş (TV 0.9.149+ bildirir): güncellemesi TV'deki Play Store'dan, Mac kurmayı denemez.
+    var fromPlay = false
 }
 
 /// TV uygulamasının kurulum durumu.
@@ -1505,8 +1507,9 @@ final class AppModel: ObservableObject {
             }
         }
 
-        server.onTVAppVersion = { [weak self] version, host in
-            Task { @MainActor [weak self] in self?.tvAppReported(version, from: host) }
+        server.onTVAppVersion = { [weak self, weak server = self.server] version, host in
+            let fromPlay = server?.tvAppFromPlay ?? false
+            Task { @MainActor [weak self] in self?.tvAppReported(version, from: host, fromPlay: fromPlay) }
         }
         // OBS katmanı ya da ikinci ekran bağlandı: bir kez kaydedilir, sonraki açılışta sunucu hemen açılır (CS-JVARMM).
         server.onViewer = { [weak self] _ in
@@ -1961,7 +1964,9 @@ final class AppModel: ObservableObject {
     /// uygulaması bağlanınca bildirdiği sürüm seçili TV'ninki sanılıyor, seçili TV'ye güncelleme kurulmaya çalışılıyor ve
     /// kurulum önerisi kalkmıyordu (X, beta.105). Öneriler yalnız seçili TV'yi ilgilendirir; bir TV uygulaması bağlanınca
     /// "uygulama yok" bilgisi kalkar (yeniden kurma istendiyse kalır). iPhone, Windows ve Android ile aynı.
-    func tvAppReported(_ version: String, from host: String = "") {
+    /// `fromPlay`: TV uygulaması Google Play'den kurulmuş (TV 0.9.149+ akışta bildirir); güncellemesi TV'deki Play Store'dan yapılır,
+    /// Mac kurmayı denemez (22 Ara; Windows, iPhone ve Android ile aynı).
+    func tvAppReported(_ version: String, from host: String = "", fromPlay: Bool = false) {
         runningTVAppVersion = version
         shareLatestTVAppVersion()
         if !lgReinstallRequested { tvAppMissing = false }
@@ -1983,8 +1988,13 @@ final class AppModel: ObservableObject {
         }
         let installed = version.isEmpty ? TVAppOutdated.unreported : version
         let first = tvAppOutdated == nil
-        tvAppOutdated = TVAppOutdated(installed: installed, bundled: bundled)
+        let play = fromPlay && tv?.brand == .androidTV
+        tvAppOutdated = TVAppOutdated(installed: installed, bundled: bundled, fromPlay: play)
         guard first else { return }
+        if play {
+            SubtitleLog.write("TV uygulaması eski: TV \(installed) (Google Play'den), bu Mac'teki paket \(bundled); TV'deki Play Store'dan güncellenmesi bekleniyor.")
+            return
+        }
         // Sessiz güncelleme en çok saatte bir denenir: bağlantı her kopup geldiğinde (uyarı bağlantı kalkınca düşer)
         // başarısız kurulum yeniden denenmesin.
         if let last = lastTVAppAutoUpdate, Date().timeIntervalSince(last) < Self.tvAppAutoUpdateInterval {

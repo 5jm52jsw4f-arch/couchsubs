@@ -187,8 +187,11 @@ function wizard(s) {
         '<div class="row" style="margin-top:12px">' + btn('pairManual', t('Bu adresle bağlan', 'Connect to this address')) + '</div>' + err('pairManual') + err('pair') + '</div>' +
         // Android TV aranmaz ve SSAP konuşmaz: seçilince sunucu ağda ADB'si açık TV'yi arar ve uygulamayı kurar (#617).
         '<div class="card"><h2>Android TV / Google TV</h2>' +
-        '<p class="muted">' + t('Vestel, Arçelik, Beko, Grundig, Philips ve Android TV\'li öteki TV\'ler. TV\'de Geliştirici seçenekleri\'nden USB hata ayıklamayı (varsa Ağ hata ayıklamayı da) açın; kurulumda TV\'deki izin sorusunu onaylayın.',
-                                'Vestel, Arçelik, Beko, Grundig, Philips and other TVs running Android TV. Turn on USB debugging (and Network debugging if present) in the TV\'s Developer options; accept the permission prompt on the TV during installation.') + '</p>' +
+        // 22 Ara: önerilen yol TV'nin Play Store'u; hata ayıklamayla kurma Play Store'u olmayan TV'ler ve Katman modu için.
+        '<p>' + t('Önerilen: TV\'de Play Store\'u açın, “CouchSubs” diye aratıp Yükle\'ye basın ve uygulamayı açın. TV uygulaması bu sunucuyu ağda kendisi bulur; güncellemeleri Play Store getirir, hata ayıklama gerekmez.',
+                  'Recommended: open the Play Store on the TV, search for “CouchSubs”, press Install and open the app. The TV app finds this server on the network by itself; the Play Store brings the updates and no debugging is needed.') + '</p>' +
+        '<p class="muted">' + t('Play Store\'u olmayan TV\'lerde ya da Katman modu için (Play Store\'dan kurulan TV uygulamasında yok): Vestel, Arçelik, Beko, Grundig, Philips ve Android TV\'li öteki TV\'lerde Geliştirici seçenekleri\'nden USB hata ayıklamayı (varsa Ağ hata ayıklamayı da) açın, aşağıdan seçin ve kurulumda TV\'deki izin sorusunu onaylayın.',
+                                'On TVs without the Play Store, or for Overlay mode (the TV app from the Play Store does not have it): on Vestel, Arçelik, Beko, Grundig, Philips and other TVs running Android TV, turn on USB debugging (and Network debugging if present) in the TV\'s Developer options, choose it below and accept the permission prompt on the TV during installation.') + '</p>' +
         '<div class="row">' + btn('pairAndroid', t('Android TV\'yi seç', 'Choose Android TV')) + '</div>' + err('pairAndroid') + '</div>' +
         (s.tv ? tvApp(s) : '') + pairingOpen();
       break;

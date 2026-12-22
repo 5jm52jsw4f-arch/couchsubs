@@ -6,7 +6,7 @@
   'use strict';
 
   // TV uygulamasının sürümü: appinfo.json, tv-tizen/config.xml ve tv-android/app/build.gradle ile aynı tutulur.
-  var APP_VERSION = '0.9.148';
+  var APP_VERSION = '0.9.149';
   var t = window.t;
   var config = window.COUCHSUBS_CONFIG || {};
   var platform = window.COUCHSUBS_PLATFORM;
@@ -150,8 +150,15 @@
     return false;
   }
 
+  // Google Play'den kurulmuş Android TV uygulaması (platform.appStore 'play'): güncellemesi TV'deki Play Store'dan yapılır,
+  // telefon/bilgisayar onun üstüne kuramaz (22 Ara).
+  function fromPlayStore() {
+    return platform.appStore === 'play';
+  }
+
   function outdatedText() {
-    return senderLatest && versionNewer(senderLatest, APP_VERSION) ? t('appOutdated').replace('%1', senderLatest) : '';
+    if (!senderLatest || !versionNewer(senderLatest, APP_VERSION)) return '';
+    return t(fromPlayStore() ? 'appOutdatedPlay' : 'appOutdated').replace('%1', senderLatest);
   }
 
   function renderVersion() {
@@ -3978,7 +3985,9 @@
     // Sürüm (v) akışla bildirilir: bilgisayar ve telefon TV'deki uygulamanın eski kaldığını LG geliştirici moduna
     // bağlanamasa da bununla anlar ve "TV uygulamasını güncelle" der (GitHub #884, #891). 0.9.69'den eski TV
     // uygulamaları v göndermez; CouchSubs v'siz TV'yi eski sayar.
-    eventSource = new EventSource(authenticatedUrl(address, '/events?v=' + APP_VERSION + (shownPort ? '&hdmi=' + shownPort : '')));
+    // store=play: uygulama Google Play'den kurulmuş; telefon/bilgisayar güncellemeyi kendisi kurmaz, Play Store'u gösterir.
+    eventSource = new EventSource(authenticatedUrl(address, '/events?v=' + APP_VERSION + (shownPort ? '&hdmi=' + shownPort : '')
+      + (fromPlayStore() ? '&store=play' : '')));
     lastActivity = Date.now();
     // Bu bağlantının akışı. Kapatılmış eski akışın sırada bekleyen geri çağrıları (onopen, onerror, ping, olaylar) yok
     // sayılır: eski akışın geç gelen hatası o anki bağlantı numarasını okuyup 5 sn sonra eski adrese yeniden bağlanıyordu.

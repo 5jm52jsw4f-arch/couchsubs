@@ -66,6 +66,16 @@ public static class TvAppMessages
     public const string LegacyPortClosedMessage =
         "If the TV runs Android 11 or later (for example a Google TV), its USB/network debugging port (5555) may be closed: turn on Developer options › Wireless debugging on the TV and use Connect with a pairing code below.";
 
+    /// <summary>
+    /// Android TV: TV'deki CouchSubs Google Play'den kurulmuş ve eski (22 Ara); kaldırılmaz, güncellemesi TV'deki Play Store'dan.
+    /// Mac'teki playUpdate metniyle aynı.
+    /// </summary>
+    public const string PlayUpdateMessage =
+        "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and choose Update (a new version can take a few hours to show up on Play). Only the TV app this computer installs has Overlay mode: if you want it, uninstall CouchSubs on the TV (Settings › Apps › See all apps › CouchSubs › Uninstall) and install it here again.";
+
+    /// <summary>Android TV'ye ulaşılamadı: TV uygulaması Play Store'dan kurulduysa hata ayıklama gerekmez (Mac ile aynı).</summary>
+    public const string PlayStoreHint = "If you installed the TV app from the Play Store on the TV, update it from the Play Store too; no debugging is needed.";
+
     /// <summary>Hata iletisinin sonunda günlük dosyasını söyleyen satır.</summary>
     public const string SendLogLine = "If this keeps happening, send us this file: %@";
 
@@ -90,7 +100,9 @@ public static class TvAppMessages
         if (samsung && error == DevModeError.Unreachable)
             result += "\n\n" + text.Format(HostPcStepsLine, string.IsNullOrWhiteSpace(computerAddress) ? "?" : computerAddress);
         // Android TV'ye ulaşılamadı: yeni TV'lerde 5555 kapalıdır, çözüm kablosuz hata ayıklama (#1433; Mac ile aynı).
-        if (brand == TvBrand.AndroidTv && error == DevModeError.Unreachable) result += "\n\n" + text[LegacyPortClosedMessage];
+        if (brand == TvBrand.AndroidTv && error == DevModeError.Unreachable)
+            // Play Store'dan kurulmuş TV uygulamasında hata ayıklama gerekmez (22 Ara; Mac ile aynı).
+            result += "\n\n" + text[LegacyPortClosedMessage] + "\n\n" + text[PlayStoreHint];
         if (state.Reason is { } reason)
             result += $"\n\n{text[samsung ? "Details:" : "TV says:"]} {reason}";
         if (!samsung) return result + "\n\n" + text.Format(SendLogLine, samsungLog);
@@ -167,6 +179,7 @@ public static class TvAppMessages
         DevModeError.ConnectionLost =>
             "The connection to the TV dropped during the install. Keep the TV on and on the same network as this computer, then try again.",
         DevModeError.ForeignApp => ForeignAppMessage,
+        DevModeError.PlayUpdate => PlayUpdateMessage,
         _ => "The TV app could not be installed. Try again; if it fails again, send us the reason below.",
     };
 }

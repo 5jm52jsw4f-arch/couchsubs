@@ -66,6 +66,11 @@
                     </StackPanel>
                 </c:SpacedStack>
                 <c:SpacedStack x:Name="AndroidSteps" Gap="s" Visibility="Collapsed">
+                    <!-- 22 Ara: önerilen yol TV'nin Play Store'u; hata ayıklama Play Store'u olmayan TV'ler ve Katman modu için
+                         (Mac TVChecklistCard ile aynı metinler). -->
+                    <TextBlock Style="{StaticResource UnitTitleText}" Text="{t:T 'Recommended: install from the TV\'s Play Store'}" />
+                    <TextBlock Style="{StaticResource ChecklistText}" Text="{t:T 'On the TV, open the Play Store, search for “CouchSubs”, press Install and open the app. It finds this computer by itself and the Play Store brings the updates; no debugging is needed.'}" />
+                    <TextBlock Style="{StaticResource HintText}" Text="{t:T 'No Play Store on the TV, or want Overlay mode (the TV app from the Play Store does not have it)? Turn on debugging and CouchSubs installs it from this computer:'}" />
                     <TextBlock Style="{StaticResource ChecklistText}" Text="{t:T '1. On the TV, open Settings › Device Preferences › About (Google TV: Settings › System › About).'}" />
                     <TextBlock Style="{StaticResource ChecklistText}" Text="{t:T '2. Press OK on Build 7 times until it says you are a developer.'}" />
                     <StackPanel>

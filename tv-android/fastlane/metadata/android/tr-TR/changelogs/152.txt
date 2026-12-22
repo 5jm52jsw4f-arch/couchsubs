@@ -1,0 +1,1 @@
+0.9.149: Google Play'den kurulan uygulama, güncel olmadığında TV'deki Play Store'dan güncellenmesi gerektiğini söylüyor; telefon ve bilgisayar da bunu biliyor.

@@ -432,6 +432,15 @@ struct TVChecklistCard: View {
     var body: some View {
         DSCard(scrolls: false) {
             DSCardHeader("Before Installing, on the TV")
+            if brand == .androidTV {
+                // 22 Ara: önerilen yol TV'nin Play Store'u; hata ayıklama Play Store'u olmayan TV'ler ve Katman modu için
+                // (Windows TvAppCard ile aynı metinler).
+                VStack(alignment: .leading, spacing: DS.space("xs")) {
+                    Text("Recommended: install from the TV's Play Store").font(.dsSmall.weight(.semibold)).foregroundStyle(Color.dsText)
+                    Text("On the TV, open the Play Store, search for “CouchSubs”, press Install and open the app. It finds this computer by itself and the Play Store brings the updates; no debugging is needed.").font(.dsSmall).foregroundStyle(Color.dsText).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    Text("No Play Store on the TV, or want Overlay mode (the TV app from the Play Store does not have it)? Turn on debugging and CouchSubs installs it from this computer:").dsMuted().fixedSize(horizontal: false, vertical: true)
+                }
+            }
             VStack(alignment: .leading, spacing: DS.space("s")) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     TVChecklistRow(number: index + 1, text: item.0, how: item.1)
@@ -606,6 +615,7 @@ enum TVErrorTitle {
         case .tvNotResponding: "The TV Isn't Responding"
         case .notPaired: "The TV Doesn't Know This Computer"
         case .pairingFailed: "Pairing Didn't Work"
+        case .playUpdate: "Update It From the TV's Play Store"
         }
     }
 }

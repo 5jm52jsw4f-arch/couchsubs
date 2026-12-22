@@ -448,8 +448,18 @@ class AndroidTvInstaller(
                 return Result(installed, false)
             }
 
-            // Play sayfasına yönlendirme kapalı ([playListed] varsayılanı false): Play'deki sürüm hep geride kalıyor ve Play
-            // kopyası başka anahtarla imzalı; Play'den kurulunca TV eski sürümde kalıp her açılışta "güncelle" deniyordu.
+            // Play'den kurulmuş (Play imzalı) eski kopya kaldırılmaz, üstüne APK kurulmaz (22 Ara: Google TV'de TV uygulaması
+            // TV'nin Play Store'undan kurulur). Güncellemesi de Play'den: TV'de Play sayfası açılır, güncellenmesi beklenir;
+            // olmazsa "TV'deki Play Store'dan güncelleyin" denir (REPLACE_NEEDED, fromPlay). Kullanıcı açıkça "kaldırıp kur"
+            // derse ([allowReplace]; Katman modu yalnız bu APK'da) kopya kaldırılıp APK kurulur.
+            if (playCopy && !allowReplace) {
+                installFromPlay(adb, installed, true, force = true)?.let { return it }
+                throw AndroidInstallException(AndroidInstallError.REPLACE_NEEDED,
+                    "TV'deki CouchSubs TV $installed Google Play'den (Play imzası $PLAY_SIGNATURE_HASH); TV'deki Play Store'dan güncellenmeli", true)
+            }
+
+            // İlk kurulum ve bizim APK'mızın güncellemesi APK ile ([playListed] varsayılanı false): bu yolu seçen kullanıcı hata
+            // ayıklamayı açmış (Play Store'u olmayan TV ya da Katman modu); Play kopyasında Katman modu yok.
             installFromPlay(adb, installed, fromPlay)?.let { return it }
 
             // Güncellemede TV'de çalışan eski uygulama önce kapatılır; kurulumdan sonra temiz açılır.
@@ -457,12 +467,12 @@ class AndroidTvInstaller(
                 stall?.enter("closing")
                 log.write("Güncellemeden önce eski uygulama kapatılıyor: ${stopApp(adb)}")
             }
-            // Play'den kurulmuş (Play imzalı) eski kopya: bizim APK'mız onun üstüne kurulamaz. Kendi uygulamamız olduğu için
-            // sorulmadan kaldırılıp bu sürüm kurulur; TV uygulamasının ayarları (giriş, görüntü modu) sıfırlanır.
+            // Kullanıcı onayıyla ([allowReplace]) Play kopyası kaldırılıp bu sürüm kurulur; TV uygulamasının ayarları (giriş,
+            // görüntü modu) sıfırlanır.
             if (playCopy) {
                 step(InstallStep.UNINSTALLING)
-                log.write("TV'deki CouchSubs TV $installed Google Play'den (Play imzası $PLAY_SIGNATURE_HASH); bu sürüm onun üstüne " +
-                    "kurulamaz, Play kopyası kaldırılıp $version kuruluyor: ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
+                log.write("TV'deki CouchSubs TV $installed Google Play'den (Play imzası $PLAY_SIGNATURE_HASH); kullanıcı onayladı, Play " +
+                    "kopyası kaldırılıp $version kuruluyor: ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
             }
             step(InstallStep.INSTALLING)
             val bytes = apk()
@@ -470,14 +480,13 @@ class AndroidTvInstaller(
             if (needsReplace(output)) {
                 // İmza tutmuyor (ya da imzası doğrulanamayan kopya daha yeni): başka bir uygulama olabilir, aynı onay sorulur.
                 // Yalnız imzası bizim olduğu bilinen kopyanın sürüm düşürmesinde eski "kopyayı kaldırıp kur" önerisi kalır.
-                // Play kopyası kaldırılamadıysa bir kez daha denenir; olmazsa "TV'de kendin kaldır" (INSTALL_FAILED).
-                if (!allowReplace && !playCopy) {
+                if (!allowReplace) {
                     val error = if (ours && !output.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")) AndroidInstallError.REPLACE_NEEDED
                     else AndroidInstallError.FOREIGN_APP
                     throw AndroidInstallException(error, output.trim(), fromPlay)
                 }
                 step(InstallStep.UNINSTALLING)
-                log.write("Eski kopya kaldırılıyor (${if (allowReplace) "kullanıcı onayladı" else "Play kopyası"}): ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
+                log.write("Eski kopya kaldırılıyor (kullanıcı onayladı): ${adb.run("shell:pm uninstall $PACKAGE_NAME").trim()}")
                 step(InstallStep.INSTALLING)
                 output = install(adb, bytes)
             }
@@ -495,10 +504,10 @@ class AndroidTvInstaller(
 
     /**
      * TV'de Play sayfasını açar ve kurulmasını (ya da güncellenmesini) bekler; olunca izin verip uygulamayı açar. Play
-     * yolu yoksa, sayfa açılmazsa ya da süre dolarsa null: APK ile kurulur.
+     * yolu yoksa, sayfa açılmazsa ya da süre dolarsa null. [force]: Play kopyasının güncellemesi ([playListed]'e bakılmaz).
      */
-    private fun installFromPlay(adb: AdbConnection, before: String?, fromPlay: Boolean): Result? {
-        if (!playListed()) return null
+    private fun installFromPlay(adb: AdbConnection, before: String?, fromPlay: Boolean, force: Boolean = false): Result? {
+        if (!force && !playListed()) return null
         if (!fromPlay && !hasPlayStore(runCatching { adb.run("shell:pm list packages $PLAY_STORE") }.getOrDefault(""))) {
             log.write("TV'de Play Store yok; APK ile kuruluyor.")
             return null
@@ -518,7 +527,8 @@ class AndroidTvInstaller(
                 return Result(now, true)
             }
         }
-        log.write("Play'den ${playWaitMs / 1000} sn içinde kurulmadı; APK ile kuruluyor.")
+        log.write(if (force) "Play'den ${playWaitMs / 1000} sn içinde güncellenmedi; kullanıcıdan TV'deki Play Store'dan güncellemesi isteniyor."
+            else "Play'den ${playWaitMs / 1000} sn içinde kurulmadı; APK ile kuruluyor.")
         return null
     }
 

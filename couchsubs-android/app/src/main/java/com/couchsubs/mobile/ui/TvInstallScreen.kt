@@ -169,6 +169,11 @@ internal fun TvAppUpdateCard(onUpdate: (InstalledTv) -> Unit) {
     val outdated = status as? TvAppStatus.Outdated ?: return
     Tile(Modifier.fillMaxWidth(), style = TileStyle.ACTIVE) {
         Text(stringResource(R.string.tvapp_update_title), style = Tokens.Type.headline, color = Tokens.Color.text)
+        // Play'den kurulmuş TV uygulaması (TV 0.9.149+ bildirir) TV'deki Play Store'dan güncellenir; telefon kurmayı önermez.
+        if (outdated.fromPlay) {
+            Text(stringResource(R.string.tvapp_update_play_body, outdated.installed), style = Tokens.Type.body, color = Tokens.Color.secondary)
+            return@Tile
+        }
         Text(stringResource(R.string.tvapp_update_body, brandName(outdated.tv.brand), outdated.installed, outdated.bundled),
             style = Tokens.Type.body, color = Tokens.Color.secondary)
         PrimaryButton(stringResource(R.string.tvapp_update_button), Modifier.fillMaxWidth()) { onUpdate(outdated.tv) }

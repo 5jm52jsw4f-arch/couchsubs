@@ -57,6 +57,9 @@ public enum DevModeError: Error, Equatable {
     case notPaired
     /// Android 11+ kablosuz hata ayıklama: eşleme kodu yanlış ya da TV'deki eşleme penceresi kapandı. Windows PairingFailed.
     case pairingFailed
+    /// Android TV: TV'deki CouchSubs Google Play'den kurulmuş ve eski; kaldırılmaz, güncellemesi TV'deki Play Store'dan yapılır
+    /// (22 Ara). Windows PlayUpdate, telefonlardaki replaceNeeded + Play kopyası.
+    case playUpdate
 }
 
 /// Kurulum hatası ve TV'nin verdiği sebep (luna yanıtındaki errorText/reason ya da komut çıktısı).

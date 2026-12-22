@@ -89,7 +89,14 @@ final class SubtitleServerTests: XCTestCase {
         XCTAssertEqual(server.tvAppVersion, "")
         let (fresh, _) = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:\(port)/events?v=0.9.69&hdmi=2")!)
         try await waitUntil { server.tvAppVersion == "0.9.69" }
-        obs.task.cancel(); old.task.cancel(); fresh.task.cancel()
+        XCTAssertFalse(server.tvAppFromPlay)
+        // Google Play'den kurulmuş TV uygulaması (TV 0.9.149+) store=play bildirir (22 Ara).
+        let (play, _) = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:\(port)/events?v=0.9.149&store=play")!)
+        try await waitUntil { server.tvAppFromPlay }
+        obs.task.cancel(); old.task.cancel(); fresh.task.cancel(); play.task.cancel()
+        XCTAssertTrue(SubtitleServer.isPlayStore("play"))
+        XCTAssertFalse(SubtitleServer.isPlayStore(nil))
+        XCTAssertFalse(SubtitleServer.isPlayStore("sideload"))
         XCTAssertEqual(SubtitleServer.tvAppVersion("0.9.70<script>"), "")
         XCTAssertTrue(SubtitleServer.isTVAppOutdated(reported: "", bundled: "0.9.69"))
         XCTAssertTrue(SubtitleServer.isTVAppOutdated(reported: "0.9.49", bundled: "0.9.69"))

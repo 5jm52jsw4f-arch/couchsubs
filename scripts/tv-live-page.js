@@ -179,6 +179,8 @@ function startPage(options) {
     setDisplayMode() {},
     diagnostics: () => 'mode inApp · tv available · Philips 55PUS7303 · Android 8.0.0 (26)',
     appVersion: () => '',
+    // options.installSource: 'play' ise uygulama Google Play'den kurulmuş gibi (TvPage.installSource).
+    installSource: () => options.installSource || '',
     // options.events: uygulama tarafının (MainActivity, TvEvents) bekleyen olay satırları; sayfa alınca boşalır.
     takeEvents: () => (options.events ? options.events.splice(0).join('\n') : '')
   };

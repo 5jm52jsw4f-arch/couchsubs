@@ -6,7 +6,8 @@ plugins { id 'com.android.application' }
 //   TV_KEYSTORE_FILE / TV_KEYSTORE_PASSWORD / TV_KEY_ALIAS: TV sürüm anahtarı (takma ad couchsubs-tv). Hem masaüstü
 //     uygulamalarının ADB ile kurduğu APK bununla imzalanır. DİKKAT: Play'in uygulama imza anahtarı bu DEĞİL (Play App
 //     Signing, Google'ın anahtarı; dumpsys özeti 186474d9). Play'den kurulan kopyanın üstüne APK kurulamaz; kurucular
-//     eski Play kopyasını kaldırıp APK'yı kurar (AndroidTvInstaller PLAY_SIGNATURE_HASH / PlaySignature).
+//     Play kopyasını kaldırmaz, güncellemesi TV'deki Play Store'dan yapılır (22 Ara; yalnız kullanıcı "kaldırıp kur" derse
+//     kaldırılır; AndroidTvInstaller PLAY_SIGNATURE_HASH / PlaySignature).
 //   TV_UPLOAD_KEYSTORE_FILE / TV_UPLOAD_KEYSTORE_PASSWORD / TV_UPLOAD_KEY_ALIAS: ayrı Play yükleme anahtarı (isteğe bağlı).
 //   Bkz. docs/play-store-tv.md.
 // Anahtar yoksa geliştirme anahtarıyla imzalanır; sürüm derlemesi (release.yml) bu durumda iş akışında hata verir.
@@ -21,8 +22,8 @@ android {
         minSdk 24
         targetSdk 35
         // Masaüstü uygulamaları beklenen TV sürümünü buradan alır (scripts/bundle-android-apk.sh, APK adı).
-        versionCode 151
-        versionName '0.9.148'
+        versionCode 152
+        versionName '0.9.149'
     }
     buildFeatures { buildConfig true }
     signingConfigs {

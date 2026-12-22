@@ -55,6 +55,14 @@ the TV step and continues the install.
 Tested on a real TV. Some TVs may not give the HDMI picture to other apps: subtitles appear but the picture stays
 black. Please report your TV model in [Issues](https://github.com/yorulmazsinan/couchsubs/issues).
 
+**Recommended: the TV's Play Store.** Open the **Play Store** on the TV, search for **CouchSubs**, choose **CouchSubs:
+Turkish Subtitles** and press **Install**, then open it. With the phone or computer on the same network, start translating;
+the TV app finds it by itself (approve the connection if asked). The Play Store brings the updates and no debugging is
+needed; if the Play copy is out of date, CouchSubs tells you to update it from the Play Store instead of installing over
+it. The TV app from the Play Store has no **Overlay** mode.
+
+**No Play Store (or for Overlay mode): install with debugging.**
+
 1. In **Settings › Device Preferences › About** (Google TV: **Settings › System › About**) press OK on **Build** 7 times.
 2. In **Developer options** turn on **USB debugging** (and **Network debugging** if you see it).
 3. In the TV step of CouchSubs, select **Android TV / Google TV**. CouchSubs finds the TV on the network.

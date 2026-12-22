@@ -43,6 +43,7 @@ import com.couchsubs.mobile.tv.android.AdbMode
 import com.couchsubs.mobile.tv.android.AndroidInstallError
 import com.couchsubs.mobile.tv.android.AndroidInstallException
 import com.couchsubs.mobile.tv.android.AndroidTvInstaller
+import com.couchsubs.mobile.tv.android.AndroidTvSetup
 import com.couchsubs.mobile.tv.samsung.AdbKey
 import com.couchsubs.mobile.tv.samsung.InstallLog
 import com.couchsubs.mobile.tv.samsung.InstallStep
@@ -83,6 +84,9 @@ internal fun AndroidTvInstallScreen(onBack: () -> Unit, onDone: () -> Unit, bran
     var pairAddress by remember { mutableStateOf("") }
     var pairCode by remember { mutableStateOf("") }
     var state by remember { mutableStateOf<AndroidState>(AndroidState.Idle) }
+    // Önerilen yol TV'nin Play Store'u (22 Ara); hata ayıklamayla kurma ikinci yol: Play Store'u olmayan TV, Katman modu ya da
+    // telefonun TV uygulamasını kendisi açması için. Güncellemeden ya da hata ayıklamayla kurulmuş TV'den gelindiyse açık.
+    var debugPath by remember { mutableStateOf(AndroidTvSetup.opensDebugPath(preset != null, known != null)) }
     val working = state is AndroidState.Working
     val logFile = remember { File(context.filesDir, "tvinstall.log") }
 
@@ -200,8 +204,7 @@ internal fun AndroidTvInstallScreen(onBack: () -> Unit, onDone: () -> Unit, bran
                         pairing = chosenPairing,
                         progress = { step -> main.post { if (state is AndroidState.Working) state = AndroidState.Working(step) } },
                         log = InstallLog(logFile),
-                        // TV'de Play sayfası açılmaz: Play'deki sürüm geride, Play kopyası başka anahtarla imzalı (güncelleme
-                        // döngüsü, 16 Ara). APK ile kurulur.
+                        // İlk kurulum APK ile; Play'den kurulmuş kopyanın güncellemesinde TV'de Play sayfası açılır (installCore).
                     ).ensureInstalled({ apk.readBytes() }, version, allowReplace)
                     try {
                         target.first to try {
@@ -258,11 +261,24 @@ internal fun AndroidTvInstallScreen(onBack: () -> Unit, onDone: () -> Unit, bran
 
     ScreenScaffold(top = { TopBar(onBack = onBack) }, ambient = true, bottom = {
         if (state is AndroidState.Done) PrimaryButton(stringResource(R.string.tvinstall_go_home), onClick = onDone)
+        // Play Store yolu: TV uygulamasını kullanıcı TV'de kurar; telefon yalnız altyazıyı TV'ye yollamaya geçer.
+        else if (!debugPath) PrimaryButton(stringResource(R.string.tvinstall_android_play_done)) {
+            TvAppUpdate.installedFromStore()
+            onDone()
+        }
         else PrimaryButton(stringResource(if (state is AndroidState.Failed) R.string.tvinstall_retry else R.string.tvinstall_button),
             enabled = !working && address.isNotBlank() && !TvAddress.isPhoneAddress(address, phoneIp), busy = working) { install() }
     }) {
         Heading(stringResource(R.string.tvinstall_title), stringResource(R.string.tvinstall_android_body))
         if (!working) brandPicker()
+        InstallSteps(stringResource(R.string.tvinstall_android_play_title), listOf(stringResource(R.string.tvinstall_android_play_step1),
+            stringResource(R.string.tvinstall_android_play_step2), stringResource(R.string.tvinstall_android_play_step3)))
+        NoteTile(stringResource(R.string.tvinstall_android_play_note), Tokens.Color.secondary)
+        if (!debugPath) {
+            SecondaryButton(stringResource(R.string.tvinstall_android_debug_open), Modifier.fillMaxWidth()) { debugPath = true }
+            return@ScreenScaffold
+        }
+        SectionTitle(stringResource(R.string.tvinstall_android_debug_title))
         NoteTile(stringResource(R.string.tvinstall_android_supported), Tokens.Color.secondary)
 
         InstallListTitle(stringResource(R.string.tvinstall_android_tvs), searching = candidates == null)

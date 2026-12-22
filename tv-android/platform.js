@@ -103,6 +103,10 @@
   window.COUCHSUBS_PLATFORM = {
     backKey: 4,
 
+    // Uygulamanın kurulduğu mağaza: Google Play'den kurulduysa 'play' (TvPage.installSource). Ortak sayfa bunu altyazı akışında
+    // bildirir; eski Play kopyasında "TV uygulaması eski" notu "Play Store'dan güncelleyin" der (22 Ara). Eski uygulamada yok.
+    appStore: (bridge.installSource && bridge.installSource()) || '',
+
     // Dublaj <audio> ile çalınır (LG ve Samsung'da Web Audio): HDMI'yi TvView gösterdiği için karışmaz, yukarıdaki
     // sarmalayıcı da sesi arka planda susturabilir.
     speechElement: true,

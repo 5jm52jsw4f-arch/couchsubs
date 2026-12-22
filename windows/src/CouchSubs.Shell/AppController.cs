@@ -348,7 +348,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         _ = RefreshTvAppAsync();
     });
 
-    private void OnTvAppVersion(string version, string host) => post(() => TvAppReported(version, host));
+    private void OnTvAppVersion(string version, string host)
+    {
+        var fromPlay = server.TvAppFromPlay;
+        post(() => TvAppReported(version, host, fromPlay));
+    }
 
     /// <summary>
     /// Samsung TV, uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor (Anynet+ / HDMI-CEC, CS-NP2RR2; bkz.
@@ -409,7 +413,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private string? lastOtherTvReport;
 
     /// <summary>Ana ekranda "TV uygulamasını güncelle" görünür.</summary>
-    public bool ShowTvAppUpdate => HasTv && tvAppOutdated is not null;
+    /// <summary>Play'den kurulmuş TV uygulamasında düğme yok: güncelleme TV'deki Play Store'dan (durum satırı söyler).</summary>
+    public bool ShowTvAppUpdate => HasTv && tvAppOutdated is { FromPlay: false };
 
     /// <summary>Bu bilgisayardaki TV paketinin sürümü (seçili TV'nin markası için); paket yoksa null.</summary>
     private string? BundledVersionForTv => tv is not { } target ? null
@@ -426,7 +431,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// çalışılıyor ve kurulum önerisi kalkmıyordu (X, beta.105). Öneriler yalnız seçili TV'yi ilgilendirir; bir TV uygulaması
     /// bağlanınca "uygulama yok" bilgisi kalkar (yeniden kurma istendiyse kalır). Mac, iPhone ve Android ile aynı.
     /// </remarks>
-    public void TvAppReported(string version, string host = "")
+    /// <param name="fromPlay">TV uygulaması Google Play'den kurulmuş (TV 0.9.149+ akışta bildirir): güncellemesi TV'deki Play
+    /// Store'dan yapılır, bu bilgisayar kurmayı denemez (22 Ara).</param>
+    public void TvAppReported(string version, string host = "", bool fromPlay = false)
     {
         runningTvAppVersion = version;
         ShareLatestTvAppVersion();
@@ -449,8 +456,14 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
         var installed = version.Length == 0 ? Shell.TvAppOutdated.Unreported : version;
         var first = tvAppOutdated is null;
-        TvAppOutdated = new TvAppOutdated(installed, bundled);
+        var play = fromPlay && tv?.Brand == TvBrand.AndroidTv;
+        TvAppOutdated = new TvAppOutdated(installed, bundled, play);
         if (!first) return;
+        if (play)
+        {
+            SubtitleLog.Write($"TV uygulaması eski: TV {installed} (Google Play'den), bu bilgisayardaki paket {bundled}; TV'deki Play Store'dan güncellenmesi bekleniyor.");
+            return;
+        }
         // Sessiz güncelleme en çok saatte bir denenir: bağlantı her kopup geldiğinde (uyarı bağlantı kalkınca düşer)
         // başarısız kurulum yeniden denenmesin (Mac ile aynı).
         if (lastTvAppAutoUpdate is { } last && DateTime.UtcNow - last < TvAppAutoUpdateInterval)
@@ -1097,6 +1110,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public string TvStatusText => !HasTv ? text["Not set up"]
         : tvAppOutdated is { } stale && tvAppStaleRunning
             ? text.Format("CouchSubs on the TV is still running an old version (%@). On the TV, close CouchSubs and open it again.", stale.Installed)
+        : tvAppOutdated is { FromPlay: true } played
+            ? text.Format("TV app is out of date (%@). Update it from the Play Store on the TV: search for “CouchSubs” and choose Update.", played.Installed)
         : tvAppOutdated is { } outdated ? text.Format("TV app is out of date (%@ → %@)", outdated.Installed, outdated.Bundled)
         : tvClients > 0 ? text["Connected"]
         // TV'nin adresi sessizse "TV uygulaması bekleniyor" yanlış olur: TV yeniden aranırken bu söylenir.

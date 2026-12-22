@@ -170,20 +170,31 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
             await GrantOverlayAsync(adb, cancellationToken);
             return (installed, false);
         }
-        // Play sayfasına yönlendirme kapalı (PlayListed verilmiyor): Play'deki sürüm hep geride kalıyor ve Play kopyası başka
-        // anahtarla imzalı; Play'den kurulunca TV eski sürümde kalıp her açılışta "güncelle" deniyordu (16 Ara).
+        // Play'den kurulmuş (Play imzalı) eski kopya kaldırılmaz, üstüne APK kurulmaz (22 Ara: Google TV'de TV uygulaması TV'nin
+        // Play Store'undan kurulur). Güncellemesi de Play'den: PlayUpdate ("TV'deki Play Store'dan güncelleyin"). OpenPlayStore
+        // verilirse önce TV'de Play sayfası açılıp güncellenmesi beklenir (telefonların kurulum ekranındaki gibi). Masaüstü bunu
+        // vermez: güncelleme TV uygulaması bağlanınca kendiliğinden de deneniyor, oyun sırasında TV'de Play açılmasın.
+        // Kullanıcı "Kaldırıp Kur" derse (ReplaceForeign; Katman modu yalnız bu APK'da) kopya kaldırılıp APK kurulur.
+        if (playCopy && !ReplaceForeign)
+        {
+            if (OpenPlayStore && await InstallFromPlayAsync(adb, installed, true, cancellationToken, force: true) is { } updated)
+                return (updated, true);
+            throw new AndroidInstallException(AndroidInstallError.PlayUpdate,
+                $"TV'deki CouchSubs TV {installed} Google Play'den (Play imzası {PlaySignature}); TV'deki Play Store'dan güncellenmeli");
+        }
+        // İlk kurulum ve bizim APK'mızın güncellemesi APK ile (PlayListed verilmiyor): bu yolu seçen kullanıcı hata ayıklamayı
+        // açmış (Play Store'u olmayan TV ya da Katman modu); Play kopyasında Katman modu yok.
         if (await InstallFromPlayAsync(adb, installed, InstalledFromPlay(dumpsys), cancellationToken) is { } fromPlay)
             return (fromPlay, true);
         // Güncellemede TV'de çalışan eski uygulama önce kapatılır (am force-stop); kurulumdan sonra temiz açılır.
         if (installed is not null) await ForceStopAsync(adb, Stall, cancellationToken);
-        // Play'den kurulmuş (Play imzalı) eski kopya: APK'mız onun üstüne kurulamaz. Kendi uygulamamız olduğu için sorulmadan
-        // kaldırılıp bu sürüm kurulur; TV uygulamasının ayarları (giriş, görüntü modu) sıfırlanır.
+        // Kullanıcı onayıyla Play kopyası kaldırılıp bu sürüm kurulur; TV uygulamasının ayarları (giriş, görüntü modu) sıfırlanır.
         if (playCopy)
         {
             Stall?.Enter("uninstalling");
             var removed = await adb.RunAsync($"shell:pm uninstall {PackageName}", cancellationToken: cancellationToken);
-            Log?.Invoke($"Android TV: CouchSubs TV {installed} Google Play'den (Play imzası {PlaySignature}); bu sürüm onun üstüne " +
-                $"kurulamaz, Play kopyası kaldırılıp {version} kuruluyor: {removed.Trim()}");
+            Log?.Invoke($"Android TV: CouchSubs TV {installed} Google Play'den (Play imzası {PlaySignature}); kullanıcı onayladı, Play " +
+                $"kopyası kaldırılıp {version} kuruluyor: {removed.Trim()}");
         }
         Stall?.Enter("installing");
         await InstallAsync(adb, apkPath, ReplaceForeign || IsOurs(dumpsys) || playCopy, cancellationToken);
@@ -193,6 +204,12 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
         await StartFreshAsync(adb, LaunchParams, null, cancellationToken);
         return (version, true);
     }
+
+    /// <summary>
+    /// Play'den kurulmuş eski kopyada TV'de Play sayfası açılıp güncellenmesi beklensin mi (yalnız kullanıcının başlattığı
+    /// kurulumda anlamlı). Verilmezse <see cref="AndroidInstallError.PlayUpdate"/> hemen döner.
+    /// </summary>
+    public bool OpenPlayStore { get; init; }
 
     /// <summary>Kurulumun bekçisi (AndroidTvApp verir); adımların süresini ölçer, takılınca bağlantıyı kapatır.</summary>
     internal TvStall? Stall { get; set; }

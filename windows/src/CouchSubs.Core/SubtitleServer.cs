@@ -445,6 +445,18 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
         get { lock (gate) return tvAppVersion; }
     }
 
+    private bool tvAppFromPlay;
+
+    /// <summary>Son bağlanan TV uygulaması Google Play'den kurulmuş (<c>/events?store=play</c>; TV 0.9.149+, Android TV). Mac,
+    /// iPhone ve Android ile aynı.</summary>
+    public bool TvAppFromPlay
+    {
+        get { lock (gate) return tvAppFromPlay; }
+    }
+
+    /// <summary><c>store</c> parametresi Google Play mi.</summary>
+    public static bool IsPlayStore(string? value) => string.Equals(value?.Trim(), "play", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Bu bilgisayarın paketindeki TV uygulamasının sürümü: <c>link</c> olayının <c>latest</c> alanıyla TV'ye bildirilir.
     /// TV'deki uygulama bundan eskiyse TV'nin paneli "TV uygulaması eski" der (GitHub #1199: LG'de 0.9.71 kalmıştı,
@@ -1234,7 +1246,12 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
                 if (!obs)
                 {
                     var version = ParseTvAppVersion(request.Parameter("v"));
-                    lock (gate) tvAppVersion = version;
+                    lock (gate)
+                    {
+                        tvAppVersion = version;
+                        // Google Play'den kurulmuş Android TV uygulaması (TV 0.9.149+): güncellemesi TV'deki Play Store'dan.
+                        tvAppFromPlay = IsPlayStore(request.Parameter("store"));
+                    }
                     unreported = version.Length == 0;
                     var peer = tcp.Client.RemoteEndPoint is System.Net.IPEndPoint reporter ? SubtitleAccess.TvHost(reporter.Address) : "";
                     // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).

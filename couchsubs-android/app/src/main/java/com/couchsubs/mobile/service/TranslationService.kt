@@ -945,7 +945,8 @@ class TranslationService : Service() {
         subtitleServer.onLegacyClient = { LiveState.update { it.copy(legacyTv = true) }; Log.i(TAG, "TV uygulamasını güncelleyin; geçiş bağlantısı.") }
         // TV uygulaması sürümünü akışla bildirir; eskiyse ana ekran "TV uygulamasını güncelle" der (#884, #891).
         subtitleServer.onTvAppVersion = { version, host ->
-            runCatching { com.couchsubs.mobile.tv.TvAppUpdate.reported(applicationContext, version, host) }
+            runCatching { com.couchsubs.mobile.tv.TvAppUpdate.reported(applicationContext, version, host,
+                subtitleServer.tvAppFromPlay) }
                 .onFailure { Log.w(TAG, "TV uygulaması sürümü işlenemedi: ${it.message}") }
         }
         // Telefondaki TV paketinin sürümü `link` olayıyla TV'ye gider; TV daha eskiyse paneli "TV uygulaması eski" der

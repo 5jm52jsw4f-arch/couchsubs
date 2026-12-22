@@ -389,8 +389,35 @@ struct AndroidTVInstallSection: View {
     @State private var offerWireless = false
     @State private var started = false
 
+    /// Kullanıcı "Play Store yok mu? Hata ayıklamayla kur"a bastı.
+    @State private var showDebug = false
+
+    /// Önerilen yol TV'nin Play Store'u (22 Ara); hata ayıklama bölümü güncellemeden ya da hata ayıklamayla kurulmuş TV'den
+    /// gelindiyse açık başlar (Android'deki AndroidTvSetup.opensDebugPath ile aynı).
+    private var debugPath: Bool {
+        AndroidTVSetup.opensDebugPath(fromUpdate: update != nil, hasInstalledTV: model.installedTVApp?.brand == .androidTV) || showDebug
+    }
+
     var body: some View {
-        InstallIntro(body1: TVText.androidBody, note: TVText.androidNote)
+        InstallIntro(body1: TVText.androidBody, note: TVText.androidPlayNote)
+        InstallSteps(title: TVText.androidPlayTitle, steps: [TVText.androidPlayStep1, TVText.androidPlayStep2, TVText.androidPlayStep3])
+        if debugPath {
+            debugSection
+        } else {
+            Button(TVText.androidDebugOpen) { showDebug = true }.buttonStyle(.mobileSecondary)
+            Button(TVText.androidPlayDone) {
+                model.tvAppInstalledFromStore()
+                onDone()
+            }
+            .buttonStyle(.mobilePrimary)
+        }
+    }
+
+    @ViewBuilder private var debugSection: some View {
+        Group {
+            SectionTitle(LocalizedStringKey(TVText.androidDebugTitle))
+            Text(verbatim: TVText.androidNote).dsMuted()
+        }
         InstallListTitle(text: TVText.androidTvs, searching: candidates == nil)
         if let candidates {
             if candidates.isEmpty { MobileNote(text: TVText.androidNone) }
@@ -638,8 +665,13 @@ struct TVAppUpdateTile: View {
                 MobileTileIcon(symbol: "arrow.triangle.2.circlepath", tint: .accent)
                 Text(verbatim: TVText.updateTitle).font(Mobile.TypeScale.headline)
             }
-            Text(verbatim: TVText.updateVersions(update.installed, update.bundled)).font(Mobile.TypeScale.caption).foregroundStyle(Mobile.Palette.secondary)
-            Button(TVText.updateButton, action: action).buttonStyle(.mobileSecondary)
+            // Play'den kurulmuş TV uygulaması (TV 0.9.149+ bildirir) TV'deki Play Store'dan güncellenir; telefon kurmayı önermez.
+            if update.fromPlay {
+                Text(verbatim: TVText.updatePlay(update.installed)).font(Mobile.TypeScale.caption).foregroundStyle(Mobile.Palette.secondary)
+            } else {
+                Text(verbatim: TVText.updateVersions(update.installed, update.bundled)).font(Mobile.TypeScale.caption).foregroundStyle(Mobile.Palette.secondary)
+                Button(TVText.updateButton, action: action).buttonStyle(.mobileSecondary)
+            }
         }
     }
 }

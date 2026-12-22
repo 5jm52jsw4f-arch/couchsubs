@@ -451,8 +451,7 @@ public sealed class LiveServices : IAppServices
             OnApprovalNeeded = Approve,
             LaunchParams = launchParams,
             ReplaceForeign = replaceForeign,
-            // TV'de Play sayfası açılmaz (PlayListed verilmez): Play'deki sürüm geride, Play kopyası başka anahtarla
-            // imzalı; Play'den kurulunca TV eski sürümde kalıp hep "güncelle" deniyordu (16 Ara). APK ile kurulur.
+            // İlk kurulum APK ile (PlayListed verilmez); Play'den kurulmuş kopyanın güncellemesinde TV'de Play sayfası açılır.
             OnPlayOpened = () => onEvent(new TvInstallEvent(TvInstallEventKind.Progress, Step: "play")),
         };
         try
@@ -473,6 +472,7 @@ public sealed class LiveServices : IAppServices
                 AndroidInstallError.ForeignApp => DevModeError.ForeignApp,
                 AndroidInstallError.NotPaired => DevModeError.NotPaired,
                 AndroidInstallError.PairingFailed => DevModeError.PairingFailed,
+                AndroidInstallError.PlayUpdate => DevModeError.PlayUpdate,
                 _ => DevModeError.InstallFailed,
             }, error.Message);
         }

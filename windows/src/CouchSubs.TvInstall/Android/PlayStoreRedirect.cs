@@ -21,6 +21,9 @@ public sealed partial class AndroidTvInstaller
 
     public TimeSpan PlayWait { get; init; } = TimeSpan.FromMinutes(4);
 
+    /// <summary>Play beklemesinde TV'ye sürüm sorma aralığı (testlerde kısaltılır).</summary>
+    public TimeSpan PlayPoll { get; init; } = TimeSpan.FromSeconds(3);
+
     /// <summary>Play sayfası 200 dönüyor mu? Ağ yoksa false.</summary>
     public static async Task<bool> IsListedOnPlayAsync(CancellationToken cancellationToken = default)
     {
@@ -41,10 +44,14 @@ public sealed partial class AndroidTvInstaller
 
     internal static bool InstalledFromPlay(string dumpsys) => dumpsys.Contains("installerPackageName=" + PlayStorePackage);
 
-    /// <summary>Play'den kurar ve açar; Play yolu yoksa ya da süre dolarsa null (APK ile kurulur).</summary>
-    private async Task<string?> InstallFromPlayAsync(AdbConnection adb, string? before, bool fromPlay, CancellationToken cancellationToken)
+    /// <summary>
+    /// Play'den kurar ve açar; Play yolu yoksa ya da süre dolarsa null. <paramref name="force"/>: Play kopyasının güncellemesi
+    /// (<see cref="PlayListed"/>'e bakılmaz; süre dolarsa kullanıcıdan TV'deki Play Store'dan güncellemesi istenir).
+    /// </summary>
+    private async Task<string?> InstallFromPlayAsync(AdbConnection adb, string? before, bool fromPlay, CancellationToken cancellationToken,
+        bool force = false)
     {
-        if (PlayListed is null || !await PlayListed(cancellationToken)) return null;
+        if (!force && (PlayListed is null || !await PlayListed(cancellationToken))) return null;
         if (!fromPlay)
         {
             var packages = await adb.RunAsync($"shell:pm list packages {PlayStorePackage}", cancellationToken: cancellationToken);
@@ -52,6 +59,7 @@ public sealed partial class AndroidTvInstaller
         }
         var opened = await adb.RunAsync($"shell:am start -a android.intent.action.VIEW -d market://details?id={PackageName}",
             cancellationToken: cancellationToken);
+        Log?.Invoke($"Android TV: Play sayfası açılıyor: {opened.Trim()}");
         if (opened.Contains("Error", StringComparison.OrdinalIgnoreCase)) return null;
         // Kullanıcı TV'de Yükle'ye basacak: bu adımın süre sınırı Play beklemesidir, bekçi durur.
         Stall?.Enter("play");
@@ -59,15 +67,18 @@ public sealed partial class AndroidTvInstaller
         var deadline = DateTime.UtcNow + PlayWait;
         while (DateTime.UtcNow < deadline)
         {
-            await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+            await Task.Delay(PlayPoll, cancellationToken);
             var now = VersionFromDumpsys(await adb.RunAsync($"shell:dumpsys package {PackageName}", cancellationToken: cancellationToken));
             if (now is not null && now != before)
             {
+                Log?.Invoke($"Android TV: Play'den kuruldu: {now}");
                 await GrantOverlayAsync(adb, cancellationToken);
                 await adb.RunAsync(StartCommand(LaunchParams), cancellationToken: cancellationToken);
                 return now;
             }
         }
+        Log?.Invoke(force ? $"Android TV: Play'den {PlayWait.TotalSeconds:0} sn içinde güncellenmedi; kullanıcıdan TV'deki Play Store'dan güncellemesi isteniyor."
+            : $"Android TV: Play'den {PlayWait.TotalSeconds:0} sn içinde kurulmadı; APK ile kuruluyor.");
         return null;
     }
 }

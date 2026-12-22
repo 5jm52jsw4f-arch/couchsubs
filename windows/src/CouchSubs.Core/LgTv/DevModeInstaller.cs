@@ -58,6 +58,9 @@ public enum DevModeError
     /// <summary>Android 11+ kablosuz hata ayıklama: eşleme kodu yanlış ya da TV'deki eşleme penceresi kapandı. Mac pairingFailed,
     /// telefonlardaki PAIRING_FAILED.</summary>
     PairingFailed,
+    /// <summary>Android TV: TV'deki CouchSubs Google Play'den kurulmuş ve eski; kaldırılmaz, güncellemesi TV'deki Play Store'dan
+    /// yapılır (22 Ara). Mac playUpdate, telefonlardaki REPLACE_NEEDED + Play kopyası.</summary>
+    PlayUpdate,
 }
 
 /// <param name="detail">Sorunu bulmak için ayrıntı (komut çıktısı gibi); hata günlüğüne yazılır, kullanıcıya gösterilmez.</param>

@@ -36,8 +36,11 @@ sealed interface TvAppStatus {
     /** Henüz bakılmadı ya da TV'ye ulaşılamadı (geliştirici modu kapalı, TV kapalı). */
     data object Unknown : TvAppStatus
     data class UpToDate(val version: String) : TvAppStatus
-    /** TV'deki sürüm telefondakinden eski: ana ekran güncellemeyi önerir. */
-    data class Outdated(val tv: InstalledTv, val installed: String, val bundled: String) : TvAppStatus
+    /**
+     * TV'deki sürüm telefondakinden eski: ana ekran güncellemeyi önerir. [fromPlay]: TV uygulaması Google Play'den kurulmuş
+     * (TV 0.9.149+ akışta `store=play` bildirir); güncelleme TV'deki Play Store'dan yapılır, telefon kurmayı önermez.
+     */
+    data class Outdated(val tv: InstalledTv, val installed: String, val bundled: String, val fromPlay: Boolean = false) : TvAppStatus
     /** LG: paket güncel ama açık uygulama kapatıp açtıktan sonra da eski sürümde (beta.89): "TV'de kapatıp yeniden açın". */
     data class RunningStale(val tv: InstalledTv, val running: String, val installed: String) : TvAppStatus
 }
@@ -80,6 +83,16 @@ object TvAppUpdate {
         state.value = tv.version?.takeIf { it.isNotEmpty() }?.let { TvAppStatus.UpToDate(it) } ?: TvAppStatus.Unknown
     }
 
+    /**
+     * Android TV uygulaması TV'nin Play Store'undan kuruldu (kurulum ekranındaki önerilen yol): telefon TV'ye bağlanıp kurmadı,
+     * TV kaydı yok. Altyazı TV'ye gider ve kurulum biter; TV uygulaması telefonu ağda kendisi bulur.
+     */
+    fun installedFromStore() {
+        val settings = Services.settings
+        if (!settings.target.showsOnTv) settings.target = SubtitleTarget.TV
+        settings.onboarded = true
+    }
+
     /** Eşli TV kaldırıldı: sürüm önerisi de kalkar. */
     fun forget() {
         pending = null
@@ -98,7 +111,7 @@ object TvAppUpdate {
      * uygulaması bağlanınca bildirdiği sürüm kayıtlı TV'ninki sanılıyor, kayıtlı TV için güncelleme öneriliyor ve kayıttaki
      * sürüm değişiyordu (X, beta.105). Öneri yalnız kayıtlı TV'yi ilgilendirir. Mac, iPhone ve Windows ile aynı.
      */
-    fun reported(context: Context, version: String, host: String = "") {
+    fun reported(context: Context, version: String, host: String = "", fromPlay: Boolean = false) {
         runningVersion = version
         val tv = Services.settings.installedTv ?: return
         if (!concernsInstalled(tv, host, version) { line -> InstallLog(File(context.filesDir, "tvinstall.log")).write(line) }) {
@@ -110,7 +123,7 @@ object TvAppUpdate {
         }
         if (tv.brand == TvBrand.LG && lgRunningReported(context, tv, version)) return
         val bundled = bundledVersion(context, tv.brand) ?: return
-        state.value = decide(tv, version, bundled) ?: return
+        state.value = decide(tv, version, bundled, fromPlay) ?: return
         if (version.isNotEmpty() && tv.version != version) Services.settings.installedTv = tv.copy(version = version)
     }
 
@@ -193,10 +206,10 @@ object TvAppUpdate {
     }
 
     /** Akışla bildirilen sürüme göre öneri; boş paket sürümünde null (karar verilmez). */
-    fun decide(tv: InstalledTv, reported: String, bundled: String): TvAppStatus? = when {
+    fun decide(tv: InstalledTv, reported: String, bundled: String, fromPlay: Boolean = false): TvAppStatus? = when {
         bundled.isEmpty() -> null
         com.couchsubs.mobile.core.SubtitleServer.isTvAppOutdated(reported, bundled) ->
-            TvAppStatus.Outdated(tv, reported.ifEmpty { UNREPORTED }, bundled)
+            TvAppStatus.Outdated(tv, reported.ifEmpty { UNREPORTED }, bundled, fromPlay && tv.brand == TvBrand.ANDROID_TV)
         else -> TvAppStatus.UpToDate(reported)
     }
 

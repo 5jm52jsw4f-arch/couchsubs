@@ -233,6 +233,9 @@ class SubtitleServer(
         fun legacyClearHoldMs(textLength: Int): Long = minOf(5000, 2000 + 60 * maxOf(0, textLength)).toLong()
 
         /** `v` parametresi: yalnız rakam ve nokta, en çok 20 karakter; yoksa ya da bozuksa boş (eski TV sayılır). */
+        /** `/events?store=` değeri Google Play mi (TV uygulamasının kurulduğu yer; Mac, iPhone ve Windows ile aynı). */
+        fun isPlayStore(value: String?): Boolean = value?.trim()?.lowercase() == "play"
+
         fun tvAppVersion(value: String?): String =
             value?.takeIf { it.isNotEmpty() && it.length <= 20 && it.all { c -> c in '0'..'9' || c == '.' } } ?: ""
 
@@ -654,6 +657,9 @@ class SubtitleServer(
      * hiç "TV uygulamasını güncelle" çıkmıyordu (GitHub #884, #891). Windows ve Mac/iPhone ile aynı.
      */
     @Volatile var tvAppVersion: String? = null
+
+    /** Son bağlanan TV uygulaması Google Play'den kurulmuş (akışta `store=play`; TV 0.9.149+, Android TV). */
+    @Volatile var tvAppFromPlay: Boolean = false
         private set
 
     /** TV uygulaması altyazı akışına her bağlandığında bildirdiği sürümle (boş: eski TV uygulaması) çağrılır (sunucunun iş parçacığında). */
@@ -1105,6 +1111,8 @@ class SubtitleServer(
                     if (!obs) {
                         val version = tvAppVersion(request.parameter("v"))
                         tvAppVersion = version
+                        // Google Play'den kurulmuş Android TV uygulaması (TV 0.9.149+): güncellemesi TV'deki Play Store'dan.
+                        tvAppFromPlay = isPlayStore(request.parameter("store"))
                         unreported = version.isEmpty()
                         val peer = SubtitleAccess.tvHost(socket.inetAddress)
                         // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).

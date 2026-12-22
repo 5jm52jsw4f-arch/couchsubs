@@ -79,6 +79,8 @@ struct TVAppUpdate: Equatable {
     let port: UInt16?
     let installed: String
     let bundled: String
+    /// TV uygulaması Google Play'den kurulmuş (TV 0.9.149+ bildirir): güncellemesi TV'deki Play Store'dan, telefon kurmayı önermez.
+    var fromPlay = false
 }
 
 /// TV'deki CouchSubs sürümünü sessizce okur (kurmadan, TV'de pencere açmadan). Ulaşılamazsa nil.

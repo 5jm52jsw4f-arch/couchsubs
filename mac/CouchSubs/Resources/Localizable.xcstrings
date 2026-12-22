@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Recommended: install from the TV's Play Store": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Recommended: install from the TV's Play Store"}}, "tr": {"stringUnit": {"state": "translated", "value": "Önerilen: TV'nin Play Store'undan kurun"}}}},
+    "On the TV, open the Play Store, search for “CouchSubs”, press Install and open the app. It finds this computer by itself and the Play Store brings the updates; no debugging is needed.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "On the TV, open the Play Store, search for “CouchSubs”, press Install and open the app. It finds this computer by itself and the Play Store brings the updates; no debugging is needed."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'de Play Store'u açın, “CouchSubs” diye aratın, Yükle'ye basın ve uygulamayı açın. Uygulama bu bilgisayarı kendisi bulur, güncellemeleri Play Store getirir; hata ayıklama gerekmez."}}}},
+    "No Play Store on the TV, or want Overlay mode (the TV app from the Play Store does not have it)? Turn on debugging and CouchSubs installs it from this computer:": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No Play Store on the TV, or want Overlay mode (the TV app from the Play Store does not have it)? Turn on debugging and CouchSubs installs it from this computer:"}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'de Play Store yok mu ya da Katman modunu mu istiyorsunuz (Play Store'dan kurulan TV uygulamasında yok)? Hata ayıklamayı açın, CouchSubs uygulamayı bu bilgisayardan kursun:"}}}},
+    "TV app is out of date (%@). Update it from the Play Store on the TV: search for “CouchSubs” and choose Update.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "TV app is out of date (%@). Update it from the Play Store on the TV: search for “CouchSubs” and choose Update."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV uygulaması eski (%@). TV'deki Play Store'dan güncelleyin: “CouchSubs”u aratıp Güncelle'yi seçin."}}}},
+    "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and choose Update (a new version can take a few hours to show up on Play). Only the TV app this computer installs has Overlay mode: if you want it, uninstall CouchSubs on the TV (Settings › Apps › See all apps › CouchSubs › Uninstall) and install it here again.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and choose Update (a new version can take a few hours to show up on Play). Only the TV app this computer installs has Overlay mode: if you want it, uninstall CouchSubs on the TV (Settings › Apps › See all apps › CouchSubs › Uninstall) and install it here again."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'deki CouchSubs Google Play'den kurulmuş; güncellemesi de TV'deki Play Store'dan yapılır. TV'de Play Store'u açın, “CouchSubs”u aratın ve Güncelle'yi seçin (yeni sürüm Play'de birkaç saat sonra görünebilir). Katman modu yalnız bu bilgisayarın kurduğu TV uygulamasında var: isterseniz TV'de CouchSubs'ı kaldırın (Ayarlar › Uygulamalar › Tüm uygulamalar › CouchSubs › Kaldır) ve burada yeniden kurun."}}}},
+    "Update It From the TV's Play Store": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Update It From the TV's Play Store"}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'deki Play Store'dan Güncelleyin"}}}},
+    "If you installed the TV app from the Play Store on the TV, update it from the Play Store too; no debugging is needed.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "If you installed the TV app from the Play Store on the TV, update it from the Play Store too; no debugging is needed."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV uygulamasını TV'nin Play Store'undan kurduysanız güncellemesini de Play Store'dan yapın; hata ayıklama gerekmez."}}}},
+    "Install the CouchSubs TV app on your Android TV or Google TV. The easiest way is the TV's own Play Store; on TVs without the Play Store this phone installs it with debugging. The phone and the TV must be on the same Wi-Fi.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Install the CouchSubs TV app on your Android TV or Google TV. The easiest way is the TV's own Play Store; on TVs without the Play Store this phone installs it with debugging. The phone and the TV must be on the same Wi-Fi."}}, "tr": {"stringUnit": {"state": "translated", "value": "CouchSubs TV uygulamasını Android TV ya da Google TV'nize kurun. En kolayı TV'nin kendi Play Store'u; Play Store'u olmayan TV'lerde bu telefondan hata ayıklamayla kurulur. Telefon ve TV aynı Wi-Fi'da olmalı."}}}},
+    "1. Open the Play Store on the TV and search for “CouchSubs”.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "1. Open the Play Store on the TV and search for “CouchSubs”."}}, "tr": {"stringUnit": {"state": "translated", "value": "1. TV'de Play Store'u açın ve “CouchSubs” diye aratın."}}}},
+    "2. Choose CouchSubs: Turkish Subtitles and press Install.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "2. Choose CouchSubs: Turkish Subtitles and press Install."}}, "tr": {"stringUnit": {"state": "translated", "value": "2. CouchSubs: Türkçe Altyazı'yı seçin ve Yükle'ye basın."}}}},
+    "3. Open CouchSubs on the TV. With the phone and the TV on the same Wi-Fi, start translating on this phone; the TV app finds the phone by itself. If the TV asks to connect, approve it on the phone.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "3. Open CouchSubs on the TV. With the phone and the TV on the same Wi-Fi, start translating on this phone; the TV app finds the phone by itself. If the TV asks to connect, approve it on the phone."}}, "tr": {"stringUnit": {"state": "translated", "value": "3. CouchSubs'ı TV'de açın. Telefon ve TV aynı Wi-Fi'dayken çeviriyi bu telefonda başlatın; TV uygulaması telefonu kendisi bulur. TV bağlanmak isterse telefonda onaylayın."}}}},
+    "The Play Store on the TV brings the updates; no debugging is needed. The TV app installed from the Play Store has no Overlay mode: for subtitles over the TV's own HDMI picture (or for the phone to open the TV app by itself), use the debugging way below.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The Play Store on the TV brings the updates; no debugging is needed. The TV app installed from the Play Store has no Overlay mode: for subtitles over the TV's own HDMI picture (or for the phone to open the TV app by itself), use the debugging way below."}}, "tr": {"stringUnit": {"state": "translated", "value": "Güncellemeleri TV'deki Play Store getirir; hata ayıklama gerekmez. Play Store'dan kurulan TV uygulamasında Katman modu yok: TV'nin kendi HDMI ekranı üstünde altyazı (ya da telefonun TV uygulamasını kendisi açması) için aşağıdaki hata ayıklama yolunu kullanın."}}}},
+    "Installed on the TV, continue": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Installed on the TV, continue"}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'de kurdum, devam"}}}},
+    "No Play Store? Install with debugging": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No Play Store? Install with debugging"}}, "tr": {"stringUnit": {"state": "translated", "value": "Play Store yok mu? Hata ayıklamayla kurun"}}}},
+    "Install with debugging (TVs without the Play Store, Overlay mode)": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Install with debugging (TVs without the Play Store, Overlay mode)"}}, "tr": {"stringUnit": {"state": "translated", "value": "Hata ayıklamayla kurun (Play Store'u olmayan TV'ler, Katman modu)"}}}},
+    "The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen. If you installed the TV app from the Play Store, update it from the Play Store on the TV too; no debugging is needed.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen. If you installed the TV app from the Play Store, update it from the Play Store on the TV too; no debugging is needed."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV yanıt vermedi. TV'nin açık ve bu telefonla aynı Wi-Fi'da olduğundan, geliştirici seçeneklerinde hata ayıklamanın açık olduğundan emin olun. Kablosuz hata ayıklamada port her açılışta değişir; ekrandakini yazın. TV uygulamasını Play Store'dan kurduysanız güncellemesini de TV'deki Play Store'dan yapın; hata ayıklama gerekmez."}}}},
+    "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and press Update (a new version can take a few hours to show up on Play). If you want the version this phone installs (only it has Overlay mode), the button below removes the TV's copy and installs it; the TV app's settings are deleted.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and press Update (a new version can take a few hours to show up on Play). If you want the version this phone installs (only it has Overlay mode), the button below removes the TV's copy and installs it; the TV app's settings are deleted."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'deki CouchSubs Google Play'den kurulmuş; güncellemesi de TV'deki Play Store'dan yapılır. TV'de Play Store'u açın, “CouchSubs”u aratın ve Güncelle'ye basın (yeni sürüm Play'de birkaç saat sonra görünebilir). Bu telefonun kurduğu sürümü (Katman modu yalnız onda var) isterseniz aşağıdaki düğme TV'deki kopyayı kaldırıp onu kurar; TV uygulamasının ayarları silinir."}}}},
+    "CouchSubs on the TV is %@ and was installed from Google Play. Open the Play Store on the TV, search for “CouchSubs” and press Update.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "CouchSubs on the TV is %@ and was installed from Google Play. Open the Play Store on the TV, search for “CouchSubs” and press Update."}}, "tr": {"stringUnit": {"state": "translated", "value": "TV'deki CouchSubs %@ ve Google Play'den kurulmuş. TV'de Play Store'u açıp “CouchSubs”u aratın ve Güncelle'ye basın."}}}},
     "Tight cover (no padding)": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Tight cover (no padding)"}}, "tr": {"stringUnit": {"state": "translated", "value": "Sıkı örtü (iç boşluksuz)"}}}},
     "The box fits the English line exactly; the text sits close to the edge.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The box fits the English line exactly; the text sits close to the edge."}}, "tr": {"stringUnit": {"state": "translated", "value": "Kutu İngilizce satıra tam oturur; yazı kenara yakın durur."}}}},
     "Game packs are only used for English games.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Game packs are only used for English games."}}, "tr": {"stringUnit": {"state": "translated", "value": "Oyun paketleri yalnız İngilizce oyunda kullanılır."}}}},
@@ -13814,22 +13832,6 @@
         }
       }
     },
-    "Installs the CouchSubs Android TV app on your Android TV or Google TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installs the CouchSubs Android TV app on your Android TV or Google TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CouchSubs Android TV uygulamasını Android TV ya da Google TV'nize bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi'da olmalı."
-          }
-        }
-      }
-    },
     "Debugging must be on in the TV's developer options. Leave it on so updates can be installed.": {
       "localizations": {
         "en": {
@@ -14168,22 +14170,6 @@
         }
       }
     },
-    "The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TV yanıt vermedi. TV'nin açık ve bu telefonla aynı Wi-Fi'da olduğundan, geliştirici seçeneklerinde hata ayıklamanın açık olduğundan emin olun. Kablosuz hata ayıklamada port her açılışta değişir; ekrandakini yazın."
-          }
-        }
-      }
-    },
     "The TV does not know this phone. With wireless debugging, pair first: press “Pair device with pairing code” on the TV, type the address and the code from that window and try again.": {
       "localizations": {
         "en": {
@@ -14405,22 +14391,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "TV'de Google Play sayfası açıldı: TV kumandasıyla Yükle'ye (ya da Güncelle'ye) basın. Kurulunca uygulama kendiliğinden açılır."
-          }
-        }
-      }
-    },
-    "CouchSubs on the TV was installed from Google Play and this version could not be installed over it. You can keep using the Play version; Play brings the update itself. To install this version now, the button below removes the TV's copy and installs the new one (the TV app's settings are deleted).": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CouchSubs on the TV was installed from Google Play and this version could not be installed over it. You can keep using the Play version; Play brings the update itself. To install this version now, the button below removes the TV's copy and installs the new one (the TV app's settings are deleted)."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TV'deki CouchSubs Google Play'den kurulmuş ve bu sürüm onun üstüne kurulamadı. Play'deki sürümü kullanmaya devam edebilirsiniz; güncellemeyi Play kendisi getirir. Bu sürümü hemen kurmak isterseniz aşağıdaki düğmeyle TV'deki kopya kaldırılır ve yenisi kurulur (TV uygulamasının ayarları silinir)."
           }
         }
       }

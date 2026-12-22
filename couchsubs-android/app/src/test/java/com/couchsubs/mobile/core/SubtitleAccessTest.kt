@@ -121,7 +121,24 @@ class SubtitleAccessTest {
                 }
             }
             assertEquals(listOf("", "0.9.69"), synchronized(reported) { reported.toList() })
+            assertFalse(server.tvAppFromPlay)
+            // Google Play'den kurulmuş TV uygulaması (TV 0.9.149+) store=play bildirir (22 Ara).
+            Socket("127.0.0.1", port).use { socket ->
+                socket.soTimeout = 3000
+                socket.getOutputStream().write("GET /events?v=0.9.149&store=play HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+                assertTrue(socket.getInputStream().bufferedReader().readLine().contains("200"))
+                assertTrue(server.tvAppFromPlay)
+            }
         } finally { server.stop() }
+        assertTrue(SubtitleServer.isPlayStore("play"))
+        assertFalse(SubtitleServer.isPlayStore(null))
+        assertFalse(SubtitleServer.isPlayStore("sideload"))
+        val androidTv = com.couchsubs.mobile.tv.InstalledTv(com.couchsubs.mobile.tv.TvBrand.ANDROID_TV, "192.168.1.6")
+        assertEquals(com.couchsubs.mobile.tv.TvAppStatus.Outdated(androidTv, "0.9.140", "0.9.149", fromPlay = true),
+            com.couchsubs.mobile.tv.TvAppUpdate.decide(androidTv, "0.9.140", "0.9.149", fromPlay = true))
+        assertTrue(com.couchsubs.mobile.tv.android.AndroidTvSetup.opensDebugPath(fromUpdate = true, hasInstalledTv = false))
+        assertTrue(com.couchsubs.mobile.tv.android.AndroidTvSetup.opensDebugPath(fromUpdate = false, hasInstalledTv = true))
+        assertFalse(com.couchsubs.mobile.tv.android.AndroidTvSetup.opensDebugPath(fromUpdate = false, hasInstalledTv = false))
         assertEquals("", SubtitleServer.tvAppVersion("0.9.70<script>"))
         assertTrue(SubtitleServer.isTvAppOutdated("", "0.9.69"))
         assertTrue(SubtitleServer.isTvAppOutdated("0.9.49", "0.9.69"))

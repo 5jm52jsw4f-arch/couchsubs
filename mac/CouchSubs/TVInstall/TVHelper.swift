@@ -262,6 +262,7 @@ enum TVHelper {
         case "ForeignApp": .foreignApp
         case "NotPaired": .notPaired
         case "PairingFailed": .pairingFailed
+        case "PlayUpdate": .playUpdate
         default: .installFailed
         }
     }

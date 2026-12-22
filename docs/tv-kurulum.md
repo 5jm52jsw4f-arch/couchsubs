@@ -211,7 +211,18 @@ Gerçek TV'de denendi. Bazı TV'ler HDMI görüntüsünü başka uygulamaya verm
 görünür ama arkası siyah kalır. Lütfen [Issues](https://github.com/yorulmazsinan/couchsubs/issues) sayfasından
 TV modelinizle birlikte yazın.
 
-### 1. TV'de hata ayıklamayı açın
+### Önerilen: TV'nin Play Store'u
+
+1. TV'de **Play Store**'u açın ve **CouchSubs** diye aratın.
+2. **CouchSubs: Türkçe Altyazı**'yı seçip **Yükle**'ye basın.
+3. Uygulamayı TV'de açın. Telefon ya da bilgisayar aynı ağdayken çeviriyi başlatın; TV uygulaması onu kendisi bulur.
+   TV bağlanmak isterse telefonda ya da bilgisayarda onaylayın.
+
+Güncellemeleri TV'nin Play Store'u getirir; hata ayıklama gerekmez. Play'den kurulan uygulama eski kaldıysa telefon ve
+bilgisayar "TV'deki Play Store'dan güncelleyin" der, onun üstüne kurmaya çalışmaz. Play Store'dan kurulan TV uygulamasında
+**Katman** modu yoktur. Play Store'u olmayan TV'lerde ya da Katman modu için aşağıdaki hata ayıklama yolunu kullanın.
+
+### 1. TV'de hata ayıklamayı açın (Play Store yoksa)
 
 1. **Ayarlar › Cihaz Tercihleri › Hakkında**'ya girin (Google TV'de **Ayarlar › Sistem › Hakkında**).
 2. **Yapı numarası**'nın üstünde Tamam tuşuna 7 kez basın. "Geliştiricisiniz" uyarısı çıkar.

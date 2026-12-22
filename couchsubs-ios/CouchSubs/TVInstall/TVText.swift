@@ -108,7 +108,15 @@ enum TVText {
     static var stepPairing: String { String(localized: "Pairing with the TV…") }
     static var stepApprove: String { String(localized: "On the TV, answer Allow to “Allow USB debugging?” (tick “Always allow from this device”).") }
     static var stepKey: String { String(localized: "Getting the developer key from the TV…") }
-    static var androidBody: String { String(localized: "Installs the CouchSubs Android TV app on your Android TV or Google TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.") }
+    static var androidBody: String { String(localized: "Install the CouchSubs TV app on your Android TV or Google TV. The easiest way is the TV's own Play Store; on TVs without the Play Store this phone installs it with debugging. The phone and the TV must be on the same Wi-Fi.") }
+    static var androidPlayTitle: String { String(localized: "Recommended: install from the TV's Play Store") }
+    static var androidPlayStep1: String { String(localized: "1. Open the Play Store on the TV and search for “CouchSubs”.") }
+    static var androidPlayStep2: String { String(localized: "2. Choose CouchSubs: Turkish Subtitles and press Install.") }
+    static var androidPlayStep3: String { String(localized: "3. Open CouchSubs on the TV. With the phone and the TV on the same Wi-Fi, start translating on this phone; the TV app finds the phone by itself. If the TV asks to connect, approve it on the phone.") }
+    static var androidPlayNote: String { String(localized: "The Play Store on the TV brings the updates; no debugging is needed. The TV app installed from the Play Store has no Overlay mode: for subtitles over the TV's own HDMI picture (or for the phone to open the TV app by itself), use the debugging way below.") }
+    static var androidPlayDone: String { String(localized: "Installed on the TV, continue") }
+    static var androidDebugOpen: String { String(localized: "No Play Store? Install with debugging") }
+    static var androidDebugTitle: String { String(localized: "Install with debugging (TVs without the Play Store, Overlay mode)") }
     static var androidSupported: String { String(localized: "Debugging must be on in the TV's developer options. Leave it on so updates can be installed.") }
     static var androidTvs: String { String(localized: "Android TVs on the network") }
     static var androidNone: String { String(localized: "No Android TV found. Is the TV on and on the same Wi-Fi? You can also type its address below (on the TV: Settings › Network & Internet › the connected network).") }
@@ -131,7 +139,7 @@ enum TVText {
     static var androidWirelessStep2: String { String(localized: "2. Open Settings › Developer options › Wireless debugging and turn it on. Type the “IP address & Port” at the top of that screen as the TV's address. If you type only the IP address, CouchSubs looks up the port itself.") }
     static var androidWirelessStep3: String { String(localized: "3. The first time, press “Pair device with pairing code”; type the “IP address & Port” and the “Wi-Fi pairing code” from that window (its port is different from the one above), and press Install and open while the window is still open.") }
     static var androidReplace: String { String(localized: "Remove the TV's copy and install") }
-    static var androidErrUnreachable: String { String(localized: "The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen.") }
+    static var androidErrUnreachable: String { String(localized: "The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen. If you installed the TV app from the Play Store, update it from the Play Store on the TV too; no debugging is needed.") }
     static var androidTryWireless: String { String(localized: "Try with wireless debugging") }
     static var androidErrLegacyClosed: String { String(localized: "The TV did not answer on the USB/network debugging port (5555). Newer Android TV and Google TV models keep this port closed. On the TV, turn on Developer options › Wireless debugging, then tap the button below.") }
     static var androidErrNotApproved: String { String(localized: "Debugging was not allowed on the TV. Try again and choose Allow on the TV.") }
@@ -147,10 +155,11 @@ enum TVText {
     static var updateTitle: String { String(localized: "A new TV app version is available") }
     static func updateVersions(_ a0: String, _ a1: String) -> String { String(format: String(localized: "TV: %@ → this phone: %@"), a0, a1) }
     static var updateButton: String { String(localized: "Update the TV app") }
+    static func updatePlay(_ a0: String) -> String { String(format: String(localized: "CouchSubs on the TV is %@ and was installed from Google Play. Open the Play Store on the TV, search for “CouchSubs” and press Update."), a0) }
     static func installedOn(_ a0: String) -> String { String(format: String(localized: "TV app installed on %@"), a0) }
     static var notInstalled: String { String(localized: "Not installed") }
     static var fromPhone: String { String(localized: "Install the TV app from this phone") }
     static var wirelessIos: String { String(localized: "On iPhone, wireless debugging needs this phone's Local Network permission (Settings › CouchSubs).") }
     static var stepPlay: String { String(localized: "The Google Play page opened on the TV: press Install (or Update) with the TV remote. The app opens by itself once it is installed.") }
-    static var androidErrPlayCopy: String { String(localized: "CouchSubs on the TV was installed from Google Play and this version could not be installed over it. You can keep using the Play version; Play brings the update itself. To install this version now, the button below removes the TV's copy and installs the new one (the TV app's settings are deleted).") }
+    static var androidErrPlayCopy: String { String(localized: "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and press Update (a new version can take a few hours to show up on Play). If you want the version this phone installs (only it has Overlay mode), the button below removes the TV's copy and installs it; the TV app's settings are deleted.") }
 }
