@@ -7,22 +7,31 @@
 //! `cs_tts_new` → (`cs_tts_synthesize` …) → `cs_tts_free`. Bir motor aynı anda tek iş parçacığından kullanılır;
 //! `cs_tts_cancel` her iş parçacığından çağrılabilir ve süren seslendirmeyi kısa sürede bitirir.
 
+#[allow(dead_code)]
 #[path = "pocket/audio.rs"]
 mod audio;
+#[allow(dead_code)]
 #[path = "pocket/config.rs"]
 mod config;
+#[allow(dead_code)]
 #[path = "pocket/defaults.rs"]
 mod defaults;
+#[allow(dead_code)]
 #[path = "pocket/download.rs"]
 mod download;
+#[allow(dead_code)]
 #[path = "pocket/model.rs"]
 mod model;
+#[allow(dead_code)]
 #[path = "pocket/rng.rs"]
 mod rng;
+#[allow(dead_code)]
 #[path = "pocket/text.rs"]
 mod text;
+#[allow(dead_code)]
 #[path = "pocket/tokenizer.rs"]
 mod tokenizer;
+#[allow(dead_code)]
 #[path = "pocket/weights.rs"]
 mod weights;
 

@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Telefonlarda doğal dublajın ses motoru (mobile/tts): Mac koşucusunda Pocket TTS Turkish ile gerçek cümleler okunur,
+# hız ölçülür ve örnek sesler indirilebilir olarak yüklenir; ardından iPhone için CouchSubsTTS.xcframework derlenir.
+name: Mobil ses motoru
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mobile/tts/**"
+      - "scripts/build-mobile-tts.sh"
+      - ".github/workflows/mobile-tts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ses-motoru:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      # core/Sources/CouchSubsCore/Dubbing/DubbingModel.swift ile aynı sabit sürüm.
+      REV: fcbd37c74dc127be846face0ff36062e9a939f7b
+      REPO: wite-tech/pocket-tts-turkish
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            mobile/tts/target
+          key: mobile-tts-${{ hashFiles('mobile/tts/Cargo.toml', 'mobile/tts/Cargo.lock') }}
+
+      - uses: actions/cache@v4
+        with:
+          path: model
+          key: pocket-tts-turkish-${{ env.REV }}
+
+      - name: Model (DubbingModel.swift'teki özetlerle)
+        run: |
+          set -euo pipefail
+          mkdir -p model/voices
+          while read -r name sha; do
+            if [[ ! -f "model/$name" ]] || [[ "$(shasum -a 256 "model/$name" | cut -d' ' -f1)" != "$sha" ]]; then
+              curl -sfL -o "model/$name" "https://huggingface.co/$REPO/resolve/$REV/$name"
+            fi
+            [[ "$(shasum -a 256 "model/$name" | cut -d' ' -f1)" == "$sha" ]] || { echo "özet tutmadı: $name"; exit 1; }
+          done <<'EOF'
+          config.yaml fa60a7799ac09778360ce1aa5c2216fa2ce6f1be06aabb2e0dd4f6ea63a6d3d7
+          model.safetensors c43b72ed336b64c66adceba8fbbb059e869f753b60de086e3f32bf1b118d5a77
+          tokenizer.model a6c3a7ca48ecf3c9254bf72dff58e3f09f2798f49effcbd7debcf6f7a87f3568
+          voices/female_1.wav 82be41762735f5004cec992badc67813a02206fe53888ba7342a589197850225
+          voices/male_1.wav e6538a1f0ce60d08994c3a733946589d327cf9256b35b77e4155c0baefadc81a
+          voices/male_2.wav d5585323c634900b054ea20d1c8c9e39d35516b89dba693eaabf8587143dd6d8
+          EOF
+          # DubbingModel.localConfig ile aynı: ağırlık ve sözlük yolları yerel dosyalara.
+          python3 - <<'PY'
+          import os
+          d = os.path.abspath("model")
+          out = []
+          for line in open("model/config.yaml", encoding="utf-8").read().split("\n"):
+              t = line.strip(); indent = line[: len(line) - len(line.lstrip(" "))]
+              if t.startswith("weights_path:"): out.append(f"{indent}weights_path: '{d}/model.safetensors'")
+              elif t.startswith("tokenizer_path:"): out.append(f"{indent}tokenizer_path: '{d}/tokenizer.model'")
+              elif t.startswith("capitalize_first_letter:"): continue
+              else: out.append(line)
+          while out and not out[-1]: out.pop()
+          open("model/couchsubs.yaml", "w", encoding="utf-8").write("\n".join(out) + "\ncapitalize_first_letter: false\n")
+          PY
+
+      - name: Deneme (Mac, Apple Silicon)
+        working-directory: mobile/tts
+        run: |
+          set -euo pipefail
+          mkdir -p ../../ornekler
+          cargo build --release --features accelerate --example smoke
+          SMOKE=target/release/examples/smoke
+          M=../../model
+          /usr/bin/time -l $SMOKE $M/couchsubs.yaml $M/voices/male_1.wav ../../ornekler/jason-erkek1.wav \
+            "Lucia, bu iş bitince Vice City'den çekip gidiyoruz. Söz veriyorum." 2>&1 | grep -E "model|ses|cümle|maximum resident"
+          /usr/bin/time -l $SMOKE $M/couchsubs.yaml $M/voices/female_1.wav ../../ornekler/lucia-kadin1.wav \
+            "Jason, sana güveniyorum ama bu son işimiz olsun." 2>&1 | grep -E "model|ses|cümle|maximum resident"
+          echo "--- 8 bit (az bellek)"
+          /usr/bin/time -l $SMOKE $M/couchsubs.yaml $M/voices/male_2.wav ../../ornekler/cal-erkek2-8bit.wav \
+            "Dostum, kameralar her yerde. Dikkatli olmamız lazım." --quantized 2>&1 | grep -E "model|ses|cümle|maximum resident"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ornek-sesler
+          path: ornekler/*.wav
+
+      - name: iPhone XCFramework
+        run: ./scripts/build-mobile-tts.sh ios
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CouchSubsTTS.xcframework
+          path: mobile/tts/build/CouchSubsTTS.xcframework
