@@ -92,7 +92,7 @@ impl<Q: CpuBackend> Inner<Q> {
 
 enum Engine {
     Full(Inner<xn::Unquantized<f32, xn::CpuDevice>>),
-    /// 8 bit ağırlıklar: bellek yaklaşık dörtte bire iner, ses biraz değişebilir.
+    /// 8 bit ağırlıklar: denemede bellek ~870 MB yerine ~650 MB, cümle ~2 kat yavaş; ses biraz değişebilir.
     Quantized(Inner<xn::quantized::Q80F32>),
 }
 

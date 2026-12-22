@@ -20,7 +20,7 @@ final class NaturalDubbing: ObservableObject {
     private var loading: Task<NaturalVoiceEngine, Error>?
     private var download: Task<Void, Never>?
 
-    /// 6 GB'tan az belleği olan telefonlarda 8 bit ağırlıklar: model belleği yaklaşık dörtte bire iner.
+    /// 6 GB'tan az belleği olan telefonlarda 8 bit ağırlıklar (denemede ~870 MB yerine ~650 MB bellek, daha yavaş).
     static var useQuantized: Bool { ProcessInfo.processInfo.physicalMemory < 6 * 1024 * 1024 * 1024 }
 
     func startDownload() {
