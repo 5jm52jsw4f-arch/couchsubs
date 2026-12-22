@@ -1347,6 +1347,8 @@ final class PhoneModel: ObservableObject {
 
     /// iOS bellek uyarısı gönderdi (UIApplication.didReceiveMemoryWarningNotification): çeviri sürüyorsa hemen yazılır.
     func receivedMemoryWarning() {
+        // Doğal ses modeli bırakılır (yüzlerce MB); bir süre cümleler telefonun kendi sesiyle okunur. Uzaktan Oynatma önde.
+        naturalDubbing.memoryWarning()
         guard isRunning else { return }
         memoryWarnings += 1
         writeHealth(note: "iOS bellek uyarısı")
@@ -3450,13 +3452,15 @@ final class PhoneModel: ObservableObject {
         "http://\(NetworkAddress.near(tv.host.isEmpty ? "192.168.1.1" : tv.host) ?? "127.0.0.1"):\(serverPort)"
     }
 
-    // MARK: - Türkçe dublaj (telefonun kendi sesi; masaüstündeki "Hızlı" dublajla aynı)
+    // MARK: - Türkçe dublaj ("Doğal": cihazda Pocket TTS Turkish; "Hızlı": telefonun kendi sesi)
 
     private var dubber: PhoneDubber?
+    /// "Doğal" dublaj: indirilen Pocket TTS Turkish sesleri, cihazda (NaturalDubbing).
+    let naturalDubbing = NaturalDubbing()
 
     private func makeDubber() -> PhoneDubber {
         if let dubber { return dubber }
-        let dubber = PhoneDubber(server: { [unowned self] in self.server }, settings: settings.dubbing)
+        let dubber = PhoneDubber(server: { [unowned self] in self.server }, settings: settings.dubbing, natural: naturalDubbing)
         dubber.onCastChanged = { [weak self] cast in self?.settings.dubbing.cast = cast }
         self.dubber = dubber
         return dubber
@@ -3477,11 +3481,19 @@ final class PhoneModel: ObservableObject {
         if let pipeline { wireSpeech(pipeline) }
         guard let dubber else { return }
         dubber.cast = settings.dubbing.cast
+        if dubber.engine != settings.dubbing.engine {
+            dubber.stop()
+            dubber.engine = settings.dubbing.engine
+            if settings.dubbing.engine == .fast { naturalDubbing.unload() }
+        }
         if dubber.output != settings.dubbing.output {
             dubber.stop()
             dubber.output = settings.dubbing.output
         }
-        if !settings.dubbing.enabled { dubber.stop() }
+        if !settings.dubbing.enabled {
+            dubber.stop()
+            naturalDubbing.unload()
+        }
     }
 
     /// Ayarlardaki "Dinle".

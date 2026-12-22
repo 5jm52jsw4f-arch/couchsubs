@@ -27,6 +27,9 @@ packages:
     path: ../core
   RemotePlay:
     path: ../remoteplay
+  # Telefonda doğal dublajın ses motoru (pocket-tts çalışma ortamı); önce scripts/build-mobile-tts.sh ios.
+  NaturalVoice:
+    path: ../mobile/tts
   # Analytics ve Crashlytics (uygulama ücretsiz ve hesapsız; Auth yok). Reklam yok: AdMob, Google'ın izin formu (UMP) ve
   # Remote Config'teki reklam anahtarı 2026-11-12'de kaldırıldı.
   Firebase:
@@ -91,6 +94,7 @@ targets:
       - package: CouchSubsCore
       - package: RemotePlay
         product: RemotePlay
+      - package: NaturalVoice
       # Reklam kimliği (IDFA) desteği ve reklam dönüşüm kitaplığı olmayan sürüm (GoogleAppMeasurementCore).
       - package: Firebase
         product: FirebaseAnalyticsCore

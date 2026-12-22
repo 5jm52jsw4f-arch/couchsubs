@@ -16298,6 +16298,7 @@
     "Voices Downloaded": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Voices Downloaded"}}, "tr": {"stringUnit": {"state": "translated", "value": "Sesler İndirildi"}}}},
     "Download Again": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Download Again"}}, "tr": {"stringUnit": {"state": "translated", "value": "Yeniden İndir"}}}},
     "Download Voices": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Download Voices"}}, "tr": {"stringUnit": {"state": "translated", "value": "Sesleri İndir"}}}},
+    "Until then, this phone's own Turkish voice is used.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Until then, this phone's own Turkish voice is used."}}, "tr": {"stringUnit": {"state": "translated", "value": "O zamana kadar telefonun kendi Türkçe sesi kullanılır."}}}},
     "The voices are downloaded once (%@).": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The voices are downloaded once (%@)."}}, "tr": {"stringUnit": {"state": "translated", "value": "Sesler bir kez indirilir (%@)."}}}},
     "PLAY THE SOUND ON": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "PLAY THE SOUND ON"}}, "tr": {"stringUnit": {"state": "translated", "value": "SESİ ŞURADA ÇAL"}}}},
     "CHARACTER VOICES": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "CHARACTER VOICES"}}, "tr": {"stringUnit": {"state": "translated", "value": "KARAKTER SESLERİ"}}}},

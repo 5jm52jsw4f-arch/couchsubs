@@ -3,9 +3,10 @@
 import CouchSubsCore
 import SwiftUI
 
-/// Ayarlardaki Türkçe dublaj kutusu: Mac/Windows'taki Türkçe dublaj kartıyla aynı adlar ve seçenekler (açma, sesin
-/// çalacağı yer, anlatıcı/ikinci konuşan/karakter sesleri, Dinle). Ses telefonun kendi Türkçe sesidir (Windows'taki
-/// "Hızlı"); indirme gerekmez. Android'de aynı kutu (DubbingTile.kt).
+/// Ayarlardaki Türkçe dublaj kutusu: Mac/Windows'taki Türkçe dublaj kartıyla aynı adlar ve seçenekler (açma, "Ses:
+/// Doğal / Hızlı", sesin çalacağı yer, anlatıcı/ikinci konuşan/karakter sesleri, Dinle). "Doğal": bir kez indirilen
+/// Pocket TTS Turkish sesleri cihazda okunur (NaturalDubbing); "Hızlı": telefonun kendi Türkçe sesi, indirme yok.
+/// Android'de aynı kutu (DubbingTile.kt).
 struct DubbingTile: View {
     @EnvironmentObject private var model: PhoneModel
 
@@ -20,7 +21,13 @@ struct DubbingTile: View {
             .tint(Mobile.Palette.accent)
             caption("In the game's audio settings, turn the dialogue (voice) volume down; keep music and effects. If the game can show speaker names in subtitles, turn them on: every character then speaks with its own voice.")
             if model.settings.dubbing.enabled {
-                caption("This phone's own Turkish voice: speaks at once, nothing to download. Sounds more mechanical.")
+                Text("Voice").font(Mobile.TypeScale.caption).foregroundStyle(Mobile.Palette.secondary)
+                SegmentedTabs(options: [DubbingEngine.natural: "Natural", .fast: "Fast"], selection: $model.settings.dubbing.engine)
+                if model.settings.dubbing.engine == .natural {
+                    NaturalVoiceDownload(natural: model.naturalDubbing)
+                } else {
+                    caption("This phone's own Turkish voice: speaks at once, nothing to download. Sounds more mechanical.")
+                }
                 if !PhoneDubber.hasTurkishVoice {
                     caption("No Turkish voice is installed on this phone. Add one in Settings › Accessibility › Spoken Content › Voices › Turkish.")
                 }
@@ -66,5 +73,32 @@ struct DubbingTile: View {
     /// "OLD MAN" → "Old Man" (Mac DubbingCard ile aynı).
     static func displayName(_ name: String) -> String {
         name.lowercased().split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+}
+
+/// "Doğal" seçiliyken: seslerin indirilmesi, ilerleme ve ses kaynağı notu (Mac DubbingCard ile aynı metinler).
+private struct NaturalVoiceDownload: View {
+    @ObservedObject var natural: NaturalDubbing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Mobile.Space.inline) {
+            Text("Natural voices, downloaded once. Each line takes a moment to prepare, so the voice can come a little after the subtitle.").dsMuted()
+            if let progress = natural.progress {
+                ProgressView(value: progress) {
+                    Text("Downloading voices… \(Int(progress * 100))%").font(Mobile.TypeScale.caption)
+                }
+                .tint(Mobile.Palette.accent)
+            } else if !natural.isReady {
+                Text("The voices are downloaded once (440 MB).").dsMuted()
+                Button("Download Voices") { natural.startDownload() }
+                    .buttonStyle(DSButtonStyle(kind: .primary, fullWidth: false))
+                Text("Until then, this phone's own Turkish voice is used.").dsMuted()
+            } else {
+                Text("Voices: Pocket TTS Turkish (wite-tech, CC BY 4.0) with Kyutai's pocket-tts. The voices are synthetic, not real people.").dsMuted()
+            }
+            if let error = natural.error {
+                Text(error).font(Mobile.TypeScale.caption).foregroundStyle(Mobile.Palette.danger)
+            }
+        }
     }
 }

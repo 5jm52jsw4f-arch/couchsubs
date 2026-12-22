@@ -21,9 +21,11 @@ on:
       - "third-party/patches/**"
       - "scripts/build-chiaki-*.sh"
       - "scripts/make-cchiaki-xcframework.sh"
+      - "mobile/tts/**"
+      - "scripts/build-mobile-tts.sh"
       - ".github/workflows/apple-build.yml"
   push:
-    branches: [main, yeni-arayuz]
+    branches: [main, yeni-arayuz, "feat/**"]
     paths:
       - "mac/**"
       - "couchsubs-ios/**"
@@ -35,6 +37,8 @@ on:
       - "third-party/patches/**"
       - "scripts/build-chiaki-*.sh"
       - "scripts/make-cchiaki-xcframework.sh"
+      - "mobile/tts/**"
+      - "scripts/build-mobile-tts.sh"
       - ".github/workflows/apple-build.yml"
   workflow_dispatch:
 
@@ -99,6 +103,21 @@ jobs:
 
       - name: CChiaki.xcframework
         run: ./scripts/make-cchiaki-xcframework.sh 2>&1 | grep -v "has no symbols"
+
+      # Telefonda doğal dublajın ses motoru (mobile/tts, Rust): iPhone uygulaması NaturalVoice paketiyle bağlanır.
+      - name: Doğal ses motoru (önbellek)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            mobile/tts/target
+          key: mobile-tts-ios-${{ hashFiles('mobile/tts/Cargo.toml', 'mobile/tts/Cargo.lock') }}
+
+      - name: Doğal ses motoru (iPhone)
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          ./scripts/build-mobile-tts.sh ios
 
       # TV uygulaması paketi isteğe bağlı kaynak; boş klasör yeterli (paketleme release.yml'de).
       - name: Projeler
