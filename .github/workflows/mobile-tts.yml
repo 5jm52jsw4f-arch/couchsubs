@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Telefonlarda doğal dublajın ses motoru (mobile/tts): Mac koşucusunda Pocket TTS Turkish ile gerçek cümleler okunur,
-# hız ölçülür ve örnek sesler indirilebilir olarak yüklenir; ardından iPhone için CouchSubsTTS.xcframework derlenir.
+# Telefonlarda doğal dublajın ses motoru (mobile/tts): Linux koşucusunda Pocket TTS Turkish ile gerçek cümleler okunur,
+# hız ölçülür ve örnek sesler indirilebilir olarak yüklenir (motor saf Rust; Mac koşucusu beklemesin). Ayrı işte iPhone
+# için CouchSubsTTS.xcframework derlenir.
 name: Mobil ses motoru
 
 on:
@@ -16,7 +17,7 @@ permissions:
 
 jobs:
   ses-motoru:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       # core/Sources/CouchSubsCore/Dubbing/DubbingModel.swift ile aynı sabit sürüm.
@@ -46,10 +47,10 @@ jobs:
           set -euo pipefail
           mkdir -p model/voices
           while read -r name sha; do
-            if [[ ! -f "model/$name" ]] || [[ "$(shasum -a 256 "model/$name" | cut -d' ' -f1)" != "$sha" ]]; then
+            if [[ ! -f "model/$name" ]] || [[ "$(sha256sum "model/$name" | cut -d' ' -f1)" != "$sha" ]]; then
               curl -sfL -o "model/$name" "https://huggingface.co/$REPO/resolve/$REV/$name"
             fi
-            [[ "$(shasum -a 256 "model/$name" | cut -d' ' -f1)" == "$sha" ]] || { echo "özet tutmadı: $name"; exit 1; }
+            [[ "$(sha256sum "model/$name" | cut -d' ' -f1)" == "$sha" ]] || { echo "özet tutmadı: $name"; exit 1; }
           done <<'EOF'
           config.yaml fa60a7799ac09778360ce1aa5c2216fa2ce6f1be06aabb2e0dd4f6ea63a6d3d7
           model.safetensors c43b72ed336b64c66adceba8fbbb059e869f753b60de086e3f32bf1b118d5a77
@@ -73,27 +74,41 @@ jobs:
           open("model/couchsubs.yaml", "w", encoding="utf-8").write("\n".join(out) + "\ncapitalize_first_letter: false\n")
           PY
 
-      - name: Deneme (Mac, Apple Silicon)
+      - name: Deneme (Linux, CPU)
         working-directory: mobile/tts
         run: |
           set -euo pipefail
           mkdir -p ../../ornekler
-          cargo build --release --features accelerate --example smoke
+          cargo build --release --example smoke
           SMOKE=target/release/examples/smoke
           M=../../model
-          /usr/bin/time -l $SMOKE $M/couchsubs.yaml $M/voices/male_1.wav ../../ornekler/jason-erkek1.wav \
-            "Lucia, bu iş bitince Vice City'den çekip gidiyoruz. Söz veriyorum." 2>&1 | grep -E "model|ses|cümle|maximum resident"
-          /usr/bin/time -l $SMOKE $M/couchsubs.yaml $M/voices/female_1.wav ../../ornekler/lucia-kadin1.wav \
-            "Jason, sana güveniyorum ama bu son işimiz olsun." 2>&1 | grep -E "model|ses|cümle|maximum resident"
+          /usr/bin/time -v $SMOKE $M/couchsubs.yaml $M/voices/male_1.wav ../../ornekler/jason-erkek1.wav \
+            "Lucia, bu iş bitince Vice City'den çekip gidiyoruz. Söz veriyorum." 2>&1 | grep -E "model|ses|cümle|Maximum resident"
+          /usr/bin/time -v $SMOKE $M/couchsubs.yaml $M/voices/female_1.wav ../../ornekler/lucia-kadin1.wav \
+            "Jason, sana güveniyorum ama bu son işimiz olsun." 2>&1 | grep -E "model|ses|cümle|Maximum resident"
           echo "--- 8 bit (az bellek)"
-          /usr/bin/time -l $SMOKE $M/couchsubs.yaml $M/voices/male_2.wav ../../ornekler/cal-erkek2-8bit.wav \
-            "Dostum, kameralar her yerde. Dikkatli olmamız lazım." --quantized 2>&1 | grep -E "model|ses|cümle|maximum resident"
+          /usr/bin/time -v $SMOKE $M/couchsubs.yaml $M/voices/male_2.wav ../../ornekler/cal-erkek2-8bit.wav \
+            "Dostum, kameralar her yerde. Dikkatli olmamız lazım." --quantized 2>&1 | grep -E "model|ses|cümle|Maximum resident"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ornek-sesler
           path: ornekler/*.wav
 
+  xcframework:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            mobile/tts/target
+          key: mobile-tts-ios-${{ hashFiles('mobile/tts/Cargo.toml', 'mobile/tts/Cargo.lock') }}
       - name: iPhone XCFramework
         run: ./scripts/build-mobile-tts.sh ios
 
