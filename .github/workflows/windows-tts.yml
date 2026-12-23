@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Ses motorunu (mobile/tts) Windows için derler: couchsubs_tts.dll + smoke.exe. Bilgisayardaki link sürümü
+# (gta_dublaj) bu DLL'i Python'dan kullanır; Python'daki pocket-tts'ten birkaç kat hızlı.
+name: Windows ses motoru
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "mobile/tts/**"
+      - ".github/workflows/windows-tts.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal; rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            mobile/tts/target
+          key: mobile-tts-windows-${{ hashFiles('mobile/tts/Cargo.toml', 'mobile/tts/Cargo.lock') }}
+      - name: Derle
+        working-directory: mobile/tts
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v3"
+        run: |
+          cargo build --release --lib --example smoke
+          mkdir ../../dist
+          copy target\release\couchsubs_tts.dll ..\..\dist\
+          copy target\release\examples\smoke.exe ..\..\dist\
+      - name: Yayınla (tts-windows)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tts-windows --yes --cleanup-tag 2>$null
+          gh release create tts-windows dist/couchsubs_tts.dll dist/smoke.exe --target ${{ github.sha }} --prerelease --title "Windows ses motoru" --notes "mobile/tts ses motorunun Windows derlemesi (couchsubs_tts.dll). AVX2 gerektirir."
